@@ -40,12 +40,11 @@ We'll walk one small job from start to finish, in a repo with a `src/app.py` and
 
 **1. Set up.** You run `/jig:init` in the repo, and tell it whether the repo is public or
 private. It writes a hidden `.jig/` folder (the checker, the rulebook, the
-[board](docs/glossary.md#board), an empty [roadmap](docs/glossary.md#roadmap), the
-[ideas](docs/glossary.md#idea) and the product's promises) and installs the git hooks. Inside
-`.jig/`, `product/` holds what you decide about the product, `project/` holds the plan and the
-work in it, and `process/` holds how the repo is worked. Your root gets a short `AGENTS.md` and
-a one-line `CLAUDE.md`. Commit what it wrote. Lost later? `/jig:help` names the few commands you
-type, and the one the repo needs now.
+[board](docs/glossary.md#board), an empty [roadmap](docs/glossary.md#roadmap) and the product's
+promises) and installs the git hooks. Inside `.jig/`, `product/` holds what you decide about the
+product, `project/` holds the plan and the work in it, and `process/` holds how the repo is
+worked. Your root gets a short `AGENTS.md` and a one-line `CLAUDE.md`. Commit what it wrote. Lost
+later? `/jig:help` names the few commands you type, and the one the repo needs now.
 
 **2. Write the spec.** You run `/jig:drafter greeting`, and describe the task. It writes
 `.jig/project/specs/greeting.md`: what the task is, the files it touches, and how you'll know it's done.
@@ -95,7 +94,7 @@ to run there.
 checkout. When it passes, the subnode records it there, with the checker's tier and
 effort:
 `python3 .jig/jig.py checked --tier 3 --effort 4 --seconds <s>`. Then the hubnode runs
-`python3 .jig/jig.py mark greeting gated` and commits `.jig/project/jobs.json` on trunk.
+`python3 .jig/jig.py mark greeting gated`, which commits `.jig/project/jobs.json` on trunk.
 
 **9. Merge.** On your word, the hubnode runs `python3 .jig/jig.py merge greeting`. The job's
 entry leaves the board in the merge commit. Its worktree and branch go away, and so does
@@ -129,8 +128,8 @@ takes it.
   for a few hours, until a time, or until a wave or a scope is done. A push still waits for you.
   [More](docs/grants.md).
 - **Coordinators.** When a change crosses the repos of a family, a coordinator session settles
-  it with each repo's hubnode, then makes it. `/jig:introduce` connects the sessions you
-  tag. [More](docs/workflows.md#coordinators).
+  it with each repo's hubnode, then sees it carried out. `/jig:introduce` connects the sessions
+  you tag. [More](docs/workflows.md#coordinators).
 - **Decisions.** `/jig:decide` puts every decision waiting on you in one card, with a
   recommended answer for each, and turns your picks into one reply.
 - **Steps for you to do.** `/jig:walkthrough` takes the steps a session just handed you and gives
@@ -157,15 +156,16 @@ takes it.
 
 After init, the rulesets in `.jig/process/rules/` hold every rule the hooks enforce.
 
-**On trust.** All but one of jig's plugin hooks run only in a repo that opted in, with a marker git
-never clones. The session-start hook only reads and prints one line. [More](docs/hooks.md).
+**On trust.** All but two of jig's plugin hooks run only in a repo that opted in, with a marker git
+never clones. The session-start hook only reads and prints one line, and the one before a shell
+command only refuses a grant you didn't type. [More](docs/hooks.md).
 
 ## 💬 Feedback and working on jig
 
 This is a personal tool, built in the open. Issues and discussion are on GitHub. If jig
-misbehaves in your repo, run `/jig:feedback`. It looks into the cause and stages a report in the
-jig repo, without patching your copy.
+misbehaves in your repo, run `/jig:feedback`. It looks into the cause and writes a report, without
+patching your copy.
 
 To work on jig itself, start with `AGENTS.md`. This repo runs jig on itself: `.jig/` is the
-installed release, and `plugin/` is the code you edit. `bash tests/smoke.sh` runs every rule
-end to end in throwaway repos.
+installed release, and `plugin/` and `src/jig/` are the code you edit. `bash tests/smoke.sh` runs
+every rule end to end in throwaway repos.

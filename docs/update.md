@@ -13,7 +13,7 @@ as a public one.
 
 `jig update` alone is a dry run. It prints the files it would write or remove, the hooks that are behind,
 and then a list of what your own files need by hand. `--apply` does the first two and commits nothing.
-It also carries out your answers to its [findings](pages.md#findings): it moves each page you approved with `git mv`, points the systems map and the page's other answers at the new path, and drops an approval or a deferral whose finding is gone.
+It also carries out your answers to its [findings](pages.md#findings): it drops an approval or a deferral whose finding is gone, and once no job is open it moves each page you approved with `git mv` and points the systems map and the page's other answers at the new path. In a metarepo a job makes those moves, and update lists them.
 
 It refuses a repo written by a newer jig than this one, or by one older than it can read, and `--apply`
 refuses while a tracked file has changes. An open job doesn't stop it: the job meets the new jig at its

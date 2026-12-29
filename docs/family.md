@@ -23,7 +23,7 @@ Two rules hold in a metarepo: it holds no code (M1), and its trunk takes only me
 a file counts as a change. jig's own files are excepted, and so is deleting a decision record whose status
 names the one that superseded it.
 
-`my_entry` finds which repo in `jig repos` a checkout is, for its family, its links and the privacy search: by its folder, or by the address of its git remote, so a second clone is the same repo there. A message's `to` and a staged file's `target` find a listed repo by its folder alone.
+`my_entry` finds which repo in `jig repos` a checkout is, for its family, its links and the privacy search: by its folder, or by the address of its git remote, so a second clone is the same repo there.
 
 ## What a metarepo holds
 

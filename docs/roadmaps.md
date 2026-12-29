@@ -46,7 +46,7 @@ entry with it. No spec names its scope: `jig item show <id>` and `jig status` sa
 
 ## Editing the roadmap
 
-The file is JSON in jig's folder, records nobody reads by hand, and `roadmap_dumps` makes its text for every command that writes it. `jig roadmap draft` writes a draft of it to edit (`roadmap_draft`), and `roadmap edit` checks the draft and writes it back. Holding, dropping, splitting or joining an item changes the file too. The metarepo's hubnode writes its [roadmap](glossary.md#roadmap) on your yes, with
+The file is JSON in jig's folder, records nobody reads by hand, and `roadmap_dumps` makes its text for every command that writes it. `jig roadmap draft` writes a draft of it to edit (`roadmap_draft`), and `roadmap edit` checks the draft and writes it back. Holding an item, or dropping, splitting or joining one it holds, changes the file too. The metarepo's hubnode writes its [roadmap](glossary.md#roadmap) on your yes, with
 `python3 .jig/jig.py roadmap draft` and `roadmap edit`. A pararepo asks for a change to its products'
 sections by staging a `kind: roadmap` file in the metarepo; in the pararepo those commands refuse
 and say so.

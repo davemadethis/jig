@@ -75,7 +75,7 @@ One commit of wording. Line breaks are the worker's; the words are these. Each p
 
 6. `jig cites path` fills a copy of a cited file under `.git/jig/`.
 7. `jig repos` and `jig status` list them, as the page's next paragraph says.
-8. `addressed_here` (`src/jig/family/names.py`) and `cmd_repos` match a listed repo by its folder alone, so a second clone isn't the same repo there.
+8. `addressed_here` (`src/jig/family/names.py`) and `cmd_repos` take a listed repo for this one by its folder alone, so a second clone isn't the same repo there.
 9. `repo_ref` is called only in `src/jig/staging/staging.py`. `cmd_grant` commits the names typed in `--repos` into `grant.json` without it.
 
 ```diff
@@ -84,7 +84,7 @@ One commit of wording. Line breaks are the worker's; the words are these. Each p
 - Nothing lists the members.
 + No config lists the members.
 - `my_entry` finds which repo in `jig repos` a checkout is: by its folder, or by the address of its git remote, so a second clone is the same repo.
-+ `my_entry` finds which repo in `jig repos` a checkout is, for its family, its links and the privacy search: by its folder, or by the address of its git remote, so a second clone is the same repo there. A message's `to` and a staged file's `target` find a listed repo by its folder alone.
++ `my_entry` finds which repo in `jig repos` a checkout is, for its family, its links and the privacy search: by its folder, or by the address of its git remote, so a second clone is the same repo there.
 - `repo_ref` picks which, and text jig writes into a repo goes through it.
 + `repo_ref` picks which when jig forwards a staged file to that repo.
 ```
@@ -125,7 +125,7 @@ One commit of wording. Line breaks are the worker's; the words are these. Each p
 - `jig init` writes it, `jig update` adds it where it's missing, and a command that finds none on trunk writes it then.
 + `jig init` writes it. Where trunk has none, `jig roadmap`, `jig rig` and several other commands commit it, when run in the trunk checkout with nothing staged.
 - `roadmap_dumps` writes the file, which is JSON in jig's folder, records nobody reads by hand. `jig roadmap draft` writes it as a draft to edit (`roadmap_draft`), and `roadmap edit` checks the draft and writes it back.
-+ The file is JSON in jig's folder, records nobody reads by hand, and `roadmap_dumps` makes its text for every command that writes it. `jig roadmap draft` writes a draft of it to edit (`roadmap_draft`), and `roadmap edit` checks the draft and writes it back. Holding, dropping, splitting or joining an item changes the file too.
++ The file is JSON in jig's folder, records nobody reads by hand, and `roadmap_dumps` makes its text for every command that writes it. `jig roadmap draft` writes a draft of it to edit (`roadmap_draft`), and `roadmap edit` checks the draft and writes it back. Holding an item, or dropping, splitting or joining one it holds, changes the file too.
 ```
 
 `docs/decisions.md`
@@ -227,7 +227,7 @@ One commit of wording. Line breaks are the worker's; the words are these. Each p
 - `jig init` never overwrites: a file that is already there stays as it is.
 + `jig init` never overwrites a file of yours: one that is already there stays as it is.
 - Pages you have approved moving are the one thing of yours it touches: it moves each with `git mv` and drops the finding.
-+ It also carries out your answers to its [findings](pages.md#findings): it moves each page you approved with `git mv`, points the systems map and the page's other answers at the new path, and drops an approval or a deferral whose finding is gone.
++ It also carries out your answers to its [findings](pages.md#findings): it drops an approval or a deferral whose finding is gone, and once no job is open it moves each page you approved with `git mv` and points the systems map and the page's other answers at the new path. In a metarepo a job makes those moves, and update lists them.
 ```
 
 `docs/privacy.md`
@@ -251,7 +251,7 @@ One commit of wording. Line breaks are the worker's; the words are these. Each p
 + The head's config holds the family's name, and no config lists the members.
 ```
 
-Three more lines on these pages are wrong or missing, though not about a writer. `HOOKS` in `src/jig/hooks/install.py` holds six names; `src/jig/commands/main.py` has no `docmap` command; and no page names `review_marker` (`src/jig/reviews/steps.py`).
+Two more lines on these pages are wrong, though not about a writer, and a third could be read two ways. `HOOKS` in `src/jig/hooks/install.py` holds six names; `src/jig/commands/main.py` has no `docmap` command; and "That" in `docs/reviews.md` can be read as the findings, where recording the verdict is what removes the checkout.
 
 `docs/hooks.md`
 
@@ -271,7 +271,7 @@ Three more lines on these pages are wrong or missing, though not about a writer.
 
 ```diff
 - the findings and how many of them block. That removes the checkout.
-+ the findings and how many of them block. `review_marker` says where in the clone that record is kept. Recording it removes the checkout.
++ the findings and how many of them block. Recording it removes the checkout.
 ```
 
 The seven promises come out: `.jig/product/promises.md` is deleted, and so is the Invariants section, which only pointed to it, of `docs/cites.md`, `docs/decisions.md`, `docs/family.md`, `docs/messages.md`, `docs/privacy.md`, `docs/registry.md` and `docs/roadmaps.md`. Said truly, each only repeats its row of `FACTS` in `scripts/build_jig.py`.
@@ -298,11 +298,12 @@ PY
 ## Out of scope
 - The code that goes round an owner's function: `worktree_refusals` builds the worktrees' path, and three functions build a finding's id. The job changes no function's text, and what each one writes is right today.
 - The build check: it stays as it is.
-- Which promises to keep, if any: the owner's choice, landing after this job's review as its own docs commit.
+- Which promises to keep: the item on invariants in `.jig/project/specs/jig-modules.md` (Done when) holds that work, and the owner's choice answers it.
 - `/jig:survey`'s own description, which says "read-only": skill text.
 
 ## Touches
 - `.jig/product/promises.md`
+- `README.md`: the line on plugin hooks
 - `docs/base.md`, `docs/board.md`, `docs/registry.md`, `docs/family.md`, `docs/items.md`, `docs/systems.md`, `docs/pages.md`, `docs/roadmaps.md`, `docs/decisions.md`, `docs/reviews.md`, `docs/grants.md`, `docs/hooks.md`, `docs/jobs.md`, `docs/survey.md`, `docs/commands.md`, `docs/update.md`, `docs/privacy.md`, `docs/glossary.md`
 - `docs/cites.md`, `docs/messages.md`: the Invariants section only
 
