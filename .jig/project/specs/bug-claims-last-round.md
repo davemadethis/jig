@@ -134,7 +134,7 @@ PY
 ## Out of scope
 - `AGENTS.md`, "`.jig/` changes only by `/jig:update`": read as every file there it is false, since jobs write specs and notes there. It is the owner's rule about the installed release, and it was there before this job.
 - Code, checks, tests and rules: what each function writes is right today.
-- The promises: the item on invariants in `jig-modules.md` (Done when) holds them.
+- The one promise the owner chose: the item on invariants in `jig-modules.md` (Done when) holds it, and it lands as a commit of its own beside this fix.
 
 ## Touches
 - `docs/reviews.md`, `docs/family.md`, `docs/roadmaps.md`, `docs/update.md`

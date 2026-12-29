@@ -353,3 +353,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `/jig:walkthrough` | next | owner, or the model when the task calls for it | Turn the steps a session just handed the owner into a walkthrough - one step at a time, with two buttons, "Done, next step" and "It didn't work" - and revise the steps left when one fails |
 | `/jig:wave` | next | owner, or the model when the task calls for it | Plan a wave and start it on the owner's yes - run jig wave plan for the first wave or the roadmap scope named, read its findings against the specs, and put one launch card to the owner - what would collide, the shared files in merge order and the sessions it takes, with a recommendation |
 | `/jig:worker` | 0.18.0 | owner, or the model when the task calls for it | The worker - build a job's spec in its worktree, prove it with evidence, hand off, fix blocking findings and resolve syncs, all in one session |
+
+## Invariants
+
+- `promises.md` I1

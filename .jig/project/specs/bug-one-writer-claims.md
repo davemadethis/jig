@@ -291,7 +291,7 @@ for page, block in re.findall(r"^`(docs/\S+)`\n.*?```diff\n(.*?)```", spec, re.M
 PY
 ```
 
-- [ ] `.jig/product/promises.md` is gone and no page points to an entry in it: `git grep -nE 'promises.md. I[0-9]' docs` prints nothing. Source: Decisions
+- [ ] The seven promises are gone, and no page points to one: `git grep -nE 'promises.md. I[0-9]' docs` prints only the pointer in `docs/commands.md` to the one promise the owner chose since. Source: Decisions
 - [ ] The symptom is gone: for each changed sentence, a search of `src/jig/`, `plugin/skills/`, `plugin/scripts/` and the rulesets by what is written (the path, the key, the git call) finds no writer the new text denies. Source: the symptom above
 - [ ] The fix's commit changes only the files under Touches, and `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` passes. Source: AGENTS.md
 
@@ -316,6 +316,7 @@ PY
 
 ## Decisions
 - The owner, 2026-12-29, on the list: "approve the facts list, with the seven checked ones as promises". No true wording of the seven says as much as that list, so they come out until the owner has chosen.
+- The owner, 2026-12-29, offered one promise for the build check's whole list, six of the narrowed ones, or none: "one promise is fine". `jig-modules.md` (Decisions) has its text.
 
 ## Roles
 drafter: tier 2, effort 2
