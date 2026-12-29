@@ -18,6 +18,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 - The database and ESP-IDF skills ship in the plugin, as `/jig:database` and `/jig:esp-idf`, and no command copies one into a repo. A repo keeps a copy in `.claude/skills/<name>/` only to customize it: sessions read that copy, and `/jig:update` shows how it differs from jig's and asks you what to take. It lists an identical copy as one you can delete.
 
+### Fixed
+
+- A long command that took every core on an idle machine no longer stops the runs that arrive after it. `jig queue` starts each at once with its whole minimum of tokens, over the budget until that command ends, by at most one minimum for each other run. A command that starts while another run waits for a token is told its minimum, not every free core, and `jig queue` lists a running run's time from its start, without its wait in the line.
+
 ## v0.24.0 - 2026-12-28
 
 ### Removed
