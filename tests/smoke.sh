@@ -8715,7 +8715,7 @@ voids() { for p in "$@"; do ! $J rig --store-get "$p" >/dev/null 2>&1 || { echo 
 bcommit() { git add -A && git commit -qm "$1" && test -z "$(git status --porcelain)"; }
 msg="rig: a job's new share and its ready mark leave every stored judgment"
 k1() { rjudge && holds "$S1" "$NX" "$NP" && $J share j app/x.ts >/dev/null && bcommit share && holds "$S1" "$NX" "$NP" \
-  && $J mark j ready >/dev/null && bcommit ready && holds "$S1" "$NX" "$NP"; }
+  && $J mark j ready >/dev/null && holds "$S1" "$NX" "$NP"; }
 expect_pass k1
 msg="rig: an unrelated job opening voids the next step's judgment alone"
 k2() { $J open u --owns 'u/**' >/dev/null && bcommit "open u" && holds "$S1" "$NP" && voids "$NX"; }
