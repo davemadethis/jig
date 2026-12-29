@@ -23,10 +23,13 @@ fi
 # --- quick -----------------------------------------------------------------
 command -v claude >/dev/null 2>&1 || fail "claude isn't found on the PATH, so the plugin wasn't validated"
 said=$(claude plugin validate ./plugin 2>&1) || { printf '%s\n' "$said" >&2; fail "claude plugin validate ./plugin failed"; }
+# jig.py is built from the modules under src/jig/: it matches them, and calls between systems run
+# one way (scripts/build_jig.py says each rule).
+"${py[@]}" scripts/build_jig.py --check || fail "the modules under src/jig/ or the jig.py they build (python3 scripts/build_jig.py builds it)"
 # compile() rather than py_compile, which writes __pycache__ beside the source whatever
 # PYTHONDONTWRITEBYTECODE says, and smoke copies that folder into every .jig/ it makes.
 "${py[@]}" -W error -c 'import pathlib, sys
-for f in sys.argv[1:]: compile(pathlib.Path(f).read_text(encoding="utf-8"), f, "exec")' plugin/templates/jig/jig.py scripts/roles_svg.py || fail "jig.py does not compile"
+for f in sys.argv[1:]: compile(pathlib.Path(f).read_text(encoding="utf-8"), f, "exec")' plugin/templates/jig/jig.py scripts/roles_svg.py scripts/build_jig.py || fail "jig.py does not compile"
 # A top-level name defined twice in jig.py: the later one silently wins, so a new function named
 # like an old one breaks every caller of the old one, and compiles.
 "${py[@]}" - plugin/templates/jig/jig.py <<'PY' || fail "jig.py defines a top-level name twice: rename one"

@@ -10565,6 +10565,27 @@ printf 'X = "\\["\n' > esc.py && git add esc.py && git commit -qm esc
 expect_pass sh -c "! $J survey --levels 2>&1 >/dev/null | grep -q SyntaxWarning"
 }
 
+# ---------------------------------------------------------------- the modules jig.py is built from
+sec_modules() {
+# A copy of the sources; each case changes one thing, reads what the build's check prints, and undoes it.
+git init -q "$T/mod" && cd "$T/mod" && mkdir -p .jig/product plugin/templates/jig scripts src
+cp "$ROOT/.jig/product/systems.json" .jig/product/ && cp "$P/jig/jig.py" plugin/templates/jig/ && cp "$ROOT/scripts/build_jig.py" scripts/ && cp -R "$ROOT/src/jig" src/ && git add -A && git commit -qm base
+# built <message> <text>: the check fails and prints TEXT
+built() { msg="modules: $1"; out=$(python3 scripts/build_jig.py --check 2>&1); rc=$?; expect_pass sh -c 'test "$1" = 1 && printf "%s\n" "$2" | grep -qF -- "$3"' _ "$rc" "$out" "$2"; undo; }
+msg="modules: jig.py is what the modules build, and they pass every rule"
+expect_pass python3 scripts/build_jig.py --check
+echo "# by hand" >> plugin/templates/jig/jig.py
+built "a jig.py edited by hand is refused, naming the build" "then run python3 scripts/build_jig.py"
+printf '\nfrom jig.jobs.merge import cmd_merge\n' > "$T/late" && { sed -n 1,2p src/jig/base/locks.py; cat "$T/late"; sed 1,2d src/jig/base/locks.py; } > "$T/locks" && cp "$T/locks" src/jig/base/locks.py
+built "an import from a system its depends leaves out is refused, naming both" "src/jig/base/locks.py:4: base imports cmd_merge from jobs, which its \`depends\`"
+python3 -c "import json; f='.jig/product/systems.json'; d=json.load(open(f)); d['systems']['base']['depends']=['board']; json.dump(d, open(f,'w'))"
+built "a depends that closes a ring is refused, naming the ring" "closes a ring: base → board → base"
+printf '\n\ndef sneak():\n    return cmd_merge\n' >> src/jig/base/locks.py
+built "a name used without its import is refused, naming where it is" "src/jig/base/locks.py: uses cmd_merge without importing it from jobs/merge"
+printf '\n\ndef sneak():\n    return highest_in_history()\n' >> src/jig/jobs/merge.py
+built "a call that writes another module's fact is refused, naming the fact and its owner" "calls highest_in_history, but the next number of a decision record or an idea is written by decisions/numbers alone"
+}
+
 # ---------------------------------------------------------------- finding a Python
 sec_python() {
 # A newer Python takes syntax an older one refuses, so each older one found here compiles jig.py.
@@ -12438,6 +12459,7 @@ queue
 glossary_form
 folders
 utf8
+modules
 python
 crlf
 spaces
