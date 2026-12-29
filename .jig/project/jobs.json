@@ -14,7 +14,7 @@
   },
   "bug-queue-minimum": {
     "spec": ".jig/project/specs/bug-queue-minimum.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
