@@ -177,7 +177,7 @@
         "items",
         "pages"
       ],
-      "page": "docs/roadmap.md",
+      "page": "docs/roadmaps.md",
       "tests": [
         "roadmap",
         "roadmap_edit",
@@ -633,7 +633,8 @@
       "tests": [
         "help",
         "slash_names",
-        "walkthrough"
+        "walkthrough",
+        "modules"
       ]
     },
     "firmware": {
