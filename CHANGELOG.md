@@ -21,6 +21,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - `/jig:retro` asks about the deferred findings in one message that names each: a question per job for the should-fixes still in the code, and any optional by which something private could get out, or work or data be lost; then one question for all the rest. You answer it by number, and one reason may let the others go.
 - Jobs holding reserved numbers merge as they are ready, not in number order. R6 refuses a number below trunk's highest, at the job's sync, its gate and its merge: the job takes another from `jig reserve` and renumbers its step. `jig merge` names each open job's number it passed, with the `jig reserve` to run.
 
+### Fixed
+
+- A long command that took every core on an idle machine no longer stops the runs that arrive after it. `jig queue` starts each at once with its whole minimum of tokens, over the budget until that command ends, by at most one minimum for each other run. A command that starts while another run waits for a token is told its minimum, not every free core, and `jig queue` lists a running run's time from its start, without its wait in the line.
+
 ## v0.24.0 - 2026-12-28
 
 ### Removed

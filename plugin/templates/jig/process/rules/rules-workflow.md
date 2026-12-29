@@ -300,11 +300,13 @@ section of a suite. A running section is never paused or killed. Each free token
 the earliest run below its minimum that waits for one, otherwise to the earliest that waits.
 
 A command that never asks for a token (`cargo`, `npm test`, `pytest -n`) still uses cores, so
-its run holds a block of tokens from its start to its end: every free one when no run waits
-behind it, its minimum when one does. It starts on the first, the rest arriving as the pool
-hands them over. Pass `JIG_QUEUE_WIDTH` to the command's own parallelism (`cargo -j
-"$JIG_QUEUE_WIDTH"`, `--maxWorkers`, `pytest -n`): a command that ignores it uses every core. A
-run whose command asks for a token gives its block back and takes tokens one section at a time.
+its run holds a block of tokens from its start to its end: its minimum when a run waits behind
+it, for a slot or for a token, otherwise every free one, and never less than its minimum. What a
+block holds past its minimum never holds back a run below its own: that run gets its tokens at
+once, over the budget until the block ends, by at most one minimum for each other run. Pass
+`JIG_QUEUE_WIDTH` to the command's own parallelism (`cargo -j "$JIG_QUEUE_WIDTH"`,
+`--maxWorkers`, `pytest -n`): a command that ignores it uses every core. A run whose command
+asks for a token gives its block back and takes tokens one section at a time.
 
 The Stop hook's quick check doesn't queue: it has a time limit, and waiting would spend it. The
 complete check runs as `jig queue --full -- check.sh --full`: `--full` marks it in the listing

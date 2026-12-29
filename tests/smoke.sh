@@ -10221,8 +10221,6 @@ expect_pass sh -c "$Jq queue --full -- touch '$T/F2' && test -e '$T/F2' && echo 
 touch "$T/endF"; wait $p1
 
 # The slot a run holds, told by JIG_QUEUE_SLOT: s1 and s2 overlap, s1t is a section of s1's run.
-# s2 starts once s1's section has run: it takes every token and gives none back, so an s1 still
-# waiting for its first would wait until s2 ends.
 $Jq queue -- sh -c "echo \$JIG_QUEUE_SLOT > '$T/s1'; $Jq queue --token -- sh -c 'echo \$JIG_QUEUE_SLOT' > '$T/s1t'; $(waitfor endS)" & p1=$!
 upto "test -s '$T/s1t'"
 $Jq queue -- sh -c "echo \$JIG_QUEUE_SLOT > '$T/s2'; $(waitfor endS)" & p2=$!
@@ -10284,15 +10282,52 @@ touch "$T/endT2"; wait $p2
 msg="tokens: with a run waiting behind it, it holds only its minimum"
 expect_pass sh -c "for i in \$(seq 50); do test -s '$T/w3' && break; sleep 0.2; done; test \$(cat '$T/w3') = 2"
 touch "$T/endT1"; wait $p1 $p3 $p4
-# Its block is sized when its first token is granted: one that waited behind a run holding
-# every token finds them all free once that run ends.
+# What a block holds past its minimum holds back no run below its own.
 $Jq queue -- sh -c "$(waitfor endW1)" & p1=$!
 upto "$Jq queue | grep -q 'tokens 5'"
-$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/w5'" & p2=$!
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/w5'; $(waitfor endW5)" & p2=$!
+msg="tokens: behind a block of every token, a second command starts at once with its whole minimum"
+expect_pass sh -c "for i in \$(seq 50); do test -s '$T/w5' && break; sleep 0.2; done; test \$(cat '$T/w5') = 2 && $Jq queue | grep -q 'endW5.*tokens 2  for' && $Jq queue | grep -q 'endW1.*tokens 5  for'"
+# Not a wait: a run held back by the block would never end while the block does not.
+touch "$T/endW5"; upto "$Jq queue | grep -qx 'running: 1'"
+$Jq queue -- sh -c "$(eight r3)" > /dev/null 2>&1 & p3=$!
+msg="tokens: behind that block a run of sections runs its minimum of them at once, and no more"
+expect_pass sh -c "$(declare -f on); for i in \$(seq 50); do test \$(on r3) = 2 && break; sleep 0.2; done; sleep 1; test \$(on r3) = 2 && kill -0 $p1"
+touch "$T/endW1"; endall r3; wait $p1 $p2 $p3
+
+# Width 3, so a minimum of 1.
+setqs '{"width": 3}'
+$Jq queue -- sh -c "$(waitfor endB)" & p1=$!
+upto "$Jq queue | grep -q 'tokens 5'"
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/b2'; : b2; $(waitfor endB)" & p2=$!
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/b3'; : b3; $(waitfor endB)" & p3=$!
+msg="tokens: behind a block of every token, two more commands start while it runs, each told and holding its minimum"
+upto "test -s '$T/b2' && test -s '$T/b3'"
+out=$(listing)
+expect_pass sh -c "test \"\$(cat '$T/b2' '$T/b3' | tr -d '\n')\" = 11 && echo \"\$0\" | grep -qx 'running: 3' && test \"\$(echo \"\$0\" | grep -o 'tokens [0-9]*  for' | tr -dc '0-9')\" = 511" "$out"
+touch "$T/endB"; wait $p1 $p2 $p3
+
+# Two commands wait for a first token behind a run of sections; all its sections then end at
+# once, so 5 tokens are free when the earlier is sized.
+$Jq queue -- sh -c "for i in 1 2 3 4 5; do $Jq queue --token -- sh '$T/sec.sh' r4 \$i & done; wait; $(waitfor endC)" > /dev/null 2>&1 & p1=$!
+upto "test \$(ls '$SD' | grep -c '^r4\..*\.on\$') = 5"
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/c2'; $(waitfor endC)" & p2=$!
 upto "$Jq queue | grep -qx 'running: 2'"
-touch "$T/endW1"; wait $p1 $p2
-msg="tokens: a command that waited for its first token, with no run behind it once that came, holds every free token"
-expect_pass sh -c "test \$(cat '$T/w5') = 5"
+$Jq queue -- sh -c "echo \$JIG_QUEUE_WIDTH > '$T/c3'; $(waitfor endC)" & p3=$!
+upto "ls '$QD' | grep -c '^ask-' | grep -qx 2"
+endall r4
+msg="tokens: of two commands waiting for a first token behind a run of sections, the earlier is told its minimum"
+expect_pass sh -c "for i in \$(seq 50); do test -s '$T/c2' && break; sleep 0.2; done; test \$(cat '$T/c2') = 1"
+touch "$T/endC"; wait $p1 $p2 $p3
+
+setqs '{"width": 1}'
+$Jq queue -- sh -c "$(waitfor endD)" & p1=$!
+upto "$Jq queue | grep -qx 'running: 1'"
+$Jq queue -- sh -c "cat '$QD/slot-0.lock' > '$T/since'" & p2=$!
+upto "$Jq queue | grep -qx 'waiting: 1'"
+sleep 2; ended=$(date +%s); touch "$T/endD"; wait $p1 $p2
+msg="queue: a running run's time counts from its slot, not from when it joined the line"
+expect_pass python3 -c "import json; assert json.load(open('$T/since'))['since'] >= $ended"
 msg="queue: after the runs, nothing holds a slot or a token"
 expect_pass sh -c "$Jq queue | grep -qx 'running: 0' && $Jq queue | grep -qx 'waiting: 0'"
 
