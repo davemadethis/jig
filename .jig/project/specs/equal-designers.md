@@ -6,127 +6,114 @@ change: new
 destination: .jig/project/specs/equal-designers.md
 source: the owner, 2026-12-08 to 2026-12-27
 ---
-# Equal designers: `/designer` is the role, `/sketch` saves an idea, `/checkpoint` records what is settled
+# Equal designers: `/jig:designer` is the role, `/jig:sketch` saves an idea, `/jig:checkpoint` records what is settled
 
-The owner, 2026-12-26: "to `jig` to redesign of `/designer` and `/sketcher` : every session is on equal footing, each is a designer and it's action to record an idea is a sketch, saved in its own folder in the designer folder for the named repo. If there is no designer folder then the first sketch attempt makes that folder. The record becomes something the first designer writes and each sketcher appends to it, never rewriting."
+Source: the owner, 2026-12-26: "to `jig` to redesign of `/designer` and `/sketcher` : every session is on equal footing, each is a designer and it's action to record an idea is a sketch, saved in its own folder in the designer folder for the named repo. If there is no designer folder then the first sketch attempt makes that folder. The record becomes something the first designer writes and each sketcher appends to it, never rewriting."
+Source: the owner, 2026-12-27, asked whether the two commands merge: "no I think they should be `/designer` for the role and `/sketch` for the action to record a sketch, which means any `/designer` could be the one to update a settled item on the record or to initiate the designer folder if there isn't one. I think the first `/designer` call for a repo should make the folder, when to update the record and how is the question"
+Source: the owner, 2026-12-27, asked whether every sketch adds to the record or only what the owner settles: "only what settles makes sense but how will we track that across multiple designers?"
+Source: the owner, 2026-12-27, asked whether any session may mark a sketch taken, declined or parked, on the owner's word: "yes on my word"
+Source: the owner, 2026-12-27, on where the record lives: "we dont need it in a record folder if it's one file lol"
+Source: the owner, 2026-12-28, on the handoff's shape: "give each designer session its own handoff file"
+Source: the owner, 2026-12-28, on designers across repos: "make designers equal within one repo, and keep today's rule across repos"
+Source: the owner, 2026-12-08, on `/checkpoint`: "That's fine have it run the check then ask me about the quotes before making the update to the record file." And: "Then the checkpoint command should also say to re-read the rules, I think that'd be sufficient". On staging: "Staging is a good automatic checkpoint, we dont need more than that. Manual will work better."
+Source: the owner, 2026-12-09, on the handoff: "I want designers and sketchers to each keep a record and a handoff and that anything in the record that is really a handoff should move out of the record. this is to preserve context for sessions to pick up from the handoff." And: "I decided to keep the handoff and move the record's handoff information to the handoff instead."
+Rests on: none
 
-The owner, 2026-12-27, asked whether the two commands merge: "no I think they should be `/designer` for the role and `/sketch` for the action to record a sketch, which means any `/designer` could be the one to update a settled item on the record or to initiate the designer folder if there isn't one. I think the first `/designer` call for a repo should make the folder, when to update the record and how is the question"
-
-The owner, 2026-12-27, asked whether every sketch adds to the record or only what the owner settles: "only what settles makes sense but how will we track that across multiple designers?"
-
-The owner, 2026-12-27, asked whether any session may mark a sketch taken, declined or parked, on the owner's word: "yes on my word"
-
-The owner, 2026-12-27, on where the record lives: "we dont need it in a record folder if it's one file lol"
-
-The 2026-12-27 answers replace two points of the first quote: `/designer` makes the folder, and a sketch by itself adds nothing to the record.
-
-The rest was proposed to the owner in that chat, and the owner answered "yes please" to staging it. Lines that go past that are marked `Interpreted:`.
-
-## The three commands
-
-| Command | Does | Touches the record |
-|---|---|---|
-| `/designer <repo>` | Starts the role. Makes the designer folder if there is none | Only to start a new one |
-| `/sketch` | Saves one idea in its own folder | No |
-| `/checkpoint` | Appends one entry for what the owner settled since that session's last save | Yes |
-
-Staging appends to the record too (`/checkpoint`, below).
-
-- `/sketcher` goes. Any number of designer sessions may work on one repo or product, with none in charge.
-- `/sketch` in a session that isn't a designer yet does the `/designer` setup first, then saves. It is not refused. Interpreted: it asks for the repo if the owner didn't name one.
-- The owner floated "some kind of init command for designer" (2026-12-27). None is needed: `/designer` makes the folder, and the owner types it.
-- Interpreted: any designer session may stage and send, on the owner's word. Today a sketcher may not.
-- Interpreted: product designers (`--product`) stay, each product with its own folder, at today's path, and its own record. The first designer folder on a machine still needs `--folder`, as today.
-
-## The folder
-
-```
-designers/<repo>/
-  record.md
-  sketches/<idea>/
-  staged/
-```
-
-Plus the handoff, whose shape is open (Open, 1).
-
-- `record/` goes, and with it `record/sketches.md`, the file of marks. Notes a record was written from are saved as a sketch.
-- `drafts/` goes: a design still moving is a sketch.
-- `staged/` stays: it is the designer's copy of what was staged or sent.
-- Existing folders are moved once: the main file in `record/` becomes `record.md`, and the rest of `record/`, except the marks file, and of `drafts/` goes into `sketches/`. Interpreted: the marks become the first appended entry, so sketches already marked don't show as open again. Existing `sketches/<slug>/` folders, named for a session, stay as they are, `note.md` included, and their files are still counted one by one. No session keeps a record of its own any more, so the owner's 2026-12-08 idea of renaming `note.md` to `record.md` falls away.
-- Left to the drafter: what file a sketch folder holds, who names it, a clash of names, and what runs the one-time move.
-
-## The record
-
-- **One file.** The first designer writes the opening. Interpreted: it does so when it starts a new record, by the designer skill's steps for a new record. Each `/checkpoint` adds a dated entry at the end, and nothing above it changes. The entries are the change log.
-- **A jig command does the append.** Once the opening is written, no session edits the file itself, so one working from an old copy can't wipe out another designer's entry.
-- **An entry holds** the owner's words, the sketches it settles, each taken, declined or parked, and any earlier entry or section it replaces. What is really a handoff doesn't go in the record (Open, 1).
-- **Tracking across designers:** a sketch no entry names is open. `/designer` lists the open ones when it starts, as `jig designer` lists sketch folders with unmarked sketches today.
-- **Conflicts:** before writing, `/checkpoint` reads the entries added since this session last read the record. Where one contradicts what it would add, it shows the owner both and the owner rules.
-- **The cost:** the opening goes out of date as entries replace parts of it, and a reader has to go to the end to know what is current. A command that shows only what is current can come later, if records get too long to read.
-
-## `/checkpoint`
-
-The owner settled parts of this command on 2026-12-08: "That's fine have it run the check then ask me about the quotes before making the update to the record file." And: "Then the checkpoint command should also say to re-read the rules, I think that'd be sufficient". An earlier chat shows it staged to jig on 2026-12-09 as `checkpoint.md`. On 2026-12-27 it was in neither the staging nor the specs folder, and plugin 0.23.0 has no such command. Whether it was built, merged or dropped was not checked: check before building. If it exists in some form, this changes it.
-
-It runs when the owner types it, in this order:
-1. Re-read the designer's rules.
-2. Read the entries added since this session last read the record, and take any conflict to the owner.
-3. Draft the entry.
-4. Run the record's check, the one the designer skill has today: a reader that has not seen the reasoning. Fix what it finds.
-5. Ask the owner about the sentences it would quote, and wait for the answer.
-6. Append.
-
-The owner, 2026-12-27, asked whether it would "update the sketch and/or main record". It writes only the record: a sketch's mark is in the entry.
-
-Staging also saves an entry, by the same steps, for what was staged only, not for everything settled in the session. The owner, 2026-12-08: "Staging is a good automatic checkpoint, we dont need more than that. Manual will work better." Interpreted: sending by inbox saves one the same way, since a designer updates its record on both today.
-
-## Open
-
-1. **The handoff's shape.** That it stays is the owner's last informed ruling, 2026-12-09: "I want designers and sketchers to each keep a record and a handoff and that anything in the record that is really a handoff should move out of the record. this is to preserve context for sessions to pick up from the handoff." And later that day: "I decided to keep the handoff and move the record's handoff information to the handoff instead." (On 2026-12-27 the owner was wrongly told it was already going, so the layout agreed that day doesn't undo this.) What is open is how equal designers share it: each would overwrite one `handoff.md`. A proposal, not yet put to the owner: one per session, `handoffs/<session>.md`, which only that session writes.
-2. **Across repos.** Today, on a product or repo ruling, the word of a pararepo's designer (one repo of a set) stands over its metarepo's designer (the repo that coordinates the set). Does equal footing end that, or cover only sessions on one repo? The owner was not asked directly.
-
-## Where it lands
-
-Read from plugin 0.23.0, not from trunk: `skills/designer`, `skills/sketcher`, `skills/help`, `skills/hubnode`, `skills/relay`, `skills/repos` and `skills/stage`; `rules-inbox.md` (Designers) and `rules-staging.md`; and in `jig.py`, `cmd_designer`, `cmd_sketcher`, `sketches`, `drop_designer` and their messages.
-
-The spec `review-to-cut.md` lists the designer and sketcher parts, and both commands, as candidates to cut, depending on whether designers are used. Interpreted: this request means they are.
-
-## Owner's answers
-
-The two questions under Open are answered. On `/jig:checkpoint`, which this file left to check: it is built (690986c0) and released in 0.24.0, so this request changes it.
-
-- 2026-12-28, on the handoff's shape: "give each designer session its own handoff file"
-- 2026-12-28, on designers across repos: "make designers equal within one repo, and keep today's rule across repos"
+Build after `jig-modules`
+Build after `tests-by-module`
+Build after `skills-point-only`
 
 ## Intent
-One or two sentences. What should be true when this is done that isn't true now.
+Every design session for a repo or product is a designer, none in charge. Each saves its ideas as sketches, keeps its own handoff, and adds what the owner settles to one shared record that nobody rewrites. The sketcher goes.
+
+## The folder
+At today's path, one per repo or product:
+
+```
+record.md                  the opening, then numbered, dated entries
+sketches/<idea>/sketch.md  one idea, with any files it needs beside it
+handoffs/<session>.md      one per session
+staged/                    a copy of each file staged or sent
+```
 
 ## Done when
-<!-- Source: what says the item: the owner's words, a decision, or the `[assumed]` or
-     `Interpreted:` line it rests on. A number has its unit and frame, a count its command. -->
-- [ ] observable check 1 (a test, a command output, a thing on screen). Source: <what says it>
-- [ ] observable check 2. Source: <what says it>
+`(request)` marks the request's own proposals (Decisions, first line).
+
+**`jig designer`**
+- [ ] `jig designer <repo>` makes `sketches/`, `handoffs/` and `staged/` where missing and overwrites nothing. A second session on the same repo or product starts in the same folder, refused nothing. `--product`, `--folder`, `--drop` and `JIG_PATHS` work as today (smoke). Source: the owner, 2026-12-27, "the first `/designer` call for a repo should make the folder"; (request).
+- [ ] `--session <name>` makes `handoffs/<name>.md`, or picks up the one there and says so. Without it no handoff is made (smoke). Source: the owner, 2026-12-28; Interpreted, sessions.
+- [ ] It prints the record's last entry number, or that the opening is still to write; each sketch folder with a file no entry marks, and how many; and each handoff with the day it last changed (smoke). Source: (request).
+- [ ] `jig designer sketch <repo> [--product <name>] --name <idea>` makes `sketches/<idea>/sketch.md` and refuses a name already there, changing nothing. With no designer folder it is refused, naming `/jig:designer <repo>` (smoke). Source: the owner, 2026-12-26, "saved in its own folder"; Interpreted, command names and sketches.
+- [ ] `jig designer append <repo> [--product <name>] --entry <file> --read <n>` adds the file's text at the end of `record.md` under a numbered, dated heading it writes, every byte above unchanged. It writes nothing and exits non-zero when: the record holds an entry after `<n>` (it prints those entries); there is no `record.md` (it names the opening); or a mark names nothing under `sketches/`. Two appends at once can't both pass the first test (smoke). Source: the owner, 2026-12-26, "never rewriting"; Interpreted, entries.
+- [ ] A mark is an entry's line `- sketches/<idea>: taken`, `declined` or `parked`, with anything after it. It covers every file in the folder; a mark on one file covers that file (smoke). Source: the owner, 2026-12-27, "yes on my word"; Interpreted, sketches.
+- [ ] A folder still holding `record/`, `drafts/` or a top-level `handoff.md` is refused by all three, changing nothing and printing the hand steps below (smoke). Source: Interpreted, the move.
+- [ ] `jig sketcher`, the mark `staged by the sketcher`, the `## Staged` list and `record/sketches.md` are gone from the code, with no alias. Source: the owner, 2026-12-26, "each is a designer".
+
+**The skills**
+- [ ] `/jig:designer` says: sessions on one repo or product are equal; a session writes its own sketches and handoff, copies into `staged/`, and reaches the record only through `append`; any of them may stage and send, on the owner's word. The first writes `record.md`'s opening by today's three steps for a new record. It starts by reading the handoff it picks up, then the record, as today, and shows the owner the open sketches. The record-or-handoff test stays. Its by-hand steps, for a host that can't run jig, cover this folder, a sketch and an entry. Source: the owner, 2026-12-26, 2026-12-27 and 2026-12-28; (request).
+- [ ] `/jig:sketch` replaces `plugin/skills/sketcher/`. In a session that isn't a designer yet it does `/jig:designer`'s Starting first, asking for the repo if none was named, then saves the idea. It adds nothing to the record. It shows the owner the sentences it would quote and quotes only what the owner confirms. Source: the owner, 2026-12-27, "the action to record a sketch"; (request); Interpreted, quotes.
+- [ ] `/jig:checkpoint`, in this order: re-reads the designer's rules; reads the entries added since this session last read the record and takes any that contradicts what it would add to the owner, both shown; drafts the entry; runs the record's check and fixes what it finds; asks the owner about the sentences it would quote and waits; appends, going back to the second step if `append` refuses; brings its own handoff up to date. With nothing newly settled it appends nothing and only does the handoff. Source: the owner, 2026-12-08; (request); Interpreted, the handoff.
+- [ ] An entry holds the owner's words, the marks of the sketches it settles, and the number of any entry, or the name of any section, it replaces. The entries are the change log. Source: (request).
+- [ ] Staging or sending saves an entry by the same steps, for what was staged or sent only. The designer skill says so, and the stage skill points there. Source: the owner, 2026-12-08, "Staging is a good automatic checkpoint"; (request).
+- [ ] Across repos nothing changes: a pararepo designer's word stands over a metarepo designer's on a product or repo ruling, and names in `source:` and `from:` are as today. Source: the owner, 2026-12-28.
+
+**Everywhere else**
+- [ ] Every place under Touches says the above, and `git grep -niE "sketcher|record/sketches|drafts/" -- plugin docs README.md tests` finds only the refusal's own text, the hand steps and their tests. Source: `docs/commands.md`, "an old name is deleted, never kept as an alias".
+- [ ] `CHANGELOG.md` (Unreleased) carries a **Breaking** line with the hand steps, and the handoff report carries the `marketing/FEATURES.md` rows to change. Source: Interpreted, the move.
+- [ ] `check.sh` passes, and the test files for designers, stored paths, staging and help. Source: `AGENTS.md`, Workflow.
+
+**The hand steps**, once per folder, by a designer session on the owner's word:
+1. `record/`'s main file becomes `record.md`. The rest of `record/` but `sketches.md`, and of `drafts/`, goes into folders under `sketches/`.
+2. The marks in `record/sketches.md` become entry 1, `staged by the sketcher` written as `taken`. It also marks each old sketcher's own `record.md` and `handoff.md` `parked`, so they don't show as open. `sketches/<slug>/` folders stay as they are.
+3. `handoff.md` becomes `handoffs/<name>.md`, and so does the handoff of a sketcher still at work, which carries on as a designer.
+4. Check nothing is lost, then delete the emptied `record/` and `drafts/`.
 
 ## Out of scope
-<!-- Work nothing will do, or work another named spec, job or repo does, each with why. Out of
-     scope never defers: this section closes with the spec. Work worth building later goes
-     onto the roadmap as a scope or a held staged doc on the owner's word, and stays there
-     until a spec takes its place. -->
-- what this task deliberately does not touch
+- A command that prints only what is current in a record: the request leaves it for when records get too long to read.
+- `/jig:relay`, `/jig:send`, the inbox and the repos list's keys: a designer uses them as today.
+- jig judging whether two rulings clash: the session reads it and the owner rules, as today.
 
 ## Touches
-<!-- Every file this spec says will change. A spec that adds or changes a job the code does (what a
-     record is, how a value is written, a fact read, a rule checked) names the function that does
-     it now and every other place doing it by hand, with the search that found them, each place
-     with a Done when line. -->
-- files / modules expected to change
+Found with `git grep -niE "sketch|designer|checkpoint" -- plugin docs tests README.md .jig/product`. In `jig.py`, functions are named, since `jig-modules` moves them: change the module, then build.
+
+- `plugin/templates/jig/jig.py`, the designers module: `cmd_designer`, `cmd_sketcher` (goes), `drop_designer`, `DESIGNER_PARTS`, `SKETCH_MARKS`, `SKETCHER_FILES` (goes), `sketch_marks` (the one reader of marks, now from `record.md`), `sketch_folders`, `sketches`, `print_sketch_folders`, `print_sketcher_staged` (goes), `shared_folder_way_out` (says "become the other's sketcher"; now drop the pointer and work as the other's designer, or take a folder), `find_repo_entry` and `print_read_marks` (their sketcher wording), and the `designer` and `sketcher` parsers and dispatch. `cmd_repos` prints `shared_folder_way_out`.
+- `plugin/skills/designer/SKILL.md`: Starting, The folder, Touches, The record, A metarepo's designer, Sketchers (goes), Staging, and the description
+- `plugin/skills/sketcher/` (goes), `plugin/skills/sketch/SKILL.md` (new), `plugin/skills/checkpoint/SKILL.md`
+- `plugin/skills/stage/SKILL.md`: Staging a file (the sketcher paragraph) and A batch (`record/`, a sketcher's `record.md`)
+- `plugin/skills/help/SKILL.md`: Designing outside a repo
+- `plugin/skills/relay/SKILL.md`: step 3 (`handoff.md`)
+- `plugin/templates/jig/process/rules/rules-inbox.md`: Designers (the sketcher paragraph goes; Secondary stays)
+- `plugin/templates/jig/process/rules/rules-staging.md`: The second reader (`record/`, a sketcher's `record.md`)
+- `docs/commands.md`: the lead, Across chats (three bullets), The checker (`JIG_PATHS`, `jig sketcher`), and the three Inventory tables
+- `docs/glossary.md`: Designer, and Sketcher, which becomes Sketch
+- `docs/metarepos.md`: Design sessions
+- `README.md`: Designers and sketchers, whose link to the Sketcher entry would break
+- `.jig/product/systems.json`: the designers' system lists `plugin/skills/sketch/**` in place of `sketcher`, and `plugin/skills/checkpoint/**`, which no system lists today
+- `tests/`: the `designer` and `stored_paths` cases. The two lists of owner-typed skills (in `staging` and `help`) change only if the owner picks 2 on who may start `/jig:sketch` (Decisions)
+- `CHANGELOG.md`; `marketing/FEATURES.md`, by the hubnode
+
+Read and unchanged: `plugin/skills/hubnode/SKILL.md` and `plugin/skills/repos/SKILL.md` (precedence and pointer lines only), `plugin/skills/send/SKILL.md`, `docs/interoperability.md` (the pointer keys). "Checkpoint" in the grant skill, `rules-workflow.md` and `docs/workflows.md` is a grant's trunk commit, another thing.
 
 ## Alternatives considered
-<!-- Required for any fix. Proof you looked one layer up. -->
-- <sibling path or correction> — rejected because <reason> — reason is [seen|assumed]
+- Merge the two commands into one: rejected by the owner, 2026-12-27, "no I think they should be `/designer` for the role and `/sketch` for the action to record a sketch". [seen]
+- New commands `jig sketch` and `jig checkpoint`: rejected, since a second job on the same thing is an action word after its command. [seen: `docs/commands.md`]
+- Each session edits `record.md` itself: rejected, since one working from an old copy could wipe out another's entry. [seen: the request]
+- One shared `handoff.md`: rejected by the owner, 2026-12-28. [seen]
+- `jig update` converts old folders: rejected, since a format change ships a check and hand steps. [seen: the 0.24.0 changelog's sketcher line, "jig converts no file"]
 
 ## Decisions
-- anything chosen during the work that someone would ask "why?" about later
+- Interpreted: the request's proposals are built as written. The owner didn't write them, but answered "yes please" to staging them. They are what `(request)` marks.
+- The owner's 2026-12-27 answers replace two points of the 2026-12-26 quote: `/jig:designer` makes the folder, and a sketch by itself adds nothing to the record.
+- Interpreted, unanswered: who may start `/jig:sketch`. (1, recommended) the owner types it, or the session starts it when the owner asks in words to save or sketch an idea, never unasked; (2) only the owner's typed command, as `/jig:designer` and `/jig:checkpoint` are. Because the owner, 2026-12-04, accepted a command for this "as long as I dont have to remember and type it", and 2 also ends starting from a sentence, which `/jig:sketcher` allows today. The cost of 1: in a session that isn't a designer yet, the model may then write a designer's pointer into the repos list, which `docs/commands.md` keeps for owner-only skills.
+- Interpreted, command names: `sketch` and `append` are action words of `jig designer`, the first word only when a repo follows it, so a repo named `sketch` still works alone.
+- Interpreted, sessions: the session picks a short name, as a sketcher does today, or the owner names a handoff to pick up. "Its own" means one session writes it at a time; a later session takes it over only when the owner names it.
+- Interpreted, entries: entries are numbered so that "since this session last read the record" is something jig can test. The session keeps the last number it read in its handoff, so it survives a compaction.
+- Interpreted, sketches: the session names the folder for the idea and picks another name on a clash. It may keep changing its own sketch until an entry marks it, since a design still moving is a sketch. After that, or on another session's sketch, a change is a new sketch naming the one it builds on.
+- Interpreted, quotes: the owner's 2026-12-04 rule for sketchers, "Require that the sketcher ask to confirm if I want to be quoted before it just does it", now holds for any designer's sketch.
+- Interpreted, the handoff: `/jig:checkpoint` still updates the session's handoff, as 0.24.0 does. The request says it "writes only the record", but that answered whether it also updates the sketch, before the owner ruled on handoffs.
+- Interpreted, the checkpoint's wording: its 2026-12-08 instruction, "Update your record with information since the last record update and add a note to the change-log section", gives way to the owner's 2026-12-27 "only what settles makes sense".
+- Interpreted, the move: hand steps, with a refusal as the check, because starting over an old folder would leave two records side by side.
+- Interpreted, the order: it waits on `tests-by-module` and `skills-point-only` too, both ahead of it in the build scope, because it rewrites the same skills and tests.
 
 ## Roles
 <!-- `python3 .jig/jig.py roles`'s output when this spec was written, as printed. The
