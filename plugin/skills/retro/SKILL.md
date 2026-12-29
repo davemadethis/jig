@@ -35,18 +35,23 @@ until the version has its retro, `.jig/process/retros/vX.Y.Z.md`, naming every d
 (`.jig/process/rules/rules-release.md`, Retro). With neither, the release needs no retro: skip these steps. Ask the owner for the
 version first (`rules-release.md`, Versioning), then:
 
-1. Read each deferred file: one per job, every finding its review rounds didn't take, with its round,
-   rank, where and reason (`[seen]` or `[assumed]`).
-2. Put the findings to the owner in batches, each asked once as `/jig:decide` says (Is it open?,
-   Once asked), on a card only when the owner calls `/jig:decide`: a batch per job or, before 1.0.0, the
-   optionals grouped by job. For each: **let go**, with the owner's reason, or **stage** it, a staged
-   file the owner places on the roadmap (`/jig:stage`). An `[assumed]` reason you can convert now, convert
-   before asking.
+1. Read each deferred file. An `[assumed]` reason you can convert now, convert before asking.
+2. Put every finding to the owner in one message, numbered, each in one plain line, asked once as
+   `/jig:decide` says (Is it open?, Once asked), on a card only when the owner calls `/jig:decide`:
+   - **Should-fix**: a question per job. An optional by which something private could get out, or
+     work or data be lost, is asked here too.
+   - **Optional**: one question for them all. First the ones a small fix would settle, each with
+     that fix, whatever you recommend; then the rest, by job. A should-fix already fixed, or whose
+     code is gone, goes here, with the commit. The owner answers by number which to keep, and why
+     the rest go.
+
+   Each is **let go**, with the owner's reason, or **staged**, a file the owner places on the
+   roadmap (`/jig:stage`). A finding the message didn't name is still open.
 3. For a milestone (X.0.0), put each workaround record to the owner too: **keep**, with why, or **stage a
    fix**. Nothing has to be resolved; every record needs the owner's word.
-4. Write the retro from `.jig/process/templates/retro.md`: the files read, each finding's outcome, and for a
-   milestone `## Workarounds`, a line per record. In the same commit, `git rm` the deferred files it
-   settled, and add the staged files it names. It is a record: never edited after.
+4. Write the retro from `.jig/process/templates/retro.md`. In the same commit, `git rm`
+   the deferred files it settled, and add the staged files it names. It is a record: never edited
+   after.
 
 The retro is the owner's words written down: never let a finding go, or keep a workaround, on your own
 reading.
