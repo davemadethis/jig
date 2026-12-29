@@ -1,0 +1,6387 @@
+{
+ "measured_on": "af203094",
+ "order_bottom_to_top": [
+  "base",
+  "board",
+  "registry",
+  "family",
+  "items",
+  "workflows",
+  "queue",
+  "systems",
+  "pages",
+  "roadmap",
+  "decisions",
+  "cites",
+  "messages",
+  "staging",
+  "privacy",
+  "data",
+  "designers",
+  "reviews",
+  "export",
+  "rig",
+  "grants",
+  "jobs",
+  "release",
+  "hooks",
+  "survey",
+  "update",
+  "commands"
+ ],
+ "module_order": [
+  "base.paths",
+  "base.git",
+  "base.files",
+  "base.locks",
+  "base.markdown",
+  "board.board",
+  "board.map",
+  "registry.names",
+  "registry.registry",
+  "family.family",
+  "family.names",
+  "items.specs",
+  "items.items",
+  "items.attachments",
+  "workflows.roles",
+  "queue.queue",
+  "systems.owners",
+  "systems.forms",
+  "pages.homes",
+  "pages.checks",
+  "pages.pages",
+  "pages.levels",
+  "pages.findings",
+  "pages.glossary",
+  "roadmap.plan",
+  "roadmap.states",
+  "roadmap.held",
+  "roadmap.show",
+  "roadmap.edit",
+  "decisions.ledgers",
+  "decisions.reading",
+  "decisions.records",
+  "decisions.numbers",
+  "decisions.touches",
+  "cites.cites",
+  "cites.links",
+  "messages.inbox",
+  "staging.items",
+  "staging.staging",
+  "privacy.search",
+  "data.data",
+  "designers.designers",
+  "reviews.sync",
+  "reviews.handoff",
+  "reviews.checkouts",
+  "reviews.checks",
+  "reviews.steps",
+  "reviews.gate",
+  "export.export",
+  "rig.wave",
+  "rig.rig",
+  "grants.grants",
+  "jobs.numbers",
+  "jobs.merge",
+  "jobs.open",
+  "jobs.docs_only",
+  "release.release",
+  "hooks.rules",
+  "hooks.install",
+  "hooks.run",
+  "hooks.text",
+  "survey.survey",
+  "update.update",
+  "update.review",
+  "commands.main"
+ ],
+ "systems": {
+  "base": {
+   "responsibility": "Reading and writing files, calling git, file locks, reading Markdown, and where jig's own files live.",
+   "page": "docs/base.md",
+   "lines": 1081,
+   "modules": {
+    "files": 226,
+    "git": 429,
+    "locks": 55,
+    "markdown": 200,
+    "paths": 171
+   },
+   "code": [
+    "src/jig/base/files.py",
+    "src/jig/base/git.py",
+    "src/jig/base/locks.py",
+    "src/jig/base/markdown.py",
+    "src/jig/base/paths.py",
+    "plugin/scripts/python.sh"
+   ],
+   "tests": [
+    "utf8",
+    "crlf",
+    "spaces",
+    "git_env",
+    "python"
+   ],
+   "depends": [],
+   "reach": {
+    "direct": 1.0,
+    "full": 1.0
+   }
+  },
+  "board": {
+   "responsibility": "The repo's settings, its list of open jobs, and the systems map file: reading, writing and checking their shape.",
+   "page": "docs/board.md",
+   "lines": 423,
+   "modules": {
+    "board": 225,
+    "map": 198
+   },
+   "code": [
+    "src/jig/board/board.py",
+    "src/jig/board/map.py"
+   ],
+   "tests": [
+    "board_split"
+   ],
+   "depends": [
+    "base"
+   ],
+   "reach": {
+    "direct": 0.9,
+    "full": 0.933
+   }
+  },
+  "registry": {
+   "responsibility": "This machine's list of repos: names, aliases, folders, and the secret token that stands for a name.",
+   "page": "docs/registry.md",
+   "lines": 366,
+   "modules": {
+    "names": 49,
+    "registry": 317
+   },
+   "code": [
+    "src/jig/registry/names.py",
+    "src/jig/registry/registry.py",
+    "plugin/skills/repos/**"
+   ],
+   "tests": [
+    "repos",
+    "stored_paths"
+   ],
+   "depends": [
+    "base",
+    "board"
+   ],
+   "reach": {
+    "direct": 0.556,
+    "full": 0.912
+   }
+  },
+  "family": {
+   "responsibility": "Which repos belong together, and how one repo may name another in text.",
+   "page": "docs/family.md",
+   "lines": 335,
+   "modules": {
+    "family": 226,
+    "names": 109
+   },
+   "code": [
+    "src/jig/family/family.py",
+    "src/jig/family/names.py",
+    "plugin/templates/jig/process/rules/rules-repos.md"
+   ],
+   "tests": [
+    "family",
+    "families",
+    "kinds",
+    "metarepo",
+    "pararepo"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "registry"
+   ],
+   "reach": {
+    "direct": 0.781,
+    "full": 0.855
+   }
+  },
+  "items": {
+   "responsibility": "What a spec or staged file is: its header, its id, what it waits on, its attachments.",
+   "page": "docs/items.md",
+   "lines": 378,
+   "modules": {
+    "attachments": 111,
+    "items": 193,
+    "specs": 74
+   },
+   "code": [
+    "src/jig/items/attachments.py",
+    "src/jig/items/items.py",
+    "src/jig/items/specs.py",
+    "plugin/skills/drafter/**",
+    "plugin/templates/jig/process/templates/spec.md"
+   ],
+   "tests": [
+    "items"
+   ],
+   "depends": [
+    "base",
+    "registry"
+   ],
+   "reach": {
+    "direct": 0.692,
+    "full": 0.82
+   }
+  },
+  "workflows": {
+   "responsibility": "The roles, their models and efforts, and the order of steps in each workflow.",
+   "page": "docs/workflows.md",
+   "lines": 313,
+   "modules": {
+    "roles": 313
+   },
+   "code": [
+    "src/jig/workflows/roles.py",
+    "plugin/templates/jig/process/rules/rules-workflow.md",
+    "plugin/skills/hubnode/**",
+    "plugin/tiers.json",
+    "scripts/roles_svg.py",
+    "assets/**"
+   ],
+   "tests": [
+    "workflow",
+    "role_line",
+    "svg"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "family",
+    "items"
+   ],
+   "reach": {
+    "direct": 0.287,
+    "full": 0.414
+   }
+  },
+  "queue": {
+   "responsibility": "Sharing the machine between test runs.",
+   "page": "docs/queue.md",
+   "lines": 313,
+   "modules": {
+    "queue": 313
+   },
+   "code": [
+    "src/jig/queue/queue.py"
+   ],
+   "tests": [
+    "queue"
+   ],
+   "depends": [
+    "base"
+   ],
+   "reach": {
+    "direct": 0.08,
+    "full": 0.27
+   }
+  },
+  "systems": {
+   "responsibility": "Which system owns a file, which tests guard it, what is frozen, and a page's address.",
+   "page": "docs/systems.md",
+   "lines": 451,
+   "modules": {
+    "forms": 90,
+    "owners": 361
+   },
+   "code": [
+    "src/jig/systems/forms.py",
+    "src/jig/systems/owners.py",
+    "plugin/templates/jig/process/rules/rules-systems.md"
+   ],
+   "tests": [
+    "systems",
+    "frozen"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "items"
+   ],
+   "reach": {
+    "direct": 0.516,
+    "full": 0.761
+   }
+  },
+  "pages": {
+   "responsibility": "The docs folder: what a page must hold, where each page goes, the glossary, promises and guides.",
+   "page": "docs/pages.md",
+   "lines": 2138,
+   "modules": {
+    "checks": 480,
+    "findings": 293,
+    "glossary": 436,
+    "homes": 471,
+    "levels": 277,
+    "pages": 181
+   },
+   "code": [
+    "src/jig/pages/checks.py",
+    "src/jig/pages/findings.py",
+    "src/jig/pages/glossary.py",
+    "src/jig/pages/homes.py",
+    "src/jig/pages/levels.py",
+    "src/jig/pages/pages.py",
+    "plugin/templates/jig/process/rules/rules-docs.md",
+    "plugin/templates/jig/process/templates/page.md",
+    "plugin/templates/jig/process/templates/guide.md",
+    "plugin/templates/jig/process/templates/promises.md",
+    "plugin/templates/jig/process/templates/process.md",
+    "plugin/templates/jig/process/templates/glossary-term.md",
+    "plugin/templates/jig/process/templates/glossary-product.md",
+    "plugin/templates/AGENTS.md",
+    "plugin/templates/CLAUDE.md"
+   ],
+   "tests": [
+    "homes",
+    "structure",
+    "page_contract",
+    "headings",
+    "findings",
+    "agents_lines",
+    "meta_docs",
+    "glossary",
+    "glossary_form"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "registry",
+    "family",
+    "items",
+    "systems"
+   ],
+   "reach": {
+    "direct": 0.673,
+    "full": 0.739
+   }
+  },
+  "roadmap": {
+   "responsibility": "The plan: phases, scopes and what they hold, each item's state, the chart, and editing it.",
+   "page": "docs/roadmap.md",
+   "lines": 2450,
+   "modules": {
+    "edit": 388,
+    "held": 319,
+    "plan": 852,
+    "show": 366,
+    "states": 525
+   },
+   "code": [
+    "src/jig/roadmap/edit.py",
+    "src/jig/roadmap/held.py",
+    "src/jig/roadmap/plan.py",
+    "src/jig/roadmap/show.py",
+    "src/jig/roadmap/states.py",
+    "plugin/templates/jig/process/rules/rules-roadmap.md"
+   ],
+   "tests": [
+    "roadmap",
+    "roadmap_edit",
+    "phase_types",
+    "entries",
+    "repo_waits",
+    "waiting",
+    "family_items",
+    "tests/roadmap.py",
+    "tests/roadmap_form.py"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "registry",
+    "family",
+    "items",
+    "pages"
+   ],
+   "reach": {
+    "direct": 0.599,
+    "full": 0.636
+   }
+  },
+  "decisions": {
+   "responsibility": "Decision records, ideas, workarounds and the changelog: their form, numbers and what they touch; what to read first.",
+   "page": "docs/decisions.md",
+   "lines": 1896,
+   "modules": {
+    "ledgers": 187,
+    "numbers": 150,
+    "reading": 283,
+    "records": 857,
+    "touches": 419
+   },
+   "code": [
+    "src/jig/decisions/ledgers.py",
+    "src/jig/decisions/numbers.py",
+    "src/jig/decisions/reading.py",
+    "src/jig/decisions/records.py",
+    "src/jig/decisions/touches.py",
+    "plugin/templates/jig/process/rules/rules-decisions.md",
+    "plugin/templates/jig/process/templates/decision.md",
+    "plugin/templates/jig/process/templates/idea.md",
+    "plugin/templates/jig/process/templates/workaround.md"
+   ],
+   "tests": [
+    "decisions",
+    "supersede",
+    "ideas",
+    "ideas_labels",
+    "ideas_meta",
+    "touches",
+    "touches_terms",
+    "claims",
+    "ledger_rows",
+    "entry_globs",
+    "tests/records.py"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "family",
+    "systems",
+    "pages",
+    "roadmap"
+   ],
+   "reach": {
+    "direct": 0.452,
+    "full": 0.49
+   }
+  },
+  "cites": {
+   "responsibility": "What one repo relies on in another, and what between them isn't settled.",
+   "page": "docs/cites.md",
+   "lines": 576,
+   "modules": {
+    "cites": 290,
+    "links": 286
+   },
+   "code": [
+    "src/jig/cites/cites.py",
+    "src/jig/cites/links.py",
+    "plugin/templates/jig/process/templates/cites.json",
+    "plugin/skills/coordinator/**",
+    "plugin/skills/introduce/**"
+   ],
+   "tests": [
+    "cites",
+    "links"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "registry",
+    "family",
+    "items",
+    "roadmap"
+   ],
+   "reach": {
+    "direct": 0.269,
+    "full": 0.381
+   }
+  },
+  "messages": {
+   "responsibility": "The inbox: sending, reading and waiting for messages between sessions.",
+   "page": "docs/messages.md",
+   "lines": 227,
+   "modules": {
+    "inbox": 227
+   },
+   "code": [
+    "src/jig/messages/inbox.py",
+    "plugin/templates/jig/process/rules/rules-inbox.md",
+    "plugin/skills/relay/**",
+    "plugin/skills/send/**"
+   ],
+   "tests": [
+    "inbox"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "registry",
+    "family",
+    "items"
+   ],
+   "reach": {
+    "direct": 0.086,
+    "full": 0.086
+   }
+  },
+  "staging": {
+   "responsibility": "What waits to be taken in: checking, resolving, dropping, forwarding and splitting items, and the commit that says so.",
+   "page": "docs/staging.md",
+   "lines": 941,
+   "modules": {
+    "items": 275,
+    "staging": 666
+   },
+   "code": [
+    "src/jig/staging/items.py",
+    "src/jig/staging/staging.py",
+    "plugin/templates/jig/process/rules/rules-staging.md",
+    "plugin/skills/stage/**",
+    "plugin/skills/feedback/**",
+    "plugin/skills/fix/**",
+    "plugin/templates/jig/project/staging/**"
+   ],
+   "tests": [
+    "staging",
+    "staging_batches",
+    "feedback"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "registry",
+    "family",
+    "items",
+    "workflows",
+    "pages",
+    "roadmap",
+    "decisions"
+   ],
+   "reach": {
+    "direct": 0.21,
+    "full": 0.3
+   }
+  },
+  "privacy": {
+   "responsibility": "What may leave the machine: the search before every commit and push, and the owner's identity.",
+   "page": "docs/privacy.md",
+   "lines": 729,
+   "modules": {
+    "search": 729
+   },
+   "code": [
+    "src/jig/privacy/search.py"
+   ],
+   "tests": [
+    "privacy"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "registry",
+    "family"
+   ],
+   "reach": {
+    "direct": 0.166,
+    "full": 0.251
+   }
+  },
+  "data": {
+   "responsibility": "The database rules, the check of a schema against them, and the form of the data and hazard settings.",
+   "page": "docs/data.md",
+   "lines": 483,
+   "modules": {
+    "data": 483
+   },
+   "code": [
+    "src/jig/data/data.py",
+    "plugin/templates/jig/process/rules/rules-data.md",
+    "plugin/skills/database/**"
+   ],
+   "tests": [
+    "data"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "family"
+   ],
+   "reach": {
+    "direct": 0.074,
+    "full": 0.159
+   }
+  },
+  "designers": {
+   "responsibility": "Design sessions and sketchers: their folders, pointers and marks.",
+   "page": "docs/designers.md",
+   "lines": 313,
+   "modules": {
+    "designers": 313
+   },
+   "code": [
+    "src/jig/designers/designers.py",
+    "plugin/skills/designer/**",
+    "plugin/skills/sketcher/**",
+    "plugin/skills/checkpoint/**"
+   ],
+   "tests": [
+    "designer"
+   ],
+   "depends": [
+    "base",
+    "registry",
+    "family",
+    "items"
+   ],
+   "reach": {
+    "direct": 0.036,
+    "full": 0.036
+   }
+  },
+  "reviews": {
+   "responsibility": "Judging a job: its next step, bringing trunk into it, reviews, findings put off, handoff and gate, and the checkouts they run in.",
+   "page": "docs/reviews.md",
+   "lines": 1596,
+   "modules": {
+    "checkouts": 221,
+    "checks": 107,
+    "gate": 341,
+    "handoff": 280,
+    "steps": 443,
+    "sync": 204
+   },
+   "code": [
+    "src/jig/reviews/checkouts.py",
+    "src/jig/reviews/checks.py",
+    "src/jig/reviews/gate.py",
+    "src/jig/reviews/handoff.py",
+    "src/jig/reviews/steps.py",
+    "src/jig/reviews/sync.py",
+    "plugin/templates/jig/process/rules/rules-handoff.md",
+    "plugin/skills/reviewer/**",
+    "plugin/skills/checker/**",
+    "plugin/skills/investigator/**",
+    "plugin/templates/jig/process/templates/deferred.md",
+    "plugin/templates/jig/process/scripts/check.sh",
+    "plugin/templates/jig/process/scripts/format.sh"
+   ],
+   "tests": [
+    "next",
+    "cheaper_rounds",
+    "check_levels",
+    "report_fixes"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "family",
+    "items",
+    "workflows",
+    "systems",
+    "pages",
+    "roadmap",
+    "decisions",
+    "cites"
+   ],
+   "reach": {
+    "direct": 0.307,
+    "full": 0.354
+   }
+  },
+  "export": {
+   "responsibility": "Building and publishing a public repo from a private one.",
+   "page": "docs/export.md",
+   "lines": 457,
+   "modules": {
+    "export": 457
+   },
+   "code": [
+    "src/jig/export/export.py",
+    "plugin/templates/jig/process/rules/rules-export.md",
+    "plugin/skills/publisher/**"
+   ],
+   "tests": [
+    "export"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "registry",
+    "family",
+    "privacy",
+    "reviews"
+   ],
+   "reach": {
+    "direct": 0.073,
+    "full": 0.157
+   }
+  },
+  "rig": {
+   "responsibility": "What the whole repo can start now: the picture, and running several jobs as a wave.",
+   "page": "docs/rig.md",
+   "lines": 921,
+   "modules": {
+    "rig": 650,
+    "wave": 271
+   },
+   "code": [
+    "src/jig/rig/rig.py",
+    "src/jig/rig/wave.py",
+    "plugin/skills/rig/**",
+    "plugin/skills/wave/**",
+    "plugin/skills/decide/**"
+   ],
+   "tests": [
+    "rig",
+    "rig_batch",
+    "rig_speed",
+    "close",
+    "wave",
+    "decide"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "registry",
+    "family",
+    "items",
+    "workflows",
+    "queue",
+    "systems",
+    "pages",
+    "roadmap",
+    "decisions",
+    "cites",
+    "staging",
+    "reviews"
+   ],
+   "reach": {
+    "direct": 0.125,
+    "full": 0.255
+   }
+  },
+  "grants": {
+   "responsibility": "Work done on the owner's word given in advance, and its limits.",
+   "page": "docs/grants.md",
+   "lines": 343,
+   "modules": {
+    "grants": 343
+   },
+   "code": [
+    "src/jig/grants/grants.py",
+    "plugin/skills/grant/**",
+    "plugin/skills/autostart/**"
+   ],
+   "tests": [
+    "grant",
+    "autostart"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "registry",
+    "family",
+    "items",
+    "roadmap",
+    "rig"
+   ],
+   "reach": {
+    "direct": 0.111,
+    "full": 0.21
+   }
+  },
+  "jobs": {
+   "responsibility": "Opening a job, its files and numbers, and merging it.",
+   "page": "docs/jobs.md",
+   "lines": 898,
+   "modules": {
+    "docs_only": 60,
+    "merge": 426,
+    "numbers": 122,
+    "open": 290
+   },
+   "code": [
+    "src/jig/jobs/docs_only.py",
+    "src/jig/jobs/merge.py",
+    "src/jig/jobs/numbers.py",
+    "src/jig/jobs/open.py",
+    "plugin/templates/jig/process/rules/rules-jobs.md",
+    "plugin/skills/worker/**",
+    "plugin/skills/subnode/**",
+    "plugin/templates/jig/process/scripts/setup.sh",
+    "plugin/templates/jig/process/scripts/derive.sh"
+   ],
+   "tests": [
+    "worktrees",
+    "worktree_setup",
+    "r6_takes",
+    "r6_ints",
+    "merge_after_sync",
+    "reserve_order",
+    "merge_derived"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "items",
+    "systems",
+    "pages",
+    "roadmap",
+    "decisions",
+    "privacy",
+    "reviews",
+    "rig",
+    "grants"
+   ],
+   "reach": {
+    "direct": 0.109,
+    "full": 0.194
+   }
+  },
+  "release": {
+   "responsibility": "The version, the retro, what a declared hazard blocks, and the release itself.",
+   "page": "docs/release.md",
+   "lines": 314,
+   "modules": {
+    "release": 314
+   },
+   "code": [
+    "src/jig/release/release.py",
+    "plugin/templates/jig/process/rules/rules-release.md",
+    "plugin/skills/release/**",
+    "plugin/skills/retro/**",
+    "plugin/.claude-plugin/**",
+    "plugin/templates/jig/process/templates/retro.md",
+    "plugin/templates/jig/process/scripts/release.sh",
+    "plugin/templates/jig/process/scripts/publish.sh"
+   ],
+   "tests": [
+    "release",
+    "versioning"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "registry",
+    "family",
+    "pages",
+    "decisions",
+    "cites",
+    "staging",
+    "privacy",
+    "reviews",
+    "jobs"
+   ],
+   "reach": {
+    "direct": 0.036,
+    "full": 0.036
+   }
+  },
+  "hooks": {
+   "responsibility": "The git hooks: what a commit or push is refused for.",
+   "page": "docs/hooks.md",
+   "lines": 625,
+   "modules": {
+    "install": 101,
+    "rules": 242,
+    "run": 132,
+    "text": 150
+   },
+   "code": [
+    "src/jig/hooks/install.py",
+    "src/jig/hooks/rules.py",
+    "src/jig/hooks/run.py",
+    "src/jig/hooks/text.py",
+    "plugin/hooks/**",
+    "plugin/scripts/check.sh",
+    "plugin/scripts/format.sh",
+    "plugin/scripts/grant-guard.sh",
+    "plugin/scripts/inbox.sh",
+    "plugin/scripts/session-start.sh",
+    "plugin/scripts/wave-workers.sh"
+   ],
+   "tests": [
+    "rules",
+    "boundary",
+    "removals"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "registry",
+    "family",
+    "items",
+    "workflows",
+    "systems",
+    "pages",
+    "roadmap",
+    "decisions",
+    "cites",
+    "staging",
+    "privacy",
+    "data",
+    "reviews",
+    "export",
+    "grants",
+    "jobs"
+   ],
+   "reach": {
+    "direct": 0.135,
+    "full": 0.135
+   }
+  },
+  "survey": {
+   "responsibility": "A read-only report of where a repo differs from jig's shape.",
+   "page": "docs/survey.md",
+   "lines": 630,
+   "modules": {
+    "survey": 630
+   },
+   "code": [
+    "src/jig/survey/survey.py",
+    "plugin/skills/survey/**"
+   ],
+   "tests": [
+    "survey"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "items",
+    "systems",
+    "pages",
+    "roadmap",
+    "decisions",
+    "hooks"
+   ],
+   "reach": {
+    "direct": 0.105,
+    "full": 0.105
+   }
+  },
+  "update": {
+   "responsibility": "Setting jig up in a repo and bringing it to a newer version.",
+   "page": "docs/update.md",
+   "lines": 1123,
+   "modules": {
+    "review": 718,
+    "update": 405
+   },
+   "code": [
+    "src/jig/update/review.py",
+    "src/jig/update/update.py",
+    "plugin/skills/init/**",
+    "plugin/skills/update/**",
+    "plugin/skills/adopt/**",
+    "plugin/skills/usher/**"
+   ],
+   "tests": [
+    "update",
+    "folders"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "family",
+    "items",
+    "workflows",
+    "systems",
+    "pages",
+    "roadmap",
+    "decisions",
+    "cites",
+    "messages",
+    "staging",
+    "reviews",
+    "hooks",
+    "survey"
+   ],
+   "reach": {
+    "direct": 0.075,
+    "full": 0.075
+   }
+  },
+  "commands": {
+   "responsibility": "The command line itself: every command and flag, `jig status`, `jig repos`.",
+   "page": "docs/commands.md",
+   "lines": 431,
+   "modules": {
+    "main": 431
+   },
+   "code": [
+    "src/jig/commands/main.py",
+    "plugin/skills/help/**",
+    "plugin/skills/walkthrough/**",
+    "plugin/templates/jig/jig.py"
+   ],
+   "tests": [
+    "help",
+    "slash_names",
+    "walkthrough"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "registry",
+    "family",
+    "items",
+    "workflows",
+    "queue",
+    "systems",
+    "pages",
+    "roadmap",
+    "decisions",
+    "cites",
+    "messages",
+    "staging",
+    "privacy",
+    "data",
+    "designers",
+    "reviews",
+    "export",
+    "rig",
+    "grants",
+    "jobs",
+    "release",
+    "hooks",
+    "survey",
+    "update"
+   ],
+   "reach": {
+    "direct": 0.021,
+    "full": 0.021
+   }
+  },
+  "firmware": {
+   "responsibility": "The firmware rules, the board page and the size check. No code in `jig.py`.",
+   "page": "docs/firmware.md",
+   "lines": 0,
+   "modules": {},
+   "code": [
+    "plugin/templates/jig/process/rules/rules-firmware.md",
+    "plugin/skills/esp-idf/**",
+    "plugin/skills/hardware/**",
+    "plugin/templates/jig/process/templates/hardware.md",
+    "plugin/templates/jig/process/scripts/elf_ksf_check.py"
+   ],
+   "tests": [
+    "firmware",
+    "hardware"
+   ],
+   "depends": [
+    "base",
+    "board",
+    "systems",
+    "pages",
+    "update"
+   ],
+   "reach": null
+  },
+  "interoperability": {
+   "responsibility": "The contract all jig flavors meet. A page and its tests, no code.",
+   "page": "docs/interoperability.md",
+   "lines": 0,
+   "modules": {},
+   "code": [],
+   "tests": [
+    "repos",
+    "staging",
+    "cites",
+    "links",
+    "export"
+   ],
+   "depends": [
+    "board",
+    "registry",
+    "family",
+    "items",
+    "pages",
+    "roadmap",
+    "cites",
+    "staging"
+   ],
+   "reach": null
+  }
+ },
+ "names": {
+  "DIR": {
+   "system": "base",
+   "module": "paths"
+  },
+  "PRODUCT_DIR": {
+   "system": "base",
+   "module": "paths"
+  },
+  "PROJECT_DIR": {
+   "system": "base",
+   "module": "paths"
+  },
+  "PROCESS_DIR": {
+   "system": "base",
+   "module": "paths"
+  },
+  "CONFIG": {
+   "system": "base",
+   "module": "paths"
+  },
+  "JOBS": {
+   "system": "base",
+   "module": "paths"
+  },
+  "DECISIONS": {
+   "system": "base",
+   "module": "paths"
+  },
+  "SLUG": {
+   "system": "base",
+   "module": "paths"
+  },
+  "DECISIONS_INDEX": {
+   "system": "base",
+   "module": "paths"
+  },
+  "IDEAS": {
+   "system": "base",
+   "module": "paths"
+  },
+  "WORKAROUNDS": {
+   "system": "base",
+   "module": "paths"
+  },
+  "DEFERRED_DIR": {
+   "system": "base",
+   "module": "paths"
+  },
+  "RETROS": {
+   "system": "base",
+   "module": "paths"
+  },
+  "CHANGELOG": {
+   "system": "base",
+   "module": "paths"
+  },
+  "PROCESS": {
+   "system": "base",
+   "module": "paths"
+  },
+  "TEMPLATES": {
+   "system": "base",
+   "module": "paths"
+  },
+  "PAGE_TEMPLATE": {
+   "system": "base",
+   "module": "paths"
+  },
+  "TEMPLATE_FILES": {
+   "system": "base",
+   "module": "paths"
+  },
+  "GONE_TEMPLATE_FILES": {
+   "system": "base",
+   "module": "paths"
+  },
+  "RULES_DIR": {
+   "system": "base",
+   "module": "paths"
+  },
+  "RULE_FILES": {
+   "system": "base",
+   "module": "paths"
+  },
+  "GONE_RULE_FILES": {
+   "system": "base",
+   "module": "paths"
+  },
+  "DATA_RULES": {
+   "system": "base",
+   "module": "paths"
+  },
+  "FIRMWARE_RULES": {
+   "system": "base",
+   "module": "paths"
+  },
+  "FIRMWARE_CHECK": {
+   "system": "base",
+   "module": "paths"
+  },
+  "STASHED_RULES": {
+   "system": "update",
+   "module": "update"
+  },
+  "RULES_CAP": {
+   "system": "base",
+   "module": "paths"
+  },
+  "JSON_TEMPLATES": {
+   "system": "base",
+   "module": "paths"
+  },
+  "STATES": {
+   "system": "board",
+   "module": "board"
+  },
+  "STAMP": {
+   "system": "board",
+   "module": "board"
+  },
+  "BOARD_DEFAULTS": {
+   "system": "board",
+   "module": "board"
+  },
+  "KIND_NAMES": {
+   "system": "board",
+   "module": "board"
+  },
+  "VISIBILITIES": {
+   "system": "board",
+   "module": "board"
+  },
+  "REMOVED_FAMILY_KEYS": {
+   "system": "board",
+   "module": "board"
+  },
+  "TAG_PATTERN": {
+   "system": "base",
+   "module": "git"
+  },
+  "GONE_BOARD_KEYS": {
+   "system": "board",
+   "module": "board"
+  },
+  "BOARD_OPTIONAL": {
+   "system": "board",
+   "module": "board"
+  },
+  "EXPORT": {
+   "system": "base",
+   "module": "paths"
+  },
+  "DATA_FIELDS": {
+   "system": "data",
+   "module": "data"
+  },
+  "DATA_UNREAD": {
+   "system": "data",
+   "module": "data"
+  },
+  "HAZARDS": {
+   "system": "board",
+   "module": "board"
+  },
+  "EXPOSURES": {
+   "system": "board",
+   "module": "board"
+  },
+  "SEARCHED_HAZARDS": {
+   "system": "board",
+   "module": "board"
+  },
+  "SIGNED_HAZARDS": {
+   "system": "board",
+   "module": "board"
+  },
+  "DOCMAP_DEFAULTS": {
+   "system": "board",
+   "module": "map"
+  },
+  "DOCMAP_OPTIONAL": {
+   "system": "board",
+   "module": "map"
+  },
+  "DOCMAP_KEYS": {
+   "system": "board",
+   "module": "map"
+  },
+  "SYSTEMS": {
+   "system": "board",
+   "module": "map"
+  },
+  "OLD_SYSTEMS": {
+   "system": "board",
+   "module": "map"
+  },
+  "MAP_UNMOVED": {
+   "system": "board",
+   "module": "map"
+  },
+  "map_unmoved": {
+   "system": "board",
+   "module": "map"
+  },
+  "SYSTEMS_DEFAULTS": {
+   "system": "board",
+   "module": "map"
+  },
+  "SYSTEMS_KEYS": {
+   "system": "board",
+   "module": "map"
+  },
+  "SYSTEM_FIELDS": {
+   "system": "board",
+   "module": "map"
+  },
+  "TABLE_SHAPES": {
+   "system": "board",
+   "module": "map"
+  },
+  "ROLES": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "HUBNODE_STEPS": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "HUBNODE_FLOOR": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "MERGE_WORD": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "FLOWS": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "WAVE_PER_JOB": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "WAVE_SHARED": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "FIXED_RULES": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "STRIKES": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "read_text": {
+   "system": "base",
+   "module": "files"
+  },
+  "write_text": {
+   "system": "base",
+   "module": "files"
+  },
+  "own_endings": {
+   "system": "base",
+   "module": "files"
+  },
+  "crlf_only": {
+   "system": "base",
+   "module": "files"
+  },
+  "lf_bytes": {
+   "system": "base",
+   "module": "files"
+  },
+  "copy_text": {
+   "system": "base",
+   "module": "files"
+  },
+  "cwd_env": {
+   "system": "base",
+   "module": "git"
+  },
+  "revs_only": {
+   "system": "base",
+   "module": "git"
+  },
+  "git": {
+   "system": "base",
+   "module": "git"
+  },
+  "grep_hits": {
+   "system": "base",
+   "module": "git"
+  },
+  "git_raw": {
+   "system": "base",
+   "module": "git"
+  },
+  "read_raw": {
+   "system": "base",
+   "module": "git"
+  },
+  "write_raw": {
+   "system": "base",
+   "module": "git"
+  },
+  "die": {
+   "system": "base",
+   "module": "git"
+  },
+  "repo_root": {
+   "system": "base",
+   "module": "git"
+  },
+  "main_root": {
+   "system": "base",
+   "module": "git"
+  },
+  "worktrees_dir": {
+   "system": "base",
+   "module": "git"
+  },
+  "is_main_worktree": {
+   "system": "base",
+   "module": "git"
+  },
+  "glob_re": {
+   "system": "base",
+   "module": "git"
+  },
+  "matches": {
+   "system": "base",
+   "module": "git"
+  },
+  "save_board": {
+   "system": "board",
+   "module": "board"
+  },
+  "board_systems": {
+   "system": "board",
+   "module": "map"
+  },
+  "save_systems": {
+   "system": "board",
+   "module": "map"
+  },
+  "config_only": {
+   "system": "board",
+   "module": "board"
+  },
+  "walk_systems": {
+   "system": "board",
+   "module": "map"
+  },
+  "systems_docmap": {
+   "system": "board",
+   "module": "map"
+  },
+  "systems_board": {
+   "system": "board",
+   "module": "map"
+  },
+  "with_map": {
+   "system": "board",
+   "module": "map"
+  },
+  "read_systems_text": {
+   "system": "board",
+   "module": "map"
+  },
+  "systems_json": {
+   "system": "board",
+   "module": "map"
+  },
+  "systems_problems": {
+   "system": "board",
+   "module": "map"
+  },
+  "system_files": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "system_code": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "frozen_systems": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "frozen_of": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "frozen_waived": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "allow_frozen": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "job_waivers": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "frozen_rules": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "frozen_reached": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "coverage_rules": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "Board": {
+   "system": "board",
+   "module": "board"
+  },
+  "gone_key_rules": {
+   "system": "board",
+   "module": "board"
+  },
+  "EXPORT_RELEASE": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "flows_for": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "flow_steps": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "step_owner": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "role_overrides": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "role_settings": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "settings_or_refuse": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "read_tiers": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "ran_as": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "unversioned": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "tier_family": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "model_family": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "spec_settings": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "role_lines": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "flow_lines": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "setting_pair": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "ranks_below": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "start_from": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "cmd_roles": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "cmd_flows": {
+   "system": "workflows",
+   "module": "roles"
+  },
+  "AUTO_MERGE": {
+   "system": "base",
+   "module": "git"
+  },
+  "base": {
+   "system": "base",
+   "module": "git"
+  },
+  "since_trunk": {
+   "system": "base",
+   "module": "git"
+  },
+  "changed_paths": {
+   "system": "base",
+   "module": "git"
+  },
+  "diff_names": {
+   "system": "base",
+   "module": "git"
+  },
+  "differing": {
+   "system": "base",
+   "module": "git"
+  },
+  "show_at": {
+   "system": "base",
+   "module": "git"
+  },
+  "at_rev": {
+   "system": "base",
+   "module": "git"
+  },
+  "exists_at": {
+   "system": "base",
+   "module": "git"
+  },
+  "family_loc": {
+   "system": "family",
+   "module": "family"
+  },
+  "shell_word": {
+   "system": "base",
+   "module": "files"
+  },
+  "in_index": {
+   "system": "base",
+   "module": "git"
+  },
+  "roadmap_raw": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "existed_on_trunk": {
+   "system": "hooks",
+   "module": "rules"
+  },
+  "jobs_carried": {
+   "system": "hooks",
+   "module": "rules"
+  },
+  "check_rules": {
+   "system": "hooks",
+   "module": "rules"
+  },
+  "WORKAROUND_MARK": {
+   "system": "decisions",
+   "module": "ledgers"
+  },
+  "WORKAROUND_FILE": {
+   "system": "decisions",
+   "module": "ledgers"
+  },
+  "is_workaround": {
+   "system": "decisions",
+   "module": "ledgers"
+  },
+  "workaround_where": {
+   "system": "decisions",
+   "module": "ledgers"
+  },
+  "workaround_counts": {
+   "system": "decisions",
+   "module": "ledgers"
+  },
+  "workaround_rules": {
+   "system": "decisions",
+   "module": "ledgers"
+  },
+  "doc_owners": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "highest_on_trunk": {
+   "system": "jobs",
+   "module": "numbers"
+  },
+  "held_numbers": {
+   "system": "jobs",
+   "module": "numbers"
+  },
+  "next_number": {
+   "system": "jobs",
+   "module": "numbers"
+  },
+  "reserved_refusals": {
+   "system": "jobs",
+   "module": "numbers"
+  },
+  "cmd_init": {
+   "system": "update",
+   "module": "update"
+  },
+  "HOOK": {
+   "system": "hooks",
+   "module": "install"
+  },
+  "hook_text": {
+   "system": "hooks",
+   "module": "install"
+  },
+  "hook_python": {
+   "system": "hooks",
+   "module": "install"
+  },
+  "live_python": {
+   "system": "hooks",
+   "module": "install"
+  },
+  "HOOKS": {
+   "system": "hooks",
+   "module": "install"
+  },
+  "HOOK_MARKERS": {
+   "system": "hooks",
+   "module": "install"
+  },
+  "git_common": {
+   "system": "base",
+   "module": "git"
+  },
+  "foreign_hooks": {
+   "system": "hooks",
+   "module": "install"
+  },
+  "unused_hooks": {
+   "system": "hooks",
+   "module": "install"
+  },
+  "cmd_install_hooks": {
+   "system": "hooks",
+   "module": "install"
+  },
+  "run_setup": {
+   "system": "reviews",
+   "module": "sync"
+  },
+  "run_repo_script": {
+   "system": "base",
+   "module": "files"
+  },
+  "runs_itself": {
+   "system": "base",
+   "module": "files"
+  },
+  "bash": {
+   "system": "base",
+   "module": "files"
+  },
+  "script_cmd": {
+   "system": "base",
+   "module": "files"
+  },
+  "python": {
+   "system": "base",
+   "module": "files"
+  },
+  "DERIVE": {
+   "system": "base",
+   "module": "paths"
+  },
+  "CHECK": {
+   "system": "base",
+   "module": "paths"
+  },
+  "derived_files": {
+   "system": "jobs",
+   "module": "merge"
+  },
+  "run_derive": {
+   "system": "jobs",
+   "module": "merge"
+  },
+  "setup_and_derive": {
+   "system": "jobs",
+   "module": "merge"
+  },
+  "push_command": {
+   "system": "hooks",
+   "module": "run"
+  },
+  "cmd_hook": {
+   "system": "hooks",
+   "module": "run"
+  },
+  "cmd_status": {
+   "system": "commands",
+   "module": "main"
+  },
+  "other_worktrees": {
+   "system": "jobs",
+   "module": "open"
+  },
+  "job_scope_said": {
+   "system": "jobs",
+   "module": "open"
+  },
+  "file_safe": {
+   "system": "base",
+   "module": "files"
+  },
+  "handoff_notes": {
+   "system": "reviews",
+   "module": "handoff"
+  },
+  "opened": {
+   "system": "jobs",
+   "module": "open"
+  },
+  "open_changes": {
+   "system": "reviews",
+   "module": "sync"
+  },
+  "cmd_open": {
+   "system": "jobs",
+   "module": "open"
+  },
+  "spec_waits": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "cmd_reserve": {
+   "system": "jobs",
+   "module": "numbers"
+  },
+  "spec_section": {
+   "system": "items",
+   "module": "specs"
+  },
+  "path_spans": {
+   "system": "items",
+   "module": "specs"
+  },
+  "touches_spans": {
+   "system": "items",
+   "module": "specs"
+  },
+  "spec_key": {
+   "system": "items",
+   "module": "specs"
+  },
+  "spec_name": {
+   "system": "items",
+   "module": "specs"
+  },
+  "bug_for": {
+   "system": "items",
+   "module": "specs"
+  },
+  "bug_go": {
+   "system": "items",
+   "module": "specs"
+  },
+  "waiting_specs": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "uncovered_touches": {
+   "system": "jobs",
+   "module": "open"
+  },
+  "cmd_share": {
+   "system": "jobs",
+   "module": "open"
+  },
+  "SCRATCH_MAKERS": {
+   "system": "reviews",
+   "module": "checkouts"
+  },
+  "SCRATCH_PREFIXES": {
+   "system": "reviews",
+   "module": "checkouts"
+  },
+  "gate_scratch": {
+   "system": "reviews",
+   "module": "checkouts"
+  },
+  "gate_holds": {
+   "system": "reviews",
+   "module": "checkouts"
+  },
+  "checkout_problem": {
+   "system": "reviews",
+   "module": "checkouts"
+  },
+  "remove_checkout": {
+   "system": "reviews",
+   "module": "checkouts"
+  },
+  "scratch_path": {
+   "system": "reviews",
+   "module": "checkouts"
+  },
+  "here_scratch": {
+   "system": "reviews",
+   "module": "checkouts"
+  },
+  "end_scratch": {
+   "system": "reviews",
+   "module": "checkouts"
+  },
+  "cmd_checkout": {
+   "system": "reviews",
+   "module": "checkouts"
+  },
+  "findings_file": {
+   "system": "reviews",
+   "module": "checkouts"
+  },
+  "delta_commands": {
+   "system": "reviews",
+   "module": "checkouts"
+  },
+  "review_packet": {
+   "system": "reviews",
+   "module": "checkouts"
+  },
+  "abandon_gate_merge": {
+   "system": "reviews",
+   "module": "checkouts"
+  },
+  "remove_gate_scratch": {
+   "system": "reviews",
+   "module": "checkouts"
+  },
+  "cmd_mark": {
+   "system": "jobs",
+   "module": "open"
+  },
+  "checked_log": {
+   "system": "reviews",
+   "module": "checks"
+  },
+  "checked_records": {
+   "system": "reviews",
+   "module": "checks"
+  },
+  "last_checked_on": {
+   "system": "reviews",
+   "module": "checks"
+  },
+  "batch_merges": {
+   "system": "reviews",
+   "module": "checks"
+  },
+  "check_levels_review": {
+   "system": "update",
+   "module": "review"
+  },
+  "gate_job": {
+   "system": "reviews",
+   "module": "checks"
+  },
+  "cmd_checked": {
+   "system": "reviews",
+   "module": "checks"
+  },
+  "QUEUE_WIDTH": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "QUEUE_SETTINGS": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "POLL": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "queue_settings_file": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "queue_settings": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "queue_dir": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "lock_file": {
+   "system": "base",
+   "module": "locks"
+  },
+  "try_lock": {
+   "system": "base",
+   "module": "locks"
+  },
+  "stamp": {
+   "system": "base",
+   "module": "locks"
+  },
+  "held": {
+   "system": "base",
+   "module": "locks"
+  },
+  "remove_file": {
+   "system": "base",
+   "module": "locks"
+  },
+  "PoolLock": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "live_locks": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "pool_state": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "free_below_minimum": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "next_token_to": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "run_id": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "take_token": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "run_line": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "where_run": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "run_command": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "cmd_queue": {
+   "system": "queue",
+   "module": "queue"
+  },
+  "cmd_merge": {
+   "system": "jobs",
+   "module": "merge"
+  },
+  "merge_done": {
+   "system": "jobs",
+   "module": "merge"
+  },
+  "job_specs": {
+   "system": "jobs",
+   "module": "merge"
+  },
+  "close_merged": {
+   "system": "jobs",
+   "module": "merge"
+  },
+  "clean_up_job": {
+   "system": "jobs",
+   "module": "merge"
+  },
+  "delete_merged_branches": {
+   "system": "jobs",
+   "module": "merge"
+  },
+  "delete_remote_branch": {
+   "system": "jobs",
+   "module": "merge"
+  },
+  "append_globs": {
+   "system": "board",
+   "module": "board"
+  },
+  "cmd_rules": {
+   "system": "hooks",
+   "module": "rules"
+  },
+  "CONFLICT": {
+   "system": "reviews",
+   "module": "sync"
+  },
+  "resolve_appends": {
+   "system": "reviews",
+   "module": "sync"
+  },
+  "resolved_appends": {
+   "system": "reviews",
+   "module": "sync"
+  },
+  "cmd_sync": {
+   "system": "reviews",
+   "module": "sync"
+  },
+  "merge_trunk": {
+   "system": "reviews",
+   "module": "sync"
+  },
+  "git_version": {
+   "system": "base",
+   "module": "git"
+  },
+  "blob": {
+   "system": "base",
+   "module": "git"
+  },
+  "replay_sync": {
+   "system": "reviews",
+   "module": "sync"
+  },
+  "sync_resolutions": {
+   "system": "reviews",
+   "module": "sync"
+  },
+  "changed_since": {
+   "system": "reviews",
+   "module": "sync"
+  },
+  "is_deferred": {
+   "system": "reviews",
+   "module": "sync"
+  },
+  "deferred_deleted": {
+   "system": "reviews",
+   "module": "sync"
+  },
+  "review_marker": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "review_log": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "job_chain": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "last_review": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "review_kind": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "Builder": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "builder": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "bug_stop": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "bug_specs_of": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "fix_brief": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "bug_specs_at": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "cmd_reviewed": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "next_step": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "draft_step": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "draft_read": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "read_blocking": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "draft_strays": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "chain_step": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "review_step": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "build_goes_on": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "next_line": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "in_flight_line": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "cmd_next": {
+   "system": "reviews",
+   "module": "steps"
+  },
+  "test_lines": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "NOTE": {
+   "system": "reviews",
+   "module": "handoff"
+  },
+  "page_sections": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "wraps": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "section_items": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "CLIP": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "clip": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "foldin_lines": {
+   "system": "reviews",
+   "module": "handoff"
+  },
+  "cmd_handoff": {
+   "system": "reviews",
+   "module": "handoff"
+  },
+  "REPO_TEXT_DIRS": {
+   "system": "decisions",
+   "module": "reading"
+  },
+  "CLAIM_MARKS": {
+   "system": "decisions",
+   "module": "reading"
+  },
+  "claim_texts": {
+   "system": "decisions",
+   "module": "reading"
+  },
+  "unfenced": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "LINK_STOP": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "link_spans": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "claim_mark": {
+   "system": "decisions",
+   "module": "reading"
+  },
+  "claims_of_id": {
+   "system": "decisions",
+   "module": "reading"
+  },
+  "claims_of_term": {
+   "system": "decisions",
+   "module": "reading"
+  },
+  "GLOSSARY_TERMISH": {
+   "system": "decisions",
+   "module": "reading"
+  },
+  "print_claims": {
+   "system": "decisions",
+   "module": "reading"
+  },
+  "system_index": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "systems_of": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "dependents": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "system_tests": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "cmd_systems": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "cmd_reading_list": {
+   "system": "decisions",
+   "module": "reading"
+  },
+  "review_shortfall": {
+   "system": "reviews",
+   "module": "gate"
+  },
+  "proposed_added": {
+   "system": "reviews",
+   "module": "gate"
+  },
+  "cmd_gate": {
+   "system": "reviews",
+   "module": "gate"
+  },
+  "closes_with": {
+   "system": "reviews",
+   "module": "gate"
+  },
+  "NOTES": {
+   "system": "base",
+   "module": "paths"
+  },
+  "DOCUMENTS": {
+   "system": "base",
+   "module": "paths"
+  },
+  "DOCUMENTS_MAP": {
+   "system": "base",
+   "module": "paths"
+  },
+  "PROMISES": {
+   "system": "base",
+   "module": "paths"
+  },
+  "PROMISE_KINDS": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "PROMISE_ID": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "INVARIANT_POINTER": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "DRAWS_ON": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "NOTE_WORDS": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "REPORT_WORDS": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "PROMISE_HEADS": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "guide_paths": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "draws_on": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "heading_slug": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "md_section": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "GUIDE_DATE": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "guide_problems": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "guides_drawing_on": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "note_rows": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "document_paths": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "document_slug": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "documents_map": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "documents_rules": {
+   "system": "hooks",
+   "module": "text"
+  },
+  "promise_entries": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "promise_holder": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "promises_findings": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "stated_invariants": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "invariants_rules": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "homes_rules": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "stray_home": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "homes_findings": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "DATASHEETS": {
+   "system": "systems",
+   "module": "forms"
+  },
+  "BOARD_BUILD": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "DOC_HOMES": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "TOOL_DIRS": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "SRC_EXT": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "TOOL_EXT": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "code_endings": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "trunk_endings": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "tracked": {
+   "system": "base",
+   "module": "git"
+  },
+  "name_forms": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "naming": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "inbound": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "origins": {
+   "system": "survey",
+   "module": "survey"
+  },
+  "origin_line": {
+   "system": "survey",
+   "module": "survey"
+  },
+  "ROOT_DOCS": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "RULES_NAMES": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "CONTRACT_HEADS": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "page_problems": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "PROCESS_PATH": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "PROCESS_HOMES": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "process_prose": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "process_lines": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "PROCESS_WHY": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "project_sections": {
+   "system": "hooks",
+   "module": "text"
+  },
+  "project_prose": {
+   "system": "hooks",
+   "module": "text"
+  },
+  "sentences": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "reference_file": {
+   "system": "systems",
+   "module": "forms"
+  },
+  "reserved_page": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "GENRES": {
+   "system": "systems",
+   "module": "forms"
+  },
+  "load_genres": {
+   "system": "systems",
+   "module": "forms"
+  },
+  "genre_level": {
+   "system": "systems",
+   "module": "forms"
+  },
+  "genre_dir": {
+   "system": "systems",
+   "module": "forms"
+  },
+  "page_root": {
+   "system": "systems",
+   "module": "forms"
+  },
+  "folder_page": {
+   "system": "systems",
+   "module": "forms"
+  },
+  "page_shaped": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "flat_spot": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "flat_page": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "page_folder": {
+   "system": "systems",
+   "module": "forms"
+  },
+  "folder_owner": {
+   "system": "systems",
+   "module": "forms"
+  },
+  "page_forms": {
+   "system": "systems",
+   "module": "forms"
+  },
+  "same_page": {
+   "system": "systems",
+   "module": "forms"
+  },
+  "page_in": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "page_globs": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "owner_page": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "pages_above": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "depth_ok": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "unapproved": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "deep_fix": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "at_home": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "system_above": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "page_home": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "deep_home": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "meta_registers": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "meta_hidden": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "doc_homes": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "page_shapes": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "misfiled_seams": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "MAP_MAX_BYTES": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "MANIFESTS": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "OWNER_FILES": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "PY_EXT": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "JS_EXT": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "C_EXT": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "JS_SPEC": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "C_INCLUDE": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "level_pages": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "page_cover": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "subsequence": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "structure_maps": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "named_by": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "code_owners": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "import_edges": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "page_levels": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "level_line": {
+   "system": "pages",
+   "module": "levels"
+  },
+  "shape_fix": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "REMAP": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "LEVEL_KINDS": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "GUESS_KINDS": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "FINDING_KINDS": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "MOVE_KINDS": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "finding_id": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "is_finding": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "entry_problem": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "findings_record": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "outcome_label": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "tagged": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "state_tag": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "level_findings": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "file_findings": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "remap_rows": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "remap_end": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "remap_contradictions": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "contradiction_fix": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "approved_moves": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "move_entries": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "settle": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "carry_out": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "GLOSSARY": {
+   "system": "base",
+   "module": "paths"
+  },
+  "README_GLOSSARY": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "GLOSSARY_TITLE": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "BASIC_TERMS": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "GLOSSARY_FIELD": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "PRODUCT_KINDS": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "glossary_seed": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "BOLD_TERM": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "TERM_MARK": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "TABLE_RULE": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "readme_glossary": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "term_text": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "bold_terms": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "table_terms": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "glossary_entries": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "in_form": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "glossary_products": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "glossary_terms": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "cmd_glossary_term": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "sort_glossary": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "glossary_tree": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "sibling_key": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "glossary_sorted": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "glossary_add": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "glossary_problems": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "glossary_unheaded": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "stray_fix": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "home_fix": {
+   "system": "pages",
+   "module": "findings"
+  },
+  "COORDINATION": {
+   "system": "survey",
+   "module": "survey"
+  },
+  "coordination_report": {
+   "system": "survey",
+   "module": "survey"
+  },
+  "board_like_json": {
+   "system": "survey",
+   "module": "survey"
+  },
+  "board_build": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "unpaged_build": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "unpaged_fix": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "board_refusals": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "board_pages": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "named_pages": {
+   "system": "pages",
+   "module": "pages"
+  },
+  "MD_INLINE": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "MD_REFDEF": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "link_targets": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "gone_paths": {
+   "system": "survey",
+   "module": "survey"
+  },
+  "shared_home": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "datasheet_links": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "NOT_PRODUCT": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "TOOLING": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "is_product_file": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "is_code": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "ending_of": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "unanswered_ending": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "ending_findings": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "listing_ending": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "systems_findings": {
+   "system": "systems",
+   "module": "owners"
+  },
+  "cmd_survey": {
+   "system": "survey",
+   "module": "survey"
+  },
+  "CITES": {
+   "system": "base",
+   "module": "paths"
+  },
+  "CITE_KEYS": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "STAMP_KEYS": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "CITE": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "CITE_HEADING": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "CiteRow": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cites_shape": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cites_of": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cite_sections": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cite_bytes": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cite_read": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cited_hash": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cite_repo": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "unreached": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "repo_trunk": {
+   "system": "family",
+   "module": "family"
+  },
+  "cite_tags": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cite_read_at": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cite_state": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cites_raw": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cites_report": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cites_problems": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "guard_ids": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "guarded_now": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cites_rules": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "restamp_only": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cites_stamp": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cites_path": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "cmd_cites": {
+   "system": "cites",
+   "module": "cites"
+  },
+  "ENTRY_PAGES": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "DECISION_STATUSES": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "is_entry": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "entry_paths": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "config_of": {
+   "system": "board",
+   "module": "board"
+  },
+  "config_at": {
+   "system": "board",
+   "module": "board"
+  },
+  "config_here": {
+   "system": "board",
+   "module": "board"
+  },
+  "docs_only": {
+   "system": "board",
+   "module": "board"
+  },
+  "listed_config": {
+   "system": "family",
+   "module": "family"
+  },
+  "kind_of": {
+   "system": "family",
+   "module": "family"
+  },
+  "Links": {
+   "system": "family",
+   "module": "family"
+  },
+  "links_of": {
+   "system": "family",
+   "module": "family"
+  },
+  "unmoved_family": {
+   "system": "family",
+   "module": "family"
+  },
+  "visibility_step": {
+   "system": "board",
+   "module": "board"
+  },
+  "family_problems": {
+   "system": "family",
+   "module": "family"
+  },
+  "FamilyRecord": {
+   "system": "family",
+   "module": "family"
+  },
+  "head_key": {
+   "system": "family",
+   "module": "family"
+  },
+  "family_heads": {
+   "system": "family",
+   "module": "family"
+  },
+  "family_record": {
+   "system": "family",
+   "module": "family"
+  },
+  "meta_of": {
+   "system": "family",
+   "module": "family"
+  },
+  "para_of": {
+   "system": "family",
+   "module": "family"
+  },
+  "load_meta": {
+   "system": "family",
+   "module": "family"
+  },
+  "is_meta": {
+   "system": "board",
+   "module": "board"
+  },
+  "merging_commits": {
+   "system": "base",
+   "module": "git"
+  },
+  "log_line_rule": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "meta_rules": {
+   "system": "jobs",
+   "module": "docs_only"
+  },
+  "needs_merge": {
+   "system": "jobs",
+   "module": "docs_only"
+  },
+  "DROPPED_IDEA": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "idea_drop_problems": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "releases_made": {
+   "system": "base",
+   "module": "git"
+  },
+  "meta_problems": {
+   "system": "jobs",
+   "module": "docs_only"
+  },
+  "version_key": {
+   "system": "base",
+   "module": "git"
+  },
+  "latest_tag": {
+   "system": "base",
+   "module": "git"
+  },
+  "LOG": {
+   "system": "base",
+   "module": "paths"
+  },
+  "REC": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "IDEA": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "LOG_HEAD": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "LOG_SEED": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "LOG_STATUSES": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "RELEASE_HEADING": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "HEADING_STATUS": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "RECORD_FILE": {
+   "system": "base",
+   "module": "paths"
+  },
+  "IDEA_FILE": {
+   "system": "base",
+   "module": "paths"
+  },
+  "RECORD_HEAD": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "RECORD_FIELD": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "RECORD_SECTIONS": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "IDEA_SECTIONS": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "RECORD_LINES": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "RECORD_STATUS": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "IDEA_STATUS": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "REPLACES_RECORD": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "REPLACES_IDEA": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "REPLACES_NEW_IDEA": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "FILE_MARK": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "RECORDS_JOIN": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "is_record": {
+   "system": "base",
+   "module": "paths"
+  },
+  "is_idea": {
+   "system": "base",
+   "module": "paths"
+  },
+  "record_id": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "ref_id": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "file_cite": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "norm_id": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "read_record": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "status_of": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "superseded_by": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "replaces_records": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "replaces_new_ideas": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "new_idea_held": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "replaces_ideas": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "render_entry": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "number_of": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "records_log": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "record_paths_at": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "OBJECT_LINE": {
+   "system": "base",
+   "module": "git"
+  },
+  "blobs_at": {
+   "system": "base",
+   "module": "git"
+  },
+  "texts_at": {
+   "system": "base",
+   "module": "git"
+  },
+  "objects_at": {
+   "system": "base",
+   "module": "git"
+  },
+  "records_at": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "record_files_in": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "records_staged": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "placeholder_re": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "released_lines": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "log_id_re": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "log_entries": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "IDEAS_JOIN": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "idea_entries": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "read_entries_text": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "entries_at": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "entries_staged": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "status_parts": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "release_sections": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "trimmed": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "file_kind": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "KIND_SHAPES": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "record_shape": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "but_status": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "decisions_index": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "records_in_history": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "record_rules": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "idea_labels": {
+   "system": "decisions",
+   "module": "ledgers"
+  },
+  "idea_glossary": {
+   "system": "decisions",
+   "module": "ledgers"
+  },
+  "idea_state": {
+   "system": "decisions",
+   "module": "ledgers"
+  },
+  "cmd_ideas": {
+   "system": "decisions",
+   "module": "ledgers"
+  },
+  "ideas_rules": {
+   "system": "decisions",
+   "module": "ledgers"
+  },
+  "idea_label_check": {
+   "system": "decisions",
+   "module": "ledgers"
+  },
+  "replaced": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "shallow": {
+   "system": "base",
+   "module": "git"
+  },
+  "MOVE_LINE": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "move_key": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "Moves": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "moves_in": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "trunk_show": {
+   "system": "board",
+   "module": "board"
+  },
+  "id_number": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "frozen_problems": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "only_grows": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "log_rules": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "on_trunk": {
+   "system": "base",
+   "module": "git"
+  },
+  "NUMBERED": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "names_in_history": {
+   "system": "decisions",
+   "module": "numbers"
+  },
+  "highest_in_history": {
+   "system": "decisions",
+   "module": "numbers"
+  },
+  "give_numbers": {
+   "system": "decisions",
+   "module": "numbers"
+  },
+  "cite_numbers": {
+   "system": "decisions",
+   "module": "numbers"
+  },
+  "number_placeholders": {
+   "system": "decisions",
+   "module": "numbers"
+  },
+  "decided_new_ideas": {
+   "system": "decisions",
+   "module": "numbers"
+  },
+  "note_numbered": {
+   "system": "decisions",
+   "module": "numbers"
+  },
+  "write_decisions_index": {
+   "system": "decisions",
+   "module": "numbers"
+  },
+  "numbers_given": {
+   "system": "decisions",
+   "module": "numbers"
+  },
+  "head_texts_at": {
+   "system": "base",
+   "module": "git"
+  },
+  "removed_entry": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "holds_now": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "hold_chain": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "record_text": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "cmd_decision": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "SELF": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "META_KEY": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "PAIR_LINE": {
+   "system": "reviews",
+   "module": "gate"
+  },
+  "PAIR_SHAPED": {
+   "system": "reviews",
+   "module": "gate"
+  },
+  "UNREAD": {
+   "system": "reviews",
+   "module": "gate"
+  },
+  "NONE_ATTEMPT": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "TOUCHES_NONE": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "NONE_FORM": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "touches_line": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "touches_none": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "pointer_shaped": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "decisions_on_page": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "entry_touches": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "pointer_term": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "rule_sentence": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "page_key": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "touched_repo": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "touch_key": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "keys_meet": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "superseded_ids": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "live_entries": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "touch_names": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "peer_logs": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "touching_entries": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "touching": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "peers_of": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "pair_line": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "pair_lines": {
+   "system": "reviews",
+   "module": "gate"
+  },
+  "pair_keys": {
+   "system": "reviews",
+   "module": "gate"
+  },
+  "pair_problem": {
+   "system": "reviews",
+   "module": "gate"
+  },
+  "gate_pairs": {
+   "system": "reviews",
+   "module": "gate"
+  },
+  "touched_term": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "touches_problems": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "start_entry": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "cmd_peers": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "placement_hints": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "untouched_entries": {
+   "system": "decisions",
+   "module": "touches"
+  },
+  "RELEASE": {
+   "system": "base",
+   "module": "paths"
+  },
+  "RELEASE_TODO": {
+   "system": "release",
+   "module": "release"
+  },
+  "PUBLISH": {
+   "system": "base",
+   "module": "paths"
+  },
+  "PUBLISH_TODO": {
+   "system": "release",
+   "module": "release"
+  },
+  "VERSION": {
+   "system": "base",
+   "module": "paths"
+  },
+  "protocol_missing": {
+   "system": "release",
+   "module": "release"
+  },
+  "next_version": {
+   "system": "release",
+   "module": "release"
+  },
+  "released_log": {
+   "system": "decisions",
+   "module": "ledgers"
+  },
+  "is_milestone": {
+   "system": "release",
+   "module": "release"
+  },
+  "names_file": {
+   "system": "release",
+   "module": "release"
+  },
+  "retro_problems": {
+   "system": "release",
+   "module": "release"
+  },
+  "assessment_problems": {
+   "system": "release",
+   "module": "release"
+  },
+  "privacy_gate": {
+   "system": "release",
+   "module": "release"
+  },
+  "hazard_gates": {
+   "system": "release",
+   "module": "release"
+  },
+  "cmd_release": {
+   "system": "release",
+   "module": "release"
+  },
+  "NOREPLY": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "UUID": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "SESSION_ID": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "SHORT_SESSION": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "SESSION_WORD": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "ANY_UUID": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "AUTHOR_KEYS": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "RELEASE_NOTES": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "identity_file": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "load_identity": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "token_key_file": {
+   "system": "registry",
+   "module": "names"
+  },
+  "token_key": {
+   "system": "registry",
+   "module": "names"
+  },
+  "REPO_TOKEN": {
+   "system": "registry",
+   "module": "names"
+  },
+  "TOOL_NAME": {
+   "system": "registry",
+   "module": "names"
+  },
+  "repo_token": {
+   "system": "registry",
+   "module": "names"
+  },
+  "token_names": {
+   "system": "registry",
+   "module": "names"
+  },
+  "with_names": {
+   "system": "family",
+   "module": "names"
+  },
+  "family_names_here": {
+   "system": "family",
+   "module": "family"
+  },
+  "my_entry": {
+   "system": "family",
+   "module": "names"
+  },
+  "entry_of": {
+   "system": "family",
+   "module": "names"
+  },
+  "same_family": {
+   "system": "family",
+   "module": "family"
+  },
+  "repo_ref": {
+   "system": "family",
+   "module": "names"
+  },
+  "with_tokens": {
+   "system": "family",
+   "module": "names"
+  },
+  "git_bytes": {
+   "system": "base",
+   "module": "git"
+  },
+  "as_text": {
+   "system": "base",
+   "module": "git"
+  },
+  "as_bytes": {
+   "system": "base",
+   "module": "git"
+  },
+  "entry_labels": {
+   "system": "family",
+   "module": "names"
+  },
+  "remote_address": {
+   "system": "family",
+   "module": "names"
+  },
+  "spelled": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "whole": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "privacy_terms": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "privacy_spans": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "scrubbed": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "own_author": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "commit_people": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "unpushed": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "sent_lines": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "diff_lines": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "text_rows": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "line_spans": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "show_blob": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "blob_text": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "privacy_scan": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "https_form": {
+   "system": "family",
+   "module": "names"
+  },
+  "remote_is_public": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "privacy_finds": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "public_remote": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "short_code": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "push_code": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "privacy_state": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "privacy_permits": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "permit_rows": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "permit_left": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "permit_write": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "push_arrived": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "find_line": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "find_places": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "family_hint": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "no_key_hint": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "refuse_push": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "diff_path": {
+   "system": "base",
+   "module": "git"
+  },
+  "staged_lines": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "commit_finds": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "hook_privacy": {
+   "system": "hooks",
+   "module": "run"
+  },
+  "default_push": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "release_notes": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "merge_privacy": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "cmd_privacy": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "release_finds": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "privacy_history": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "cmd_identity": {
+   "system": "privacy",
+   "module": "search"
+  },
+  "PRIVATE_SPAN": {
+   "system": "export",
+   "module": "export"
+  },
+  "PRIVATE_LIKE": {
+   "system": "export",
+   "module": "export"
+  },
+  "MARKS": {
+   "system": "export",
+   "module": "export"
+  },
+  "KEY_HEADER": {
+   "system": "export",
+   "module": "export"
+  },
+  "FIND_KINDS": {
+   "system": "export",
+   "module": "export"
+  },
+  "EXPORT_KEYS": {
+   "system": "export",
+   "module": "export"
+  },
+  "PUBLIC_AGENTS": {
+   "system": "export",
+   "module": "export"
+  },
+  "export_spec": {
+   "system": "export",
+   "module": "export"
+  },
+  "spec_for": {
+   "system": "export",
+   "module": "export"
+  },
+  "is_jig_path": {
+   "system": "export",
+   "module": "export"
+  },
+  "public_path": {
+   "system": "export",
+   "module": "export"
+  },
+  "classification": {
+   "system": "export",
+   "module": "export"
+  },
+  "classify_rules": {
+   "system": "export",
+   "module": "export"
+  },
+  "public_entry": {
+   "system": "export",
+   "module": "export"
+  },
+  "export_terms": {
+   "system": "export",
+   "module": "export"
+  },
+  "export_tree": {
+   "system": "export",
+   "module": "export"
+  },
+  "is_markdown": {
+   "system": "export",
+   "module": "export"
+  },
+  "cut_private": {
+   "system": "export",
+   "module": "export"
+  },
+  "export_finds": {
+   "system": "export",
+   "module": "export"
+  },
+  "write_tree": {
+   "system": "export",
+   "module": "export"
+  },
+  "plain_env": {
+   "system": "base",
+   "module": "files"
+  },
+  "export_build": {
+   "system": "export",
+   "module": "export"
+  },
+  "export_setup": {
+   "system": "export",
+   "module": "export"
+  },
+  "release_tags": {
+   "system": "export",
+   "module": "export"
+  },
+  "export_of": {
+   "system": "export",
+   "module": "export"
+  },
+  "tree_at": {
+   "system": "export",
+   "module": "export"
+  },
+  "last_export": {
+   "system": "export",
+   "module": "export"
+  },
+  "cmd_export": {
+   "system": "export",
+   "module": "export"
+  },
+  "end_publish": {
+   "system": "export",
+   "module": "export"
+  },
+  "export_write": {
+   "system": "export",
+   "module": "export"
+  },
+  "export_check": {
+   "system": "export",
+   "module": "export"
+  },
+  "load_para": {
+   "system": "family",
+   "module": "family"
+  },
+  "repos_file": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "path_map": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "swap_prefix": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "host_path": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "stored_path": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "checkout_of": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "shown_path": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "unreadable": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "print_path_map": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "load_repos": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "repo_names": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "name_key": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "near_miss": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "unknown_repo": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "save_repos": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "repo_identity": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "repo_entry": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "repo_path": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "repo_matches": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "labels": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "near_duplicates": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "warn_near_duplicates": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "cmd_repos": {
+   "system": "commands",
+   "module": "main"
+  },
+  "board_follows": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "refuse_taken": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "refuse_own_names": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "repos_which": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "repos_alias": {
+   "system": "registry",
+   "module": "registry"
+  },
+  "DESIGNER_PARTS": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "SKETCH_MARKS": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "SKETCHER_FILES": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "read_json": {
+   "system": "base",
+   "module": "files"
+  },
+  "designer_pointers": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "designer_sharers": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "designer_args": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "shared_folder_way_out": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "designer_label": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "product_match": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "find_repo_entry": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "sketch_marks": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "sketch_folders": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "sketches": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "print_sketch_folders": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "print_sketcher_staged": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "print_read_marks": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "cmd_designer": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "drop_designer": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "cmd_sketcher": {
+   "system": "designers",
+   "module": "designers"
+  },
+  "meta_checkout": {
+   "system": "family",
+   "module": "family"
+  },
+  "meta_trunk": {
+   "system": "family",
+   "module": "family"
+  },
+  "is_ancestor": {
+   "system": "base",
+   "module": "git"
+  },
+  "changed_decisions": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "edited_decisions": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "decision_citers": {
+   "system": "reviews",
+   "module": "handoff"
+  },
+  "HEADING": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "plain": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "body_at": {
+   "system": "base",
+   "module": "git"
+  },
+  "body_now": {
+   "system": "base",
+   "module": "git"
+  },
+  "STAGING": {
+   "system": "base",
+   "module": "paths"
+  },
+  "KINDS": {
+   "system": "items",
+   "module": "items"
+  },
+  "HEADER_KEYS": {
+   "system": "items",
+   "module": "items"
+  },
+  "ULID": {
+   "system": "items",
+   "module": "items"
+  },
+  "ITEM_ID": {
+   "system": "items",
+   "module": "items"
+  },
+  "ITEM_KEYS": {
+   "system": "items",
+   "module": "items"
+  },
+  "RETIRED_ITEM_KEYS": {
+   "system": "items",
+   "module": "items"
+  },
+  "HEADER_BLOCK": {
+   "system": "items",
+   "module": "items"
+  },
+  "is_item": {
+   "system": "items",
+   "module": "items"
+  },
+  "item_header": {
+   "system": "items",
+   "module": "items"
+  },
+  "split_values": {
+   "system": "items",
+   "module": "items"
+  },
+  "unquoted": {
+   "system": "items",
+   "module": "items"
+  },
+  "header_list": {
+   "system": "items",
+   "module": "items"
+  },
+  "new_item_id": {
+   "system": "items",
+   "module": "items"
+  },
+  "is_item_id": {
+   "system": "items",
+   "module": "items"
+  },
+  "item_id_of": {
+   "system": "items",
+   "module": "items"
+  },
+  "with_item_header": {
+   "system": "items",
+   "module": "items"
+  },
+  "spec_item_defaults": {
+   "system": "items",
+   "module": "items"
+  },
+  "id_items": {
+   "system": "items",
+   "module": "items"
+  },
+  "item_renames": {
+   "system": "items",
+   "module": "items"
+  },
+  "body_top": {
+   "system": "items",
+   "module": "items"
+  },
+  "item_rules": {
+   "system": "staging",
+   "module": "items"
+  },
+  "cmd_item": {
+   "system": "staging",
+   "module": "items"
+  },
+  "item_show": {
+   "system": "staging",
+   "module": "items"
+  },
+  "item_split": {
+   "system": "staging",
+   "module": "items"
+  },
+  "wait_names": {
+   "system": "staging",
+   "module": "items"
+  },
+  "follow_afters": {
+   "system": "staging",
+   "module": "items"
+  },
+  "feedback_dir": {
+   "system": "items",
+   "module": "attachments"
+  },
+  "staged_files": {
+   "system": "items",
+   "module": "attachments"
+  },
+  "attachments_of": {
+   "system": "items",
+   "module": "attachments"
+  },
+  "orphan_attachments": {
+   "system": "items",
+   "module": "attachments"
+  },
+  "attachment_links": {
+   "system": "items",
+   "module": "attachments"
+  },
+  "attachments_landing": {
+   "system": "items",
+   "module": "attachments"
+  },
+  "attachment_rules": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "read_staged": {
+   "system": "items",
+   "module": "attachments"
+  },
+  "staged_summary": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "fallback_files": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "release_waits_for": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "staged_refusal": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "this_repo_names": {
+   "system": "family",
+   "module": "names"
+  },
+  "name_in": {
+   "system": "registry",
+   "module": "names"
+  },
+  "names_this_repo": {
+   "system": "family",
+   "module": "names"
+  },
+  "bare_path": {
+   "system": "items",
+   "module": "items"
+  },
+  "decision_id": {
+   "system": "decisions",
+   "module": "records"
+  },
+  "REPO_ITEM": {
+   "system": "items",
+   "module": "items"
+  },
+  "after_file": {
+   "system": "items",
+   "module": "items"
+  },
+  "after_names": {
+   "system": "items",
+   "module": "items"
+  },
+  "after_repos": {
+   "system": "items",
+   "module": "items"
+  },
+  "after_refs": {
+   "system": "items",
+   "module": "items"
+  },
+  "repo_item_state": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "after_strays": {
+   "system": "items",
+   "module": "items"
+  },
+  "plan_phases": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "batch_order": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "stuck_note": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "escapes": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "fill_roles": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "as_spec": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "sender_half": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "cmd_staging_check": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "cmd_staging": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "no_landing": {
+   "system": "items",
+   "module": "attachments"
+  },
+  "attachments_clash": {
+   "system": "items",
+   "module": "attachments"
+  },
+  "set_aside": {
+   "system": "items",
+   "module": "attachments"
+  },
+  "in_head": {
+   "system": "items",
+   "module": "attachments"
+  },
+  "move_attachments": {
+   "system": "items",
+   "module": "attachments"
+  },
+  "staged_records": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "STAGED_CITE": {
+   "system": "items",
+   "module": "items"
+  },
+  "entries_roadmap": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "entries_rules": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "plan_holders": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "unreached_holders": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "held_in_roadmap": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "held_ready": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "finish_held": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "drop_entry": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "END_SUBJECT": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "NAMED_SUBJECT": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "CARRIED_SUBJECT": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "FORWARD_SUBJECT": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "message_ends": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "message_successors": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "message_carried": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "message_forwards": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "trunk_messages": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "_trunk_messages": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "carried_items": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "carrier_at": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "forwarded_items": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "known_items": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "_known_items": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "own_items": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "_own_items": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "leaving_held": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "held_end_problems": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "ended_items": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "item_names": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "_item_names": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "name_labels": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "ref_label": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "forward": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "ROADMAP": {
+   "system": "base",
+   "module": "paths"
+  },
+  "SPECS": {
+   "system": "base",
+   "module": "paths"
+  },
+  "HANDOFFS": {
+   "system": "base",
+   "module": "paths"
+  },
+  "Snapshot": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "SCOPE_ID": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "NO_PHASE": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "RESERVED": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "LABELS": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "split_labels": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "label_fold": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "label_problems": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "refs_of": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "is_list_heading": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "list_phase": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "renames": {
+   "system": "base",
+   "module": "git"
+  },
+  "records_in": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "ROADMAP_RECORDS": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "ROADMAP_SEED_DATA": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "ROADMAP_REQUIRED": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "ENTRY": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "NO_REF": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "item_index": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "_item_index": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "item_heads": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "_item_heads": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "item_waits": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "family_item_heads": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "waits_left": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "entry_path": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "roadmap_dumps": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "one_of_each": {
+   "system": "base",
+   "module": "files"
+  },
+  "roadmap_parse": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "_RECORDS": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "roadmap_records": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "roadmap_load": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "phase_key": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "list_key": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "strs": {
+   "system": "base",
+   "module": "files"
+  },
+  "roadmap_phases": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "roadmap_list_items": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "roadmap_holders": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "section_records": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "same_roadmap": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "roadmap_shape": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "roadmap_file_problems": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "json_error": {
+   "system": "base",
+   "module": "files"
+  },
+  "unline": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "same_type": {
+   "system": "base",
+   "module": "files"
+  },
+  "type_said": {
+   "system": "base",
+   "module": "files"
+  },
+  "SHOW_CELL": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "SHOW_WIDTH": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "show_columns": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "shown_state": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "show_cell": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "entry_cell": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "show_box": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "render_show": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "OLD_ROADMAP_VIEW": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "head_plans": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "planned_by": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "leftover_roadmap": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "roadmap_owners": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "waits_of": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "held_scope": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "ref_problems": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "wait_problems": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "wait_line": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "unconfirmed": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "rings": {
+   "system": "base",
+   "module": "files"
+  },
+  "is_spec": {
+   "system": "items",
+   "module": "items"
+  },
+  "NOTE_SPECS_WAS": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "note_spec": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "note_items": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "other_item": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "Note": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "_READ": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "read_once": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "roadmap_text": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "_roadmap_text": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "notes_in": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "_notes_in": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "specs_in": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "_specs_in": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "notes_by_age": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "_notes_by_age": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "newest_notes": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "full_notes": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "newest_note": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "in_flight_specs": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "finished_specs": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "job_note": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "note_head": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "close_specs": {
+   "system": "reviews",
+   "module": "handoff"
+  },
+  "names_item": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "ANY_ITEM": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "carried_lines": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "carrier_of": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "note_carrying": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "built_by": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "quiet_resolve": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "term_owners": {
+   "system": "pages",
+   "module": "glossary"
+  },
+  "meta_names": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "product_of": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "PHASE_TYPES": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "GREEK": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "phase_type": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "type_problems": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "Family": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "_FAMILIES": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "family": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "repo_states": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "family_states": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "family_item_names": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "_FULL": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "roadmap_full": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "_roadmap_full": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "entry_states": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "entries_state": {
+   "system": "roadmap",
+   "module": "states"
+  },
+  "ROADMAP_SEED": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "SEED_SUBJECT": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "roadmap_withheld": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "empty_roadmap": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "write_seed": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "ensure_roadmap": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "in_progress": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "seed_held": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "ROADMAP_FILTERS": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "FILTER_STATES": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "roadmap_filters": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "roadmap_filter": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "cmd_roadmap": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "list_waits": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "entry_names": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "roadmap_query": {
+   "system": "roadmap",
+   "module": "show"
+  },
+  "roadmap_problems": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "draft_path": {
+   "system": "roadmap",
+   "module": "edit"
+  },
+  "roadmap_draft": {
+   "system": "roadmap",
+   "module": "edit"
+  },
+  "hold_word": {
+   "system": "roadmap",
+   "module": "edit"
+  },
+  "held_where": {
+   "system": "roadmap",
+   "module": "edit"
+  },
+  "roadmap_hold": {
+   "system": "roadmap",
+   "module": "edit"
+  },
+  "roadmap_changes": {
+   "system": "roadmap",
+   "module": "edit"
+  },
+  "roadmap_edit": {
+   "system": "roadmap",
+   "module": "edit"
+  },
+  "family_line": {
+   "system": "family",
+   "module": "family"
+  },
+  "PROJECT_PATHS": {
+   "system": "hooks",
+   "module": "text"
+  },
+  "ROOT_DOC_NAMES": {
+   "system": "hooks",
+   "module": "text"
+  },
+  "ROOT_DOC_PATH": {
+   "system": "hooks",
+   "module": "text"
+  },
+  "ROOT_DOC_WORD": {
+   "system": "hooks",
+   "module": "text"
+  },
+  "MD_LINK": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "root_doc_named": {
+   "system": "hooks",
+   "module": "text"
+  },
+  "root_doc_mentions": {
+   "system": "hooks",
+   "module": "text"
+  },
+  "product_file": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "scope_ids": {
+   "system": "hooks",
+   "module": "text"
+  },
+  "scope_quoted": {
+   "system": "hooks",
+   "module": "text"
+  },
+  "added_lines": {
+   "system": "base",
+   "module": "git"
+  },
+  "net_added": {
+   "system": "base",
+   "module": "git"
+  },
+  "root_doc_refusal": {
+   "system": "hooks",
+   "module": "text"
+  },
+  "boundary_rules": {
+   "system": "hooks",
+   "module": "text"
+  },
+  "heading_lines": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "heading_rules": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "form_entries": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "form_candidates": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "cat_files": {
+   "system": "base",
+   "module": "git"
+  },
+  "page_form_rules": {
+   "system": "pages",
+   "module": "checks"
+  },
+  "leaves_own_roadmap": {
+   "system": "roadmap",
+   "module": "edit"
+  },
+  "roadmap_rules": {
+   "system": "roadmap",
+   "module": "edit"
+  },
+  "reviewed_log": {
+   "system": "jobs",
+   "module": "docs_only"
+  },
+  "TOOL_FILES": {
+   "system": "base",
+   "module": "paths"
+  },
+  "REFERENCE_IGNORES": {
+   "system": "update",
+   "module": "update"
+  },
+  "SETUP": {
+   "system": "base",
+   "module": "paths"
+  },
+  "ensure_staging": {
+   "system": "staging",
+   "module": "staging"
+  },
+  "INBOX": {
+   "system": "base",
+   "module": "paths"
+  },
+  "INBOX_KEYS": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "ensure_inbox": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "inbox_messages": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "read_inbox": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "cmd_inbox_check": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "free_name": {
+   "system": "base",
+   "module": "files"
+  },
+  "addressed_here": {
+   "system": "family",
+   "module": "names"
+  },
+  "cmd_inbox": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "SEPARATOR": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "table_cells": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "OLD_ENTRY_IN_JSON": {
+   "system": "items",
+   "module": "items"
+  },
+  "tracked_items": {
+   "system": "update",
+   "module": "review"
+  },
+  "unconverted_item": {
+   "system": "update",
+   "module": "review"
+  },
+  "held_closed_specs": {
+   "system": "update",
+   "module": "review"
+  },
+  "items_by_hand": {
+   "system": "update",
+   "module": "review"
+  },
+  "family_by_hand": {
+   "system": "update",
+   "module": "review"
+  },
+  "spec_scopes": {
+   "system": "update",
+   "module": "review"
+  },
+  "own_name": {
+   "system": "board",
+   "module": "board"
+  },
+  "glossary_out_of_form": {
+   "system": "update",
+   "module": "review"
+  },
+  "template_sources": {
+   "system": "update",
+   "module": "update"
+  },
+  "rules_stash": {
+   "system": "update",
+   "module": "update"
+  },
+  "rules_sources": {
+   "system": "update",
+   "module": "update"
+  },
+  "stash_rules": {
+   "system": "update",
+   "module": "update"
+  },
+  "write_rules": {
+   "system": "update",
+   "module": "update"
+  },
+  "blob_of": {
+   "system": "update",
+   "module": "update"
+  },
+  "write_templates": {
+   "system": "update",
+   "module": "update"
+  },
+  "data_repo": {
+   "system": "board",
+   "module": "board"
+  },
+  "firmware_repo": {
+   "system": "board",
+   "module": "board"
+  },
+  "superseded_kept": {
+   "system": "update",
+   "module": "review"
+  },
+  "squeeze": {
+   "system": "base",
+   "module": "markdown"
+  },
+  "STEP_SKILL": {
+   "system": "update",
+   "module": "review"
+  },
+  "STEP_COMMAND": {
+   "system": "update",
+   "module": "review"
+  },
+  "STEP_SETTING": {
+   "system": "update",
+   "module": "review"
+  },
+  "COMMAND_STEP": {
+   "system": "update",
+   "module": "review"
+  },
+  "ROLES_SAID": {
+   "system": "update",
+   "module": "review"
+  },
+  "owner_said": {
+   "system": "update",
+   "module": "review"
+  },
+  "step_hits": {
+   "system": "update",
+   "module": "review"
+  },
+  "instruction_files": {
+   "system": "survey",
+   "module": "survey"
+  },
+  "procedure_lines": {
+   "system": "update",
+   "module": "review"
+  },
+  "step_names": {
+   "system": "update",
+   "module": "review"
+  },
+  "SKILL_DIRS": {
+   "system": "update",
+   "module": "review"
+  },
+  "overlapping_skills": {
+   "system": "update",
+   "module": "review"
+  },
+  "agents_lines": {
+   "system": "update",
+   "module": "review"
+  },
+  "reforms": {
+   "system": "update",
+   "module": "review"
+  },
+  "stale_references": {
+   "system": "update",
+   "module": "review"
+  },
+  "move_lines": {
+   "system": "update",
+   "module": "review"
+  },
+  "home_findings": {
+   "system": "update",
+   "module": "review"
+  },
+  "stray_worktree": {
+   "system": "update",
+   "module": "review"
+  },
+  "worktree_refusals": {
+   "system": "update",
+   "module": "review"
+  },
+  "cmd_update": {
+   "system": "update",
+   "module": "update"
+  },
+  "rows_in": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "ADR_FILE": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "ADR_STATUS": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "RECORD_KINDS": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "ADR_FIELD": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "record_number": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "parse_record": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "record_folders": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "PLAN_FILES": {
+   "system": "update",
+   "module": "review"
+  },
+  "product_pages": {
+   "system": "pages",
+   "module": "homes"
+  },
+  "plan_files": {
+   "system": "update",
+   "module": "review"
+  },
+  "project_review": {
+   "system": "update",
+   "module": "review"
+  },
+  "update_blocked": {
+   "system": "update",
+   "module": "update"
+  },
+  "LINK_KINDS": {
+   "system": "cites",
+   "module": "links"
+  },
+  "RepoLinks": {
+   "system": "cites",
+   "module": "links"
+  },
+  "links_report": {
+   "system": "cites",
+   "module": "links"
+  },
+  "links_line": {
+   "system": "cites",
+   "module": "links"
+  },
+  "links_text": {
+   "system": "cites",
+   "module": "links"
+  },
+  "cmd_links": {
+   "system": "cites",
+   "module": "links"
+  },
+  "RIG_KINDS": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "rig_store": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "rig_load_store": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "rig_key": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "built_after": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "rig_items": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "scopes_holding": {
+   "system": "roadmap",
+   "module": "plan"
+  },
+  "rig_order": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "place_step": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "placements": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "decisions_touches": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "rig_next_step": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "entry_need": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "roadmap_step": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "reach_of": {
+   "system": "cites",
+   "module": "links"
+  },
+  "rig_state": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "rig_waves": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "wave_line": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "unconfirmed_waits": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "rig_text": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "rig_close": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "close_resolves": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "cmd_rig": {
+   "system": "rig",
+   "module": "rig"
+  },
+  "LOCKFILES": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "wave_touches": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "touches_meet": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "shared_touches": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "only_gains": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "preflight": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "open_dry_run": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "wave_plan": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "plan_text": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "wave_workers": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "live_waves": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "save_wave_workers": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "enter_wave": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "workers_missing": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "wave_started": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "cmd_wave": {
+   "system": "rig",
+   "module": "wave"
+  },
+  "glossary_rules": {
+   "system": "roadmap",
+   "module": "edit"
+  },
+  "roadmap_headings": {
+   "system": "roadmap",
+   "module": "edit"
+  },
+  "list_base": {
+   "system": "roadmap",
+   "module": "edit"
+  },
+  "HUBNODE": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "NEEDS": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "NODE_KEYS": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "WAKES": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "WATCH_OFF": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "BEAT": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "node_dir": {
+   "system": "base",
+   "module": "paths"
+  },
+  "scope_entries": {
+   "system": "roadmap",
+   "module": "held"
+  },
+  "message_text": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "inbox_dir": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "all_messages": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "owner_waiting": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "cmd_send": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "follow_ends": {
+   "system": "roadmap",
+   "module": "edit"
+  },
+  "wakes": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "owner_line": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "wake_line": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "cmd_watch": {
+   "system": "messages",
+   "module": "inbox"
+  },
+  "PAIR_COLUMNS": {
+   "system": "data",
+   "module": "data"
+  },
+  "SLOT_RE": {
+   "system": "data",
+   "module": "data"
+  },
+  "APP_GRANTS": {
+   "system": "data",
+   "module": "data"
+  },
+  "DATA_TIER1": {
+   "system": "data",
+   "module": "data"
+  },
+  "D23_RE": {
+   "system": "data",
+   "module": "data"
+  },
+  "D23_DESTRUCTIVE": {
+   "system": "data",
+   "module": "data"
+  },
+  "D15_LINE_MARK": {
+   "system": "data",
+   "module": "data"
+  },
+  "DEV_MARK": {
+   "system": "data",
+   "module": "data"
+  },
+  "DEV_MARK_RE": {
+   "system": "data",
+   "module": "data"
+  },
+  "DEV_DATABASE": {
+   "system": "data",
+   "module": "data"
+  },
+  "PG_PASSWORD_URL": {
+   "system": "data",
+   "module": "data"
+  },
+  "D19_LINE_MARK": {
+   "system": "data",
+   "module": "data"
+  },
+  "data_config_problems": {
+   "system": "data",
+   "module": "data"
+  },
+  "table_entry_problems": {
+   "system": "board",
+   "module": "map"
+  },
+  "d23_problems": {
+   "system": "data",
+   "module": "data"
+  },
+  "sql_name": {
+   "system": "data",
+   "module": "data"
+  },
+  "split_qualified": {
+   "system": "data",
+   "module": "data"
+  },
+  "split_top": {
+   "system": "data",
+   "module": "data"
+  },
+  "parse_dump": {
+   "system": "data",
+   "module": "data"
+  },
+  "plural_of": {
+   "system": "data",
+   "module": "data"
+  },
+  "schema_findings": {
+   "system": "data",
+   "module": "data"
+  },
+  "silenced": {
+   "system": "data",
+   "module": "data"
+  },
+  "PG_NAMED": {
+   "system": "data",
+   "module": "data"
+  },
+  "pg_reason": {
+   "system": "data",
+   "module": "data"
+  },
+  "run_psql": {
+   "system": "data",
+   "module": "data"
+  },
+  "schema_setup": {
+   "system": "data",
+   "module": "data"
+  },
+  "GRANT": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "GRANT_FORMS": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "GRANT_ENV": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_now": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_time": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_iso": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_trunk": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_record": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_homes": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_covers": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_state": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_find": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_live_here": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_bound_text": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_commit": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_in_trunk": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_settle": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "cmd_grant": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_start": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_wave_specs": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_review": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "grant_commit_problems": {
+   "system": "grants",
+   "module": "grants"
+  },
+  "cmd_schema": {
+   "system": "data",
+   "module": "data"
+  },
+  "main": {
+   "system": "commands",
+   "module": "main"
+  }
+ }
+}
