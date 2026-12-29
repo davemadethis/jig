@@ -146,8 +146,9 @@ are staged. Commits, pushes and gates don't look at staging. A file's `source:` 
 none names the owner or a session, and each names a repo outside the target's family by its token
 and its real role ("the designer of repo-3f9a2c1b"), as `jig repos` prints it (`rules-workflow.md`,
 What a push may hold). `jig staging` prints the name beside a token, on this machine only. A chat needs access to `~/.config/jig/` (where
-`jig repos` keeps paths) and then to one repo's `.jig/project/staging/`; a sweep that skips what the target
-already has also reads its `.jig/project/specs/`, `.jig/project/roadmap.json` and `.jig/product/decisions/`.
+`jig repos` keeps paths), then to one repo's `.jig/project/staging/`, and, for every batch, to read the
+target's `.jig/product/decisions/` and its metarepo's; a sweep that skips what the target
+already has also reads its `.jig/project/specs/` and `.jig/project/roadmap.json`.
 
 ## The second reader
 
@@ -159,7 +160,9 @@ and it reports and edits nothing.
 came from, or a record of the conversation, the owner's messages verbatim and in order, with the
 author's proposals between them, marked as the author's. The record is not a summary of what was
 agreed: a summary is not this record, and neither is a designer's `record/` or a sketcher's
-`record.md`. It cannot see the repo, so it judges no code fact.
+`record.md`. With them goes the decisions folder of the repo each draft is for,
+`.jig/product/decisions/`, and its metarepo's for a pararepo; a repo without one has no decisions.
+It sees nothing else of the repo, so it judges no code fact.
 
 **What it answers**, for each file:
 
@@ -170,16 +173,29 @@ agreed: a summary is not this record, and neither is a designer's `record/` or a
 3. What does the draft add or overstate that the sources don't support, unmarked?
 4. What could a cold reader, building from the draft alone, not act on?
 5. Where does the draft contradict itself, or the other drafts beside it?
+6. Where does the draft go against a decision in force? Read the folder's `README.md`, whose titles
+   state the decisions, then each record that could bear on the draft. A clash is two outcomes for
+   one situation, neither an exception the other permits, that nothing below settles: give the
+   record, its rule sentence and the draft's words.
 
 The author fixes what it reports, then shows the owner its findings and what changed. Nothing the
 author filled in stands unmarked: it is marked in place or as an `Interpreted:` line.
+
+**A clash with a decision** is the owner's to settle, shown both, the newer first: the draft
+changes, or the decision does. A changed decision is a `decisions` file staged with the draft: a
+new record, the old one's number under `## Replaces` and the owner's reason under `## Context`. The
+draft's `after:` names that file, or `<metarepo>:<the file's id>` where the record is the
+metarepo's, which it is staged in. A spec in its own repo needs no file for that repo's record: its
+Decisions name the record it replaces and quote the reason, and its job writes the new one. Until
+one of these is done the draft isn't staged, and a draft job's read counts the clash as blocking.
 
 **With no reader** (the host can start no worker, or the worker errors, times out or returns no
 report), a staged file's `source:` ends `; unreviewed`, and the reply says the batch is staged
 unreviewed. A session that compacts after handing over the drafts, before the findings are fixed and
 shown, has no reader either: what the worker found is not in front of it. So too when it can't give
-the owner's messages verbatim: it hands the worker what it has, says so, and marks every file
-`; unreviewed`, since a reader working from a paraphrase can't catch a misquote copied into both. A
+the owner's messages verbatim, or a decisions folder can't be read: it hands the worker what it has,
+says so, and marks every file `; unreviewed`, since a reader working from a paraphrase can't catch a
+misquote copied into both. A
 file's `source:` is final once written: a spec, page or commit made from it carries that line exactly
 as its mark, so `; unreviewed` is never added or removed afterwards.
 

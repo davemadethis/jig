@@ -6290,6 +6290,19 @@ out=$(cd .git/jig/worktrees/trj && $J staging resolve tr4.md 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'new-job-rule.md exists: give the record another title'" "$out"; rm .jig/project/staging/tr4.md
 gated trj; out=$($J merge trj 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'D-?job-rule → D-0004' && grep -qx '# 0004. job rule' $RD/0004-job-rule.md" "$out"; [ "$fail" = 0 ] || echo "$out"
+# /jig:stage, Resolving: a record replacing another lands with the old one's deletion, in one commit.
+stage tr5.md this decisions new $RD/ "$(srec 'fifth rule' 'in force' 'none — a test' | sed 's/^nothing$/Replaces 0004/')"
+msg="trunk records: the old record git rm'd, then resolve, is one commit the hook takes: the new alone in force, the README naming only it"
+out=$(git rm -q $RD/0004-job-rule.md && $J staging resolve tr5.md 2>&1 && git commit -qm "resolve tr5.md: fifth rule ($(sid tr5))" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && test ! -e $RD/0004-job-rule.md && grep -q '^- \*\*Status:\*\* in force\$' $RD/0005-fifth-rule.md && grep -q '0005-fifth-rule.md.*in force' $RD/README.md && ! grep -q '0004-job-rule' $RD/README.md && test -z \"\$(git status --porcelain)\"" "$out"; [ "$fail" = 0 ] || echo "$out"
+stage tr6.md this decisions new $RD/ "$(srec 'sixth rule' 'in force' 'none — a test' | sed 's/^nothing$/Replaces 0005/')"
+$J roadmap hold "No phase" .jig/project/staging/tr6.md >/dev/null 2>&1 && git commit -qm 'hold tr6'
+msg="trunk records: with the decisions file held, resolve's own commit is refused over the README, all of it left staged"
+git rm -q $RD/0005-fifth-rule.md; out=$($J staging resolve tr6.md 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'README.md is written by' && git diff --cached --name-status | grep -q '^D.*staging/tr6.md' && git diff --cached --no-renames --name-status | grep -q '^D.*0005-fifth-rule.md' && git diff --cached --no-renames --name-status | grep -q '^A.*0006-sixth-rule.md'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="trunk records: and the commit the skill names is taken, the item reading done"
+out=$(git commit -qm "resolve tr6.md: sixth rule ($(sid tr6))" 2>&1; $J roadmap 2>&1)
+expect_pass sh -c "test -z \"\$(git status --porcelain)\" && test ! -e $RD/0005-fifth-rule.md && grep -q '0006-sixth-rule.md' $RD/README.md && ! grep -q '0005-fifth-rule' $RD/README.md && echo \"\$0\" | grep '$(sid tr6)' | grep -q done" "$out"; [ "$fail" = 0 ] || echo "$out"
 }
 
 # ---------------------------------------------------------------- a superseded entry is removed
@@ -7272,7 +7285,7 @@ expect_pass sh -c "f='$P/../skills/stage/SKILL.md'; tr '\n' ' ' < \"\$f\" | tr -
 msg="rules-staging.md, The second reader: a fresh worker at tier 2, effort 2, a verbatim record, and with no reader ; unreviewed, final once written"
 expect_pass sh -c "sed -n '/^## The second reader/,/^## Moving/p' '$P/jig/process/rules/rules-staging.md' | tr '\n' ' ' | tr -s ' ' > '$T/sr2' && for w in 'tier 2, effort 2' 'reports and edits nothing' 'messages verbatim and in order' 'A session that compacts after handing over the drafts' 'errors, times out or returns no report' '; unreviewed' 'final once written'; do grep -qF \"\$w\" '$T/sr2' || exit 1; done"
 msg="the second reader's questions are written once in the rules and skills"
-expect_pass sh -c "for w in 'What do the sources raise' 'What does the draft call agreed' 'What does the draft add or overstate' 'What could a cold reader' 'Where does the draft contradict'; do test \"\$(grep -rlF \"\$w\" '$P/jig/process/rules' '$P/../skills' | wc -l | tr -d ' ')\" = 1 || exit 1; done"
+expect_pass sh -c "for w in 'What do the sources raise' 'What does the draft call agreed' 'What does the draft add or overstate' 'What could a cold reader' 'Where does the draft contradict' 'Where does the draft go against a decision in force'; do test \"\$(grep -rlF \"\$w\" '$P/jig/process/rules' '$P/../skills' | wc -l | tr -d ' ')\" = 1 || exit 1; done"
 msg="staging: a request staged ; unreviewed resolves as carried by a spec naming its id, writing no spec of its own"
 stage un.md this feature-request new 'export' 'I want csv.\n'
 sed -i.bak 's/^source: chat un.md$/source: chat; unreviewed/' .jig/project/staging/un.md && rm .jig/project/staging/un.md.bak

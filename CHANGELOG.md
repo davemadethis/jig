@@ -18,6 +18,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 - The database and ESP-IDF skills ship in the plugin, as `/jig:database` and `/jig:esp-idf`, and no command copies one into a repo. A repo keeps a copy in `.claude/skills/<name>/` only to customize it: sessions read that copy, and `/jig:update` shows how it differs from jig's and asks you what to take. It lists an identical copy as one you can delete.
 
+### Fixed
+
+- A draft that goes against a decision in force is caught before it is staged or merged. The second reader is given the repo's decision records, and its metarepo's, and names each clash with the record and both sentences. You settle it: the draft changes, or a new decision record with your reason is staged beside it, which the draft waits on.
+
 ## v0.24.0 - 2026-12-28
 
 ### Removed

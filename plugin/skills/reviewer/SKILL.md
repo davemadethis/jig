@@ -12,7 +12,7 @@ Always a fresh context: never the session that built it. A job's review, and a d
 read, run in the review checkout `jig checkout review <job>` made, at the commit under review,
 which can't move while the worker goes on; edit nothing there. `jig` below is `python3 .jig/jig.py`. A read with no job (a spec the
 hubnode drafted from the owner's conversation, a `/jig:stage` batch) runs in no checkout: you
-get the drafts and their sources as text in the brief. `jig next` decides what comes after.
+get the drafts and their sources as text in the brief, and the decisions folders' paths. `jig next` decides what comes after.
 
 ## Brief
 

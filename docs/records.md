@@ -106,6 +106,8 @@ old one in the same commit. The folder holds one record per decision in force; g
 holds the rest, and `.jig/product/decisions/README.md`, which the merge writes, lists every record
 on disk with its status. A record still on disk whose status says `superseded by` a later one is
 from before, and `jig update` lists it to remove.
+A draft, staged or written in the repo, is read against the decisions in force before it lands, and
+a clash is yours to settle: the draft changes, or the decision does.
 Each record names the pages it touches. When two touch one page, the handoff has to say whether
 they agree. `python3 .jig/jig.py decision 12` prints a record and what replaced it, from git if it was deleted.
 
