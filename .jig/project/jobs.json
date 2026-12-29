@@ -81,17 +81,6 @@
     "reserved": {},
     "draft": true
   },
-  "draft-equal-designers": {
-    "spec": "",
-    "state": "claimed",
-    "after": [],
-    "owns": [
-      ".jig/project/staging/equal-designers.md"
-    ],
-    "shares": [],
-    "reserved": {},
-    "draft": true
-  },
   "draft-retro-fixes": {
     "spec": "",
     "state": "claimed",
