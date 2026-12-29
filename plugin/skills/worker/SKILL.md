@@ -120,8 +120,8 @@ reviewer, with no message to the hubnode in between:
    it names the investigator (Bug, below), or the owner: then send the hubnode the findings left and
    the job's bug specs' paths, and stop.
 
-Where the host has no subagents, report the commit and the commands with their output to the
-hubnode instead: it starts a new session for the review, which records it.
+Where the host has no subagents, send the hubnode the commit and that report instead:
+it starts a new session for the review, which records it.
 
 Before fixing a finding, check the spec line and source it rests on. A scope question
 (`/jig:reviewer`, What binds), or a finding you see is one, is never fixed on your own judgment: at
