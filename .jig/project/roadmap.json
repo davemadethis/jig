@@ -8,7 +8,7 @@
         {
           "id": "release-0-19",
           "text": "The last pre-1.0 release: the jobs in motion, then the release and every repo's update onto it. Holds, in order: spec: .jig/specs/windows-native.md; spec: .jig/specs/standard-decision-prefix.md; spec: .jig/specs/bug-board-name-follows-registry.md; spec: .jig/specs/one-config.md; then staged: release-and-rollout.md.",
-          "holds": [
+          "entries": [
             "01MA26XHYHMZ9071SDTTDBRN2N",
             "01MA26XHYJM9CA0GA664MW7B3E",
             "01MA26XHYJK2CMDQDAN2V9WS32",
@@ -18,7 +18,7 @@
         {
           "id": "release-0-20-1",
           "text": "Fixes for moving a pararepo's roadmap into its metarepo and the three faults a repo on jig reported on 0.20.0. They shipped as 0.21.0, with the data standard and the smoke fixture fix, and each repo updates onto it. Comes before the rest of 1.0.0's work.",
-          "holds": [
+          "entries": [
             "01MA26XHYJJZG74G4N23BE264A"
           ]
         },
@@ -28,7 +28,7 @@
           "after": [
             "alpha/release-0-20-1"
           ],
-          "holds": [
+          "entries": [
             "01MA26XHYRPEPYDM2ATG87NWYW",
             "01MA26XHZ7V95VPSR2W5ZK1F96",
             "01MA26XHYCCEGW50NT9MPDVHTP",
@@ -47,7 +47,7 @@
           "after": [
             "alpha/release-0-21-1"
           ],
-          "holds": [
+          "entries": [
             "01MA26XHW5T1HXE4G4W4HC8C3K",
             "01MA26XHVKQK2CNF34QY0XMZFX",
             "01MA26XHVP3P1AAD9625VV6G2E",
@@ -71,7 +71,7 @@
             "alpha/release-0-19",
             "alpha/release-0-21-1"
           ],
-          "holds": [
+          "entries": [
             "01MA26XHVZGQEW0MG61QPAT0CV",
             "01MAHHFPMY9V6HH3Y4DPZTHNVN",
             "01MAHGMPAYEZ88X36QZQXGR4NA",
@@ -113,7 +113,7 @@
             "alpha/release-0-19",
             "alpha/release-0-21-1"
           ],
-          "holds": [
+          "entries": [
             "01MA26XHZ7HW1AQSXBG186HBRP"
           ]
         },
@@ -124,7 +124,7 @@
             "alpha/release-0-19",
             "alpha/release-0-21-1"
           ],
-          "holds": [
+          "entries": [
             "01MA26XHVXE525NMRH4C70X7T5"
           ]
         },
@@ -135,7 +135,7 @@
             "alpha/release-0-19",
             "alpha/release-0-21-1"
           ],
-          "holds": [
+          "entries": [
             "01MA26XHVX74TY0XW624X8Q164",
             "01MA26XHVWVVKHNXBFHJNMYDNV"
           ]
@@ -147,7 +147,7 @@
             "alpha/release-0-19",
             "alpha/release-0-21-1"
           ],
-          "holds": [
+          "entries": [
             "01MA26XHVJDM356ZFFD7SB21ZM",
             "01MA26XHVKJ1JN775WTEW2DART",
             "01MA26XHVJ82H72A02RT234JSM",
@@ -179,7 +179,7 @@
             "alpha/release-0-19",
             "alpha/release-0-21-1"
           ],
-          "holds": [
+          "entries": [
             "01MA26XHYN5V8D1AP84FFNMVHY",
             "01MA26XHYKN6BR0BZD2A6J9MAX",
             "01MA26XHYM15FA2GNFPXFD1S9G",
@@ -191,7 +191,7 @@
         {
           "id": "jig-fixes-from-pc",
           "text": "Bugs found in jig while running it on the Windows PC, each a staged spec.",
-          "holds": [
+          "entries": [
             "01MA26XHYSVXFY1CQT0BNASVSP",
             "01MA26XHYZM5YQYP4YMPJ2N8F1"
           ]
@@ -199,7 +199,7 @@
         {
           "id": "waves",
           "text": "Running several jobs at once: the queue tells each run its slot, a wave is planned before it starts, the rig offers the planned wave, and a review outlives a catch-up that left the job's own change alone.",
-          "holds": [
+          "entries": [
             "01MANGJAXKD26V2174ES9DC9A6",
             "01MANGK0YN6QA4YE579RJGJ38D",
             "01MANGK1F820JP1VC8GZRQ8S78",
@@ -209,7 +209,7 @@
         {
           "id": "interop",
           "text": "What every jig flavor keeps to, so repos on different flavors work together: the interoperability contract first, then the folder shape, feedback, exports and lookups that follow it.",
-          "holds": [
+          "entries": [
             "01MANGK2F5JHADTZT4X45FYZYR",
             "01MANGK2YEFEZJW0YZPQYHYE2C",
             "01MANGK3E2QP1S1JEZE2RHKE8N",
@@ -223,7 +223,7 @@
         {
           "id": "quality",
           "text": "Checks and rules a repo turns on: the release gate on hazards, firmware rules, frozen systems, code and test checks, layers, a check per system, and the tune-up notice.",
-          "holds": [
+          "entries": [
             "01MANGK6EXS7HX5D3VW46B1YDW",
             "01MANGK6WKKF8NQ4ZJW0PK7362",
             "01MANGK7AH55BMXJH9D9976A9C",
