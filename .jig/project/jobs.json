@@ -1,7 +1,7 @@
 {
   "bug-queue-minimum": {
     "spec": ".jig/project/specs/bug-queue-minimum.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -10,7 +10,8 @@
       "tests/smoke.sh",
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "bug-rig-keys": {
     "spec": ".jig/project/specs/bug-rig-keys.md",
