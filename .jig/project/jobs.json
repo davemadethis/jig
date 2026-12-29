@@ -16,7 +16,7 @@
   },
   "bug-draft-against-decision": {
     "spec": ".jig/project/specs/bug-draft-against-decision.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/templates/jig/process/rules/rules-staging.md",
@@ -29,6 +29,7 @@
       "tests/smoke.sh",
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
