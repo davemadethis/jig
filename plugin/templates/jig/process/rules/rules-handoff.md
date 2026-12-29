@@ -117,7 +117,9 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    the sync resolves the appends as the gate did and stops on anything else. A job whose only
    conflicts were appends needs no new handoff after it. The merge prints each open job
    holding a later number of a counter the merged job used: that job syncs before its next
-   handoff. What the merge touched in shared files goes in that commit's message (`-m`).
+   handoff. It also prints each number an open job holds that this merge passed, with the
+   `jig reserve` to run: R6 refuses that number from then on (`rules-jobs.md`, Reserved numbers).
+   What the merge touched in shared files goes in that commit's message (`-m`).
    `--subject <ids>` is the ids the subject leads with, e.g. `D-0001, D-0002`, for a repo whose
    subjects lead with ids: the subject becomes `<ids>: merge <job>`. `: merge <job>` is added
    unless the text already ends with it, so pass the ids and don't write the merge yourself.

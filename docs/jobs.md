@@ -85,7 +85,7 @@ The git hooks check nine rules before every commit:
 - **R3.** A job changes only its owns, its shares, the common paths, or new files.
 - **R4.** Another open job's owned file is refused, even if this job lists it too.
 - **R5.** The board and the [roadmap](glossary.md#roadmap) change on trunk only.
-- **R6.** A scarce number belongs to the one job that reserved it.
+- **R6.** A scarce number belongs to the one job that reserved it, and is refused once trunk has a higher one.
 - **R7.** A new [workaround](glossary.md#workaround)'s `WORKAROUND:` comment needs its workaround record in the same commit, and the record goes when the comment does.
 - **R8.** A job is gated only after the jobs in its `after` have merged.
 - **R9.** The code of a [system](glossary.md#system) the map marks `frozen` changes only in a job that has your waiver for it on trunk: an `Allow-Frozen: <system>` line in its spec, or your words in `jig open --allow-frozen`. With no job open, unfreeze the system first. A file in `derived_files` is the exception: a merge into trunk may rewrite it.
@@ -101,6 +101,11 @@ runner stores and compares. Two branches that both take migration 17 corrupt the
 database that runs both. So numbers come from the board. `python3 .jig/jig.py open --reserve`
 hands one out when a job opens, and `python3 .jig/jig.py reserve` hands out another. The hook
 refuses a number the branch doesn't hold.
+
+Jobs merge as they are ready, not in number order. A database already past a number never runs a
+step that lands below it, so the hook also refuses a number lower than trunk's highest. The merge
+that passes another job's number says so. That job takes a new number and renumbers its step in
+its own branch. The gap left behind is harmless: a runner compares numbers and doesn't count them.
 
 ## Handoff
 

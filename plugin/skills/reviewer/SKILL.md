@@ -48,18 +48,18 @@ ask the owner, a worker or investigator through the hubnode; never use the misma
 `unknown`: no retry, it records `--ran "unknown at <effort>"`, and you tell the owner
 once, the same way.
 
-Give it the brief, and under it the builder's report: the checks run on this commit with their
+Give it the brief, and under it the builder's report: the checks by Done when item, with their
 output, and the list of changed tests (`/jig:worker`, Evidence). Nothing else: not the
 conversation, not your reasoning, no account of what you built. The reviewer evaluates the result
-on its own terms, reruns no check the report shows for the same commit, and runs only the
-narrowest check a specific finding needs.
+on its own terms and reruns no check the report shows for the same commit.
 
 Its job is to find the reason this change is wrong. First, before the code: does the spec's design
 serve the purpose its `Source:` quotes and the owner's Decisions state? A line that works against
 that purpose, or goes beyond the quote it cites, is a scope question naming the line (What binds).
 Then its questions on the code:
 
-1. Does every "done when" item have evidence? Name it, or it isn't done. Does "done when"
+1. Does the report answer every "done when" item? One it doesn't, or whose answer doesn't show
+   it, isn't done; one listed `open` is a scope question. Does "done when"
    cover the symptom in the spec's `Source:` line? A fix spec whose "done when" doesn't, and whose
    `Out of scope` doesn't say why, is blocking. Out of scope never defers: a deferral written as prose is blocking, in
    any wording ("later", "a follow-up", "once this lands"), whether in `Out of scope`, another
@@ -122,8 +122,7 @@ Then its questions on the code:
 
 A file in `.jig/project/staging/` is not decided; a finding that rests on one says so.
 
-Rerun no suite: the builder ran its checks before it started you, and the checker runs the
-complete check. Run only the narrowest check a specific finding needs (one smoke section, one command),
+Rerun no suite: the checker runs the complete check. Run only the narrowest check a specific finding needs (one smoke section, one command),
 through the queue (`jig queue -- <command>`), and say which one and why.
 
 A reviewer that runs jig to test a finding does it in a throwaway repo. There, set both variables on every jig command, not by one `export`: an agent's shell may not keep it to the next command. Point them at a folder `<dir>` beside the repo, not inside its working tree, so jig's files never show as untracked there: `JIG_CONFIG=<dir>/repos.json XDG_CONFIG_HOME=<dir>/config python3 .jig/jig.py …`. That keeps the owner's own jig config untouched.

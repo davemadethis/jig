@@ -17,6 +17,9 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ### Changed
 
 - The database and ESP-IDF skills ship in the plugin, as `/jig:database` and `/jig:esp-idf`, and no command copies one into a repo. A repo keeps a copy in `.claude/skills/<name>/` only to customize it: sessions read that copy, and `/jig:update` shows how it differs from jig's and asks you what to take. It lists an identical copy as one you can delete.
+- The worker answers each Done when item, with the command and what it printed, before it starts any review, and builds what isn't met first. Its report to the reviewer gives the checks by item, and the reviewer holds an item the report doesn't show as not done. Instructions someone follows, a page's steps or a skill, are proved by following them in a throwaway copy.
+- `/jig:retro` asks about the deferred findings in one message that names each: a question per job for the should-fixes still in the code, and any optional by which something private could get out, or work or data be lost; then one question for all the rest. You answer it by number, and one reason may let the others go.
+- Jobs holding reserved numbers merge as they are ready, not in number order. R6 refuses a number below trunk's highest, at the job's sync, its gate and its merge: the job takes another from `jig reserve` and renumbers its step. `jig merge` names each open job's number it passed, with the `jig reserve` to run.
 
 ### Fixed
 
