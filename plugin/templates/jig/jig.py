@@ -18539,12 +18539,18 @@ def rig_load_store() -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def rig_key(content: str, board: "Board | None") -> str:
-    """A judgment holds while its item and the board are as they were: either changing re-judges.
-    With no board, only the item counts: a feedback report's `fixing` must outlive a job opened,
-    or rig would start a second fix on it."""
-    jobs = json.dumps(board.jobs, sort_keys=True) if board else ""
-    return hashlib.sha256(f"{content}\0{jobs}".encode()).hexdigest()[:16]
+def rig_key(item: dict, board: "Board", roadmap: str) -> str:
+    """A judgment holds while what it was made from is as it was. A staged file and a report are
+    judged from their own text: what waits on or carries them is computed on every run. The
+    roadmap's next step and a No phase entry are weighed against the ROADMAP and the file they
+    name, the next step against the open jobs too."""
+    made = [item["content"]]
+    if item["kind"] == "next-step":
+        f = entry_path(item["entry"]) if item.get("entry") else ""
+        made += [roadmap, read_text(main_root() / f, errors="replace") if f else ""]
+        if not item.get("placement"):
+            made.append(json.dumps({n: j.get("spec", "") for n, j in board.open_jobs().items()}, sort_keys=True))
+    return hashlib.sha256("\0".join(made).encode()).hexdigest()[:16]
 
 
 def built_after(text: str) -> list[str]:
@@ -18832,9 +18838,12 @@ def rig_state(root: Path, board: "Board") -> dict:
     an item that builds after another opens after it."""
     items = rig_items(root, board)
     store = rig_load_store()
+    fam = family(main_root(), board.trunk)
+    roadmap = (fam.text if fam.reads_meta else roadmap_text(Snapshot(board.trunk))) or ""
     for i in items:
         i["frozen"] = frozen_reached(board, [t.partition(" § ")[0] for t in i["touches"]], allow_frozen(i["content"]))
-        i["key"] = rig_key(i.pop("content"), None if i["kind"] == "feedback" else board)
+        i["key"] = rig_key(i, board, roadmap)
+        del i["content"]
         held = store.get(i["path"])
         i["judged"] = held["judgment"] if isinstance(held, dict) and held.get("key") == i["key"] else None
         call = (i["judged"] or {}).get("call")

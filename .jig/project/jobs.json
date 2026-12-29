@@ -1,18 +1,1 @@
-{
-  "bug-rig-keys": {
-    "spec": ".jig/project/specs/bug-rig-keys.md",
-    "state": "gated",
-    "after": [],
-    "owns": [
-      "plugin/skills/rig/SKILL.md"
-    ],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "plugin/templates/jig/process/rules/rules-workflow.md",
-      "tests/smoke.sh",
-      "CHANGELOG.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  }
-}
+{}

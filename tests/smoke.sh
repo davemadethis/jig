@@ -8753,12 +8753,35 @@ msg="rig: a spec built after another, Touches apart, opens after it in its group
 rspec delta 'other/x.txt' 'Build after `alpha` merges.'
 expect_pass rstate "a, d = i['.jig/project/specs/alpha.md'], i['.jig/project/specs/delta.md']; assert a['group'] == d['group'] and a['opens'] == 'now' and d['opens'] == 'after' and d['waits_on'] == [] and d['deps'] == ['.jig/project/specs/alpha.md'], (d, dd['groups'])"
 
-printf '{"call": "ready"}' | $J rig --store-put .jig/project/staging/s1.md >/dev/null
-msg="rig: the judgment stored before the board changes reads back"
-expect_pass $J rig --store-get .jig/project/staging/s1.md
-msg="rig: a changed board voids a stored judgment"
-git add -A && git commit -qm delta && $J open A --spec .jig/project/specs/alpha.md --owns 'docs/**' >/dev/null && git add -A && git commit -qm "open A"
-expect_refuse $J rig --store-get .jig/project/staging/s1.md
+git add -A && git commit -qm delta
+# What each judgment was made from: S1 a staged file, NX the next step, NP the No phase entry.
+S1=.jig/project/staging/s1.md; NX=.jig/project/roadmap.json#one/panel; NP="$(rstate "print([x['path'] for x in d['items'] if x.get('placement')][0])")"
+rjudge() { for p in "$S1" "$NX" "$NP"; do printf '{"call": "ready"}' | $J rig --store-put "$p" >/dev/null || return 1; done; }
+holds() { for p in "$@"; do $J rig --store-get "$p" >/dev/null || { echo "voided: $p"; return 1; }; done; }
+voids() { for p in "$@"; do ! $J rig --store-get "$p" >/dev/null 2>&1 || { echo "still held: $p"; return 1; }; done; }
+bcommit() { git add -A && git commit -qm "$1" && test -z "$(git status --porcelain)"; }
+msg="rig: a job's new share and its ready mark leave every stored judgment"
+k1() { rjudge && holds "$S1" "$NX" "$NP" && $J share j app/x.ts >/dev/null && bcommit share && holds "$S1" "$NX" "$NP" \
+  && $J mark j ready >/dev/null && holds "$S1" "$NX" "$NP"; }
+expect_pass k1
+msg="rig: an unrelated job opening voids the next step's judgment alone"
+k2() { $J open u --owns 'u/**' >/dev/null && bcommit "open u" && holds "$S1" "$NP" && voids "$NX"; }
+expect_pass k2
+msg="rig: that job leaving the board voids the next step's judgment alone"
+k3() { rjudge && python3 -c "import json; f='.jig/project/jobs.json'; d=json.load(open(f)); (d.get('jobs') or d).pop('u'); json.dump(d, open(f,'w'), indent=2)" \
+  && bcommit "u leaves" && holds "$S1" "$NP" && voids "$NX"; }
+expect_pass k3
+msg="rig: a No phase doc's changed text voids its entry's judgment alone"
+k4() { rjudge && printf 'more\n' >> .jig/project/staging/offline.md && holds "$S1" "$NX" && voids "$NP"; }
+expect_pass k4
+git checkout -q -- .jig/project/staging/offline.md
+msg="rig: a scope added to the roadmap voids the next step's and the No phase entry's judgments, and no staged file's"
+cp .jig/project/roadmap.json "$T/rgmap.json"
+k5() { rjudge && python3 -c "import json; f='.jig/project/roadmap.json'; d=json.load(open(f)); d['phases'][0]['scopes'].append({'id': 'late', 'text': 'late'}); json.dump(d, open(f,'w'), indent=2)" \
+  && bcommit "a scope" && holds "$S1" && voids "$NX" "$NP"; }
+expect_pass k5
+cp "$T/rgmap.json" .jig/project/roadmap.json && git add -A && git commit -qm "no scope late"
+$J open A --spec .jig/project/specs/alpha.md --owns 'docs/**' >/dev/null && git add -A && git commit -qm "open A"
 
 msg="rig: the spec opened as job A under another name: what builds after it waits on job A"
 expect_pass rstate "assert i['.jig/project/specs/delta.md']['waits_on'] == ['job A'] and i['.jig/project/specs/delta.md']['group'] is None, i['.jig/project/specs/delta.md']"
