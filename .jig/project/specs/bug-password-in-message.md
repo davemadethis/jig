@@ -23,11 +23,11 @@ Run at ac2d73eb with psql 15 and pg_dump 15, on made-up URLs and a closed port.
 - [seen] Password `abc"TAILx/word`: jig prints `invalid integer value <hidden>TAILx<hidden>port"`. No bad `%` is needed.
 - [seen] A line break in the password does it too: `Se<line break>cret/x` prints `"Se; cret<hidden>port"`, because `pg_reason` splits the message into lines before it hides anything.
 - [seen] The cause: `PG_NAMED` hides from one quote mark to the next, on one line, so a quote mark or a line break inside the password ends the hidden part early.
-- [seen] Two sets of 400 random passwords (capitals no message prints, parted by quote marks, slashes, percent escapes, backslashes, line breaks and the URL's own marks), the same with both tools: today's code printed part of 89 and 75 of them, the correction below of none. Both kept the reason of a refused connection, an unknown host and a failed sign-in.
+- [seen] Two sets of 400 random passwords (capitals no message prints, parted by quote marks, slashes, percent escapes, backslashes, line breaks and the URL's own marks), the same with both tools: today's code printed part of 89 and 75 of them, the correction below of none, nor of 150 or more with psql in each of ten other languages. Both kept the reason of a refused connection, an unknown host and a failed sign-in.
 
 ## Done when
-- [ ] Before it splits the message into lines, `pg_reason` hides each quoted text that is a piece of the URL, as written or percent-decoded, its quote marks with it. From each quote mark the text runs to the last later one that still leaves a piece of the URL between them, so a quote mark or line break inside is no end. Line breaks compare as Python's text mode reads them, and a socket's own `/.s.PGSQL.<port>` ending is left out. `PG_NAMED` then runs as now. Source: small-fixes, rounds 2 and 3
-- [ ] With a stub `psql` printing what the real one prints for `postgresql://app:<password>@127.0.0.1:1/x`, no part of the password is in jig's output for `S3a"TAILx%zz`, `abc"TAILx/word`, `Secret/"`, `Secret/"S`, `SECRET/%22` and `Se<line break>cret/x` (smoke, `data`). Source: the same
+- [ ] Before it splits the message into lines, `pg_reason` hides each quoted text that is a piece of the URL, as written or percent-decoded, its quote marks with it. From each quote mark the text runs to the last later one that still leaves a piece of the URL between them, so a quote mark or line break inside is no end. Between `«` and `»`, one space at each end is left out, as French messages pad them; no other space is. Line breaks compare as Python's text mode reads them, and a socket's own `/.s.PGSQL.<port>` ending is left out. `PG_NAMED` then runs as now. Source: small-fixes, rounds 2 and 3
+- [ ] With a stub `psql` printing what the real one prints for `postgresql://app:<password>@127.0.0.1:1/x`, no part of the password is in jig's output for `S3a"TAILx%zz`, `abc"TAILx/word`, `Secret/"`, `Secret/"S`, `SECRET/%22` and `Se<line break>cret/x`, nor for the French `jeton encodé en pourcentage invalide : « S3a"TAILx%zz »` (smoke, `data`). Source: the same
 - [ ] A reason that quotes no piece of the URL prints as before, a failed sign-in with `%22` in the password included (smoke, `data`, with its existing cases unchanged). Source: the same
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and `python3 .jig/jig.py queue -- bash tests/smoke.sh data` pass. The worker also runs those six URLs with a real `psql` where one is installed, and shows the output. Source: AGENTS.md
 
@@ -40,6 +40,7 @@ Run at ac2d73eb with psql 15 and pg_dump 15, on made-up URLs and a closed port.
 - `CHANGELOG.md` (Unreleased, Fixed)
 
 ## Alternatives considered
+- Leave out the spaces at the ends of any quoted text: rejected because Russian messages then print part of a password. This reason is [assumed], from the review of this spec.
 - Hide from the first quote mark to the last when the URL holds one: rejected because a valid password with `%22` in it, refused at sign-in, then prints "connection to server at" and no reason. Taken line by line, it also printed part of 40 and 41 of the same passwords, each with a line break in it. This reason is [seen].
 - Hide each part of the URL that holds a quote mark, then run `PG_NAMED`: rejected because it takes the tool's own quote marks too, and printed passwords that are hidden today (`Secret/"`). This reason is [seen].
 - Print no reason at all: rejected because the `data` section holds that the server's own reason is shown. This reason is [seen].
