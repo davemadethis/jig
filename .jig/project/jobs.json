@@ -1,7 +1,7 @@
 {
   "bug-done-when-before-review": {
     "spec": ".jig/project/specs/bug-done-when-before-review.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [
       "plugin/skills/worker/SKILL.md",
