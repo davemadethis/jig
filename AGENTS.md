@@ -9,8 +9,7 @@ Risk: R0 — one user, nothing shipped. Optimize for simplicity and clarity, not
 
 ## Commands
 - smoke:  `python3 .jig/jig.py queue -- bash tests/smoke.sh` (the rules, end to end, in throwaway repos; sections run in parallel, each holding one of the machine's tokens). `python3 .jig/jig.py queue -- bash tests/smoke.sh <section>…` reruns only those (`--list` names them). Every test or check run goes through `jig queue`, the machine's queue: a few runs at once, the cores going to the earliest (`jig queue` prints its settings and runs)
-- validate: `claude plugin validate ./plugin`
-- reload in a session: `/reload-plugins`
+- validate: `claude plugin validate ./plugin`; reload in a session: `/reload-plugins`
 - build:  `python3 scripts/build_jig.py` (joins the modules in `src/jig/` into `jig.py`)
 - check: `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` (the validator, the modules' rules and whether `jig.py` is their build, a syntax check of `jig.py`, and a refusal of any top-level name `jig.py` defines twice); the full smoke is the complete check
 - setup:  `.jig/process/scripts/setup.sh` (runs itself in new worktrees and after merges; run it after changing dependencies)
