@@ -1,7 +1,7 @@
 {
   "bug-rig-keys": {
     "spec": ".jig/project/specs/bug-rig-keys.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [
       "plugin/skills/rig/SKILL.md"
