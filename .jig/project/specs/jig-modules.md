@@ -71,6 +71,7 @@ jig's source is a package of modules, one per system in jig's `systems.json`. Re
 - Make `jobs` and `hooks` depend on nothing, as `depends-holds` proposes: deferred to the owner as a cut candidate, since correcting the map gives `check-records` a true `depends` at no new code. [assumed: the attach mechanism's size wasn't measured]
 
 ## Decisions
+- The owner, 2026-12-29, choosing between fitting the modules to today's systems, today's systems with calls running one way, and a new set of systems designed from what each piece is responsible for: "I think its now or never to do it the first principles way, that's what I favor." So this job starts from a new map of systems, each with its own page, calls running one way. The owner sees that map before any code moves, and the Done when lines that name today's map change with it.
 - The owner, 2026-12-16: "Keep change 2", one owner per fact, held by a repo's check step where it can be checked mechanically; this job builds jig's.
 - Interpreted: the check reads calls as it reads imports, by plain search for the listed names, with no parser: the worker's list, approved by the owner, says what to search for, so no code works out variants.
 - The owner, 2026-11-30, on the order: after `systems-map`, whose map names the modules.
