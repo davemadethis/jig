@@ -3,10 +3,9 @@ id: 01MAXC6M26TCEW38BW30YRA0R7
 target: jig
 kind: feature-request
 change: new
-destination: equal-designers.md
+destination: .jig/project/specs/equal-designers.md
 source: the owner, 2026-12-08 to 2026-12-27
 ---
-
 # Equal designers: `/designer` is the role, `/sketch` saves an idea, `/checkpoint` records what is settled
 
 The owner, 2026-12-26: "to `jig` to redesign of `/designer` and `/sketcher` : every session is on equal footing, each is a designer and it's action to record an idea is a sketch, saved in its own folder in the designer folder for the named repo. If there is no designer folder then the first sketch attempt makes that folder. The record becomes something the first designer writes and each sketcher appends to it, never rewriting."
@@ -98,3 +97,43 @@ The two questions under Open are answered. On `/jig:checkpoint`, which this file
 
 - 2026-12-28, on the handoff's shape: "give each designer session its own handoff file"
 - 2026-12-28, on designers across repos: "make designers equal within one repo, and keep today's rule across repos"
+
+## Intent
+One or two sentences. What should be true when this is done that isn't true now.
+
+## Done when
+<!-- Source: what says the item: the owner's words, a decision, or the `[assumed]` or
+     `Interpreted:` line it rests on. A number has its unit and frame, a count its command. -->
+- [ ] observable check 1 (a test, a command output, a thing on screen). Source: <what says it>
+- [ ] observable check 2. Source: <what says it>
+
+## Out of scope
+<!-- Work nothing will do, or work another named spec, job or repo does, each with why. Out of
+     scope never defers: this section closes with the spec. Work worth building later goes
+     onto the roadmap as a scope or a held staged doc on the owner's word, and stays there
+     until a spec takes its place. -->
+- what this task deliberately does not touch
+
+## Touches
+<!-- Every file this spec says will change. A spec that adds or changes a job the code does (what a
+     record is, how a value is written, a fact read, a rule checked) names the function that does
+     it now and every other place doing it by hand, with the search that found them, each place
+     with a Done when line. -->
+- files / modules expected to change
+
+## Alternatives considered
+<!-- Required for any fix. Proof you looked one layer up. -->
+- <sibling path or correction> — rejected because <reason> — reason is [seen|assumed]
+
+## Decisions
+- anything chosen during the work that someone would ask "why?" about later
+
+## Roles
+<!-- `python3 .jig/jig.py roles`'s output when this spec was written, as printed. The
+     repo's settings, not this task's: never edit a role here. -->
+drafter: tier 2, effort 2
+investigator: tier 2, effort 1
+worker: tier 2, effort 3
+reviewer: tier 2, effort 2
+checker: tier 3, effort 4
+publisher: tier 2, effort 2
