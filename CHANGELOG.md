@@ -18,6 +18,10 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 - The database and ESP-IDF skills ship in the plugin, as `/jig:database` and `/jig:esp-idf`, and no command copies one into a repo. A repo keeps a copy in `.claude/skills/<name>/` only to customize it: sessions read that copy, and `/jig:update` shows how it differs from jig's and asks you what to take. It lists an identical copy as one you can delete.
 
+### Fixed
+
+- `/jig:rig` keeps a stored judgment until something it was made from changes: a staged file's or a report's, its own text; a No phase entry's, its file and the roadmap; the next step's, those and the open jobs. Any change to the board, such as a job sharing a path, had voided every one. The first run after the update judges everything once.
+
 ## v0.24.0 - 2026-12-28
 
 ### Removed

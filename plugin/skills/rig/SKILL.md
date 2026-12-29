@@ -15,7 +15,7 @@ make, store them, and draw what it printed. Never reorder, regroup or reword its
 `/jig:rig fresh` starts with `jig rig --fresh`, which forgets every stored judgment. Then
 `jig rig --json`. Each item has a `kind` (`spec`, `staged`, `feedback`, `next-step`), a
 `state`, what it `waits_on`, its `group`, and `judged`: the judgment stored for it, or null
-when there is none or its item or the board changed since. A `taken` staged file is carried by
+when there is none or what it was made from changed since. A `taken` staged file is carried by
 a spec already: it gets no judgment and no question. Nor does a `built` or `noted` one: what
 carried it decides it, and `--store-put` refuses all three.
 
@@ -55,7 +55,9 @@ listed under Waiting on, and gets no judgment and no question):
 
 Store each: `jig rig --store-put <path>` with a JSON object on stdin,
 `{"call": "ready"|"open", "about": "…", "context": "…", "questions": [{"ask": "…", "options": ["…"], "recommended": 0, "because": "…"}], "recommend": "…"}`.
-An item whose `judged` isn't null is replayed as stored: never judge it again in this run.
+An `open` call with no question is never stored: a file that only waits on other work is read
+again next run. Any other is replayed as stored; before its question is drawn or its spec
+written, `/jig:rig auto` included, check that it still holds, and judge it again if not.
 Then `jig rig --json` once more: ready staged files now sit in its groups.
 
 ## 2. The picture
@@ -148,7 +150,7 @@ back on the next card and the next run. Nothing is ever dropped for it.
   Any other noted file: resolve or drop it by hand, saying why.
 
 - **An open file's answers:** append them to the staged file under `## Owner's answers`, dated,
-  in the owner's words. The file changed, so the next run judges it again.
+  in the owner's words.
 - **Start on an open file with unanswered questions** (the owner says to write its spec
   anyway): re-check each question as `/jig:decide` (Is it open?) says. What the owner's
   words answer goes under the spec's Decisions, in those words, quoted and dated. Each one still open is built as its recommended option,
@@ -182,9 +184,8 @@ back on the next card and the next run. Nothing is ever dropped for it.
 - **The next step taken:** a spec for it, with the drafter. The roadmap itself is the
   owner's to edit: never change it here.
 
-Then `jig rig --json` again. Opening a job changes the board, and a changed board voids every
-stored judgment, so judge each item whose `judged` is null as in step 1 before drawing. Then
-show the new picture, so the owner sees items move from open to ready to running.
+Then `jig rig --json` again: judge each item whose `judged` is null as in step 1, and show the new
+picture.
 
 ## `/jig:rig auto`
 

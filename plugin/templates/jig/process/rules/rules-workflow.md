@@ -233,13 +233,14 @@ history. In the jig repo a
 staged feedback report not taken is a **feedback** item, in no group and counted only as
 `feedback`: the hubnode starts `/jig:fix` on it and stores the call `fixing`. One No phase holds
 is the owner's question first, one question, fix it now or place it on the roadmap to start
-later; a yes to fixing starts `/jig:fix` and stores `fixing` as for any report (keyed on the
-report alone, so opening a job doesn't start a second fix), which `--store-put` takes for a
+later; a yes to fixing starts `/jig:fix` and stores `fixing` as for any report, which `--store-put` takes for a
 feedback item only. A report `/jig:fix` ends with still staged (nothing reproduced, a note of
 what's missing) is stored `concluded`, with what it found as `about`: it leaves Running and
 waits on the owner, to drop or keep. A model's open/ready call, its questions and its recommendation are kept per item in
-`.git/jig/rig.json` (never committed) with a key of the item's content and the board, and
-replayed while both are unchanged: `jig rig --store-put <path>` stores one (a JSON object on
+`.git/jig/rig.json` (never committed) with a key of what it was made from, and
+replayed while that is unchanged. A staged file or a report: its own text. A No phase entry: the
+entry, its file's text, and the roadmap this repo plans from. The next step: the same, and the open
+jobs' names and specs. `jig rig --store-put <path>` stores one (a JSON object on
 stdin), `--store-get <path>` prints one that still holds, and `--fresh` forgets them all. It
 never edits the roadmap, only writes its empty structure where trunk has none (`rules-roadmap.md`, Roadmap), and
 touches staging only through `--close`'s resolves. It is called
