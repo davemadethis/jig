@@ -2291,7 +2291,7 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R6 step 3 is passed:
 cd "$SO/.git/jig/worktrees/SA"; out=$($J sync 2>&1); rc=$?
 msg="reserve order: its sync is refused the same way"
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'R6 step 3 is passed: main has 4'" "$out"
-( cd "$SO" && $J reserve SA step >/dev/null && $J mark SA ready >/dev/null 2>&1; git add -A && git commit -qm "reserve SA" )
+( cd "$SO" && $J reserve SA step >/dev/null && $J mark SA ready >/dev/null 2>&1 )   # mark commits the board, the new number with it
 msg="reserve order: with another number reserved and the step renumbered, the sync commits and the job merges"
 git merge --abort; $J sync >/dev/null 2>&1; printf -- '-- step 5\n' > steps/SA.sql && git add -A && git commit -q --no-edit
 $J reviewed >/dev/null && $J handoff >/dev/null 2>&1; foldin; git add -A && git commit -qm "note SA again"
