@@ -3,8 +3,8 @@
 `/jig:rig` is the hubnode's front door. It shows one picture: what can start now, what waits on
 what, what waits on you (the notes sessions left you among it), and the [roadmap](glossary.md#roadmap)'s next step. Then it asks you one batch of decisions
 and acts on your answers. `/jig:rig auto` writes the specs and starts the jobs it can without
-asking, and leaves your questions open for later. In a [family](glossary.md#family) it prints the family's
-name, head and members, or the head it couldn't find.
+asking, and leaves your questions open for later. In a [family](glossary.md#family) it also prints the
+[family's line](family.md#setup).
 
 ## Waves
 

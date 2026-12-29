@@ -107,7 +107,7 @@ page of the part of jig it belongs to:
 Two belong to no one part:
 
 - `python3 .jig/jig.py status`, on a job's branch, prints that job's entry above the board. It lists the jobs, their states, and how far behind trunk each is, then every other worktree in jig's folder: what it is for, or nobody's, and what it holds.
-- `python3 .jig/jig.py repos` lists, or adds to, where your repos live, with what each one is (meta, para or ortho; `?` with `(unreadable here)` for a checkout that can't be read) and its token, a line per [family](glossary.md#family) giving its name, head and members, and where `/jig:introduce` keeps introductions. The families are read from the repos' own configs. Inside a family repos name each other plainly, and outside it each is its token (`rules-workflow.md`, What a push may hold).
+- `python3 .jig/jig.py repos` lists, or adds to, where your repos live, with what each one is (meta, para or ortho; `?` with `(unreadable here)` for a checkout that can't be read) and its token, a line per [family](glossary.md#family) giving its name, head and members, and where `/jig:introduce` keeps introductions. The families are read from the repos' own configs. [Family](family.md#naming-another-repo) says when text uses the name and when the token.
 
 ## Inventory
 

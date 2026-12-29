@@ -70,10 +70,8 @@ them at every commit.
 
 ## Metarepo
 
-A repo of docs only: what belongs to no single product of several product repos, the split
-between them, rules binding several products with no artifact, the roadmap and the decisions
-settled between them. A contract with an artifact is led by the repo holding its files and tests,
-and the others cite it. It holds no code and copies nothing from them.
+A repo of docs only: what belongs to no single product of several product repos ([Family](family.md#what-a-metarepo-holds)
+lists it). It holds no code and copies nothing from them.
 
 ### Family
 
@@ -146,9 +144,8 @@ deferred findings. A settled item's file is deleted, and git keeps it. It isn't 
 ## Roadmap
 
 The owner's plan for a repo: its phases in order, each phase's scopes, and work named but not
-yet placed. It is a JSON file in jig's folder, and `jig roadmap show` draws it. A stand-alone repo
-keeps one. A family has one, its metarepo's; where the metarepo has none, each pararepo keeps its
-own. Progress on it is worked out
+yet placed. It is a JSON file in jig's folder, and `jig roadmap show` draws it. Who keeps one
+is in [Roadmap](roadmaps.md#editing-the-roadmap). Progress on it is worked out
 from merged work, and it isn't a task tracker anyone ticks.
 
 ### Item

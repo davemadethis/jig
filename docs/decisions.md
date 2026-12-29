@@ -47,3 +47,7 @@ comment in the code, and a record in `.jig/process/workarounds/`. The hook refus
 - `python3 .jig/jig.py decision <n>` prints a decision record and its chain of replacements (`12`, `D-0012` or its path; `idea-03` for an idea); a deleted one is read from git, with the record that superseded it. `--page <page>` prints each record whose Touches names the page, or a term on it.
 - `python3 .jig/jig.py ideas [--label <term>]` lists the ideas still to research, with their labels. In a metarepo it lists its pararepos' too.
 - `python3 .jig/jig.py reading-list <files>` lists the systems those files belong to, with their pages and tests, then the pages to read before touching them, the ideas still open on them, and the decision records in force on them.
+
+## Invariants
+
+- `promises.md` I4

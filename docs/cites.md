@@ -13,7 +13,7 @@ idea in the metarepo's `.jig/product/ideas/`, cited by its path before it's answ
 decided, the record that replaces it is what to cite.
 
 The text a repo relies on is listed in its `.jig/product/cites.json`, one row per cited file or
-section, each stamped with the text as it was last read. `cites_stamp` writes the stamp, and a text's hash is made nowhere else. `python3 .jig/jig.py cites` names each row
+section, each stamped with the text as it was last read. `cites_stamp` writes the stamp, the hash of that text and the commit it was read at. `python3 .jig/jig.py cites` names each row
 whose text changed or is missing, and a release refuses until each is walked. Text a build needs at
 a release is a row holding that tag. `.jig/process/rules/rules-docs.md` (Cites) has the whole of it.
 
@@ -28,3 +28,7 @@ them all as it runs.
 
 - `python3 .jig/jig.py cites` lists the rows of `.jig/product/cites.json` whose cited text changed, is missing, sits behind a newer tag of the cited repo, or is in a repo not on this machine. `cites stamp <cite>` re-stamps a row once someone has read the change (`--hold <tag>` moves a held row), and `cites path <cite>` prints where a held row's file is at its tag, filled under `.git/jig/` and never committed.
 - `python3 .jig/jig.py links` lists what ties this repo to others and isn't settled: cited text either side hasn't re-read, waits on another repo's item with both states and the scopes waited on, rings of waits, waits on nothing, moves left half done, one item in two repos, a roadmap entry in none, and repos not on this machine. `--all` lists the same for every repo tied to this one, directly or through another. It refuses nothing.
+
+## Invariants
+
+- `promises.md` I5

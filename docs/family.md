@@ -1,18 +1,15 @@
 # Family
 
 Some products are several repos: an app, its firmware, the hardware it runs on. They have to agree
-on names, decisions and contracts. A [metarepo](glossary.md#metarepo) holds, as docs only, what
-belongs to no single product (What a metarepo holds, below); a contract with an artifact is led by
-the repo holding its files and tests, and the others cite it. Each [pararepo](glossary.md#pararepo)
+on names, decisions and contracts. A [metarepo](glossary.md#metarepo) holds, as docs only,
+[what they share](#what-a-metarepo-holds). Each [pararepo](glossary.md#pararepo)
 plans from the metarepo's roadmap and cites its docs, and nothing copies them.
 
 ## Setup
 
-A repo's `.jig/process/config.json` says two things about its place among repos: `docs_only: true`
-in a repo that holds docs and no code, and `head`, the name in `jig repos` of the repo that heads
-its [family](glossary.md#family). The head's config gives the `family` its name. Nothing lists the
-members, and jig reads the rest off those keys: a docs-only repo is a metarepo, a repo whose head is
-one is a pararepo, and any other is an orthorepo. `.jig/process/rules/rules-repos.md` defines each key.
+Three keys in a repo's `.jig/process/config.json` give its place in a [family](glossary.md#family): `docs_only`, `head`
+and `family`. [Interoperability](interoperability.md#declaration) says what each holds and which kind of repo they make. Nothing lists
+the members.
 
 `jig init` makes an orthorepo. You write the family's keys by hand, the head's first and then each
 member's, in a commit on that repo's trunk. The declaration travels with the repos: on a new
@@ -26,6 +23,9 @@ are in its `.jig/product/promises.md`.
 Two rules hold in a metarepo: it holds no code (M1), and its trunk takes only merges (M4). Deleting
 a file counts as a change. jig's own files are excepted, and so is deleting a decision record whose status
 names the one that superseded it.
+
+`my_entry` finds which repo in `jig repos` a checkout is: by its folder, or by the address of its git
+remote, so a second clone is the same repo.
 
 ## What a metarepo holds
 
@@ -50,3 +50,7 @@ staged `decisions` item in the metarepo's staging folder. The metarepo's hubnode
 decision [records](glossary.md#record) on the owner's word, each point's ruling citing
 the positions it came from. The pararepos take their parts from those records, as from any
 other.
+
+## Invariants
+
+- `promises.md` I2

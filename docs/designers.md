@@ -4,9 +4,8 @@ A [designer](glossary.md#designer) is a design session for a repo, or for one th
 it, kept outside it. It keeps the owner's running record of what it designs and drafts what the
 repo will get. It reaches the repo only by staging files and writing to its [inbox](glossary.md#inbox).
 A metarepo has designers too, its own and one per product: each reads the metarepo's pararepos and
-sends only to the metarepo's inbox. On a product or repo ruling, a pararepo designer's word stands
-over a metarepo designer's; where both quote the owner and the quotes clash, the hubnode asks the
-owner. A [sketcher](glossary.md#sketcher) sketches for any of them.
+sends only to the metarepo's inbox. The [glossary](glossary.md#designer) says whose word stands on a ruling; where both quote the owner
+and the quotes clash, the hubnode asks the owner. A [sketcher](glossary.md#sketcher) sketches for any of them.
 
 ## Folders
 

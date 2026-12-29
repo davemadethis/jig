@@ -23,3 +23,7 @@ A [token](glossary.md#token) stands for a repo's name in text that people outsid
 `repo-` and eight characters. `repo_token` makes it from the name and a key kept beside the list, so
 only a machine holding the key can tell which repo it is. Copy the key to your other machines and
 every one makes the same tokens. [Privacy](privacy.md#identity) writes the key.
+
+## Invariants
+
+- `promises.md` I1

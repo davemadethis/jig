@@ -25,9 +25,8 @@ so a branch can't weaken the rules it's judged by.
   `kind`, `type`, `members`, `meta`, `paras`, `pair` and `side`, each named with its hand step; so is a
   `firmware` other than true. While trunk's config holds one of those seven, every other commit and
   every push is refused until they are gone.
-  In a repo with a [database under the data rules](data.md), so is a migration that drops a table
-  or a column, drops a schema with `CASCADE`, truncates or deletes rows with no `-- jig D23:` line before it carrying the owner's
-  quoted words and a restore point, a migration holding `jig development`, the development database's mark (D19).
+  In a repo with a [database under the data rules](data.md), so is a
+  [destructive migration](data.md#destructive-migrations) without the owner's words and a restore point, a migration holding `jig development`, the development database's mark (D19).
 - **commit-msg** runs the privacy search on the commit message. On trunk, a commit that
   deletes an item the roadmap holds must say how it ended, in the subject `jig staging resolve|drop`
   or `jig item split|join` writes. A message carrying `Grant: <id>` is refused when that

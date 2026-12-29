@@ -8,8 +8,7 @@ to run. The map's file is part of the [board](board.md#the-systems-map).
 
 A handoff has to answer for every
 page whose system's code its change touched: still true, or updated.
-`jig reading-list` prints [what to read](decisions.md#commands) before a change. `python3 .jig/jig.py next` names the tests a job's change runs: its systems' tests, then
-those of the systems that depend on them.
+`jig reading-list` prints [what to read](decisions.md#commands) before a change. The map also decides [which tests a change runs](reviews.md#next-step).
 
 ## What the map must cover
 
