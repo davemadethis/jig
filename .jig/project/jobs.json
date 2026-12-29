@@ -1,7 +1,7 @@
 {
   "bug-done-when-before-review": {
     "spec": ".jig/project/specs/bug-done-when-before-review.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [
       "plugin/skills/worker/SKILL.md",
@@ -14,7 +14,7 @@
   },
   "bug-optionals-at-retro": {
     "spec": ".jig/project/specs/bug-optionals-at-retro.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [
       "plugin/templates/jig/process/rules/rules-release.md",
@@ -40,7 +40,7 @@
   },
   "bug-reserve-order": {
     "spec": ".jig/project/specs/bug-reserve-order.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [
       "plugin/templates/jig/process/rules/rules-jobs.md",
@@ -72,13 +72,14 @@
   },
   "interoperability-contract-cites-links": {
     "spec": ".jig/project/specs/interoperability-contract-cites-links.md",
-    "state": "claimed",
+    "state": "gated",
     "after": [],
     "owns": [
       "docs/interoperability.md"
     ],
     "shares": [],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "draft-decision-clash": {
     "spec": "",
