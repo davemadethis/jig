@@ -4,7 +4,7 @@ A repo keeps two kinds of file. A **record** is written once and changes only on
 line: a decision record, a handoff note, a retro. A decision record is deleted once a later
 record replaces it, git keeping it, so the folder holds one record per decision in force. A **ledger** item lives
 only while it is open, and its file is deleted once it is settled, git keeping it: an idea, a
-workaround, a buffer claim, a job's deferred findings. This ruleset covers decisions, ideas, the
+workaround, a job's deferred findings. This ruleset covers decisions, ideas, the
 changelog and moves between repos.
 
 ## Decision records
@@ -30,7 +30,7 @@ says what made a choice necessary, `## Decision` what was chosen, `## Consequenc
 forbids, what it costs and what it makes easy, and `## Replaces` the earlier record it replaces
 (its number), an idea as `idea NN (<its last commit>)` (Ideas), or `nothing`. A record says what is
 true now, with no leftover not (`rules-docs.md`, Documentation): what was wrong goes in
-`## Context`. A record `jig update` converted from the single log keeps who decided as `- **Decided by:**`. A record is about the
+`## Context`. A record is about the
 product (`rules-docs.md`, Documentation, Product and project): a priority order, a delivery
 queue or a phase is the roadmap's, never a record, and a record names no spec, handoff or scope.
 
@@ -61,15 +61,15 @@ Otherwise a record leaves its repo only by moving to another repo of its family,
 line (Moves). `jig decision <number>` reads a deleted record from git, with the record that
 superseded it.
 
-**Touches** names the pages the decision rules on, comma-separated, as pointers
+**Touches** names the pages the decision rules on, comma-separated
 (`<repo>/<path>`, `<repo>:<path>`, or a path of this repo's own), each page in either form. A
 page is a docs page: under `docs/`, or a system's page; in a metarepo, a page under
 `docs/`. A pararepo names its metarepo's page for anything they share (a product, feature,
-principle or concept: `<meta>/docs/<genre>/<page>.md`, read from the cache at the pin) and its
+principle or concept: `<meta>/docs/<genre>/<page>.md`, read on its trunk) and its
 own pages for what is its alone; a metarepo names only its own pages; a repo with neither names
 its own docs pages. A bare `docs/…` is always this repo's page: a metarepo named `docs` is
-reached as `docs:<path>`. With no cache at the pin, a metarepo pointer is checked for its shape
-only, a docs page. Pages are the shared vocabulary, so two repos laying one feature out in
+reached as `docs:<path>`. With the metarepo out of reach, a path to its page is checked for its
+shape only, a docs page. Pages are the shared vocabulary, so two repos laying one feature out in
 different folders still meet on it.
 
 Not every decision rules on a page. One that rules on a term, such as how products are named,
@@ -77,7 +77,7 @@ names it in the glossary: `docs/glossary.md § <term>` (`<meta>/docs/glossary.md
 a pararepo), the term a heading there at any of its three levels, matched whole. A genre's term
 is its glossary heading. `§` names a glossary term only, never a heading of another page, and a
 term holding a parenthesis can't be named. A term may hold a comma: what follows it up to the
-next pointer is the term's. One that rules on no page and no term, such as a rule for the whole
+next path is the term's. One that rules on no page and no term, such as a rule for the whole
 repo, says so as the whole field: `none — <reason>`, with an em dash or ` - `. The review reads
 the reason.
 
@@ -87,11 +87,11 @@ situation with different outcomes, and this sentence is where a reader sees that
 No hook judges it; the review reads it.
 
 **Peers.** Two records in force are peers when their Touches name one page, in either form, or
-one names a page above the other's, or both name one glossary term. A pointer to the whole
+one names a page above the other's, or both name one glossary term. A path to the whole
 glossary meets every term, and a term never meets the pages of its genre. A record that touches
-none has no peers. Peers come from this repo's records; in a pararepo, from the metarepo's at the
-pin; in a metarepo, from each registered pararepo's on its trunk (`jig repos`). Records jig
-can't read (no cache, a cache at another pin than the pin, a pararepo not found) are named.
+none has no peers. Peers come from this repo's records; in a pararepo, from the metarepo's on its
+trunk; in a metarepo, from each registered pararepo's on its trunk (`jig repos`). Records jig
+can't read (a repo not found) are named.
 `jig decision <n> --peers` prints a record's peers with their rule sentences; `<repo>/<n>`
 picks the repo when the number is in more than one. In a metarepo, `jig survey` names each of
 its pages two pararepos' records touch while none of its own does: that ruling is probably the
@@ -131,8 +131,8 @@ An idea leaves by deletion, one of three ways, each refused otherwise:
   commit-msg hook reads it);
 - **moved**, in a repo of a family, with its move line (Moves).
 
-**Labels.** An optional `- **Labels:**` field names glossary terms, each a term a scope's labels
-name here, checked by the same rule and refused by field. Against the repo's own glossary every
+**Labels.** An optional `- **Labels:**` field names glossary terms, matched in
+any case and spacing, and one the glossary lacks is refused. Against the repo's own glossary every
 idea's labels are judged, so a glossary change that drops a term an idea names is refused.
 Against the metarepo's (a family planning from its roadmap), only the labels a commit adds or
 changes are judged, since the metarepo changes its glossary in commits of its own; with the
@@ -170,20 +170,26 @@ release:
   heading instead.
 - Deprecate before removing: a removal names the release that deprecated it.
 - A yanked release keeps its section, with ` [YANKED]` on its heading and one line under it
-  saying why and what to pin instead.
+  saying why and what to use instead.
 
 **Released sections** are frozen: they are what that version told its readers. Any change to
-one is refused (M3), except adding ` [YANKED]` and its line. `jig release` renames
+one is refused, except adding ` [YANKED]` and its line. `jig release` renames
 `## Unreleased` to the version's heading and adds an empty one above it. A repo that never
 releases just grows Unreleased. On a branch, the changelog is judged from where the branch left
 trunk, as the records are.
 
 ## Moves
 
-In a repo of a family (`rules-metarepo.md`, `rules-pararepo.md`), a claim is handed to the repo
+In a repo of a family (`rules-repos.md`, Family), a claim is handed to the repo
 that owns it, down to a pararepo, up to the metarepo, or sideways to another pararepo
-(`rules-metarepo.md`, What the metarepo holds). A record, an idea, a page or a section moves;
-`jig move` runs both steps. The commit removing it here adds its **move line** under
+(`rules-docs.md`, A docs-only repo). A record, an idea, a page or a section moves, and
+`jig move <what> --to <repo> [--as <path>]` does both ends, one step per `--apply`; without it, it
+prints each step's state. Step 1 writes `.jig/project/specs/move-<slug>.md` here and stages the
+text in the receiver with its `moved-from:` header, for a job there to land. Step 2, once the
+receiver's trunk holds the moved-from line, removes the thing here in the job opened from that
+spec, whose merge closes it, and prints each line of the metarepo that still names it here, to ask
+for by a staged file. What the receiver does with the file is its owner's word: a drop is answered
+by deleting the move's spec here. A move changes no roadmap. The commit removing it here adds its **move line** under
 `## Unreleased` `### Removed`, its forwarding address:
 
 ```
@@ -201,8 +207,7 @@ so readers see it moved, not removed.
 The hook checks a move line the commit adds: it is under `## Unreleased` `### Removed` (a move
 line anywhere else is refused, and nothing reads one there); it is the only move line for its
 record, idea, page or section, in the changelog or the commit (a line not yet released may be
-corrected in place); the repo is of this one's family (a metarepo's `paras`; for a
-pararepo, its metarepo and the `paras` its metarepo's trunk lists), and a repo with no
+corrected in place); the repo is of this one's family (`rules-repos.md`, Family), and a repo with no
 family is refused, saying so; the commit removes what moves, and a record that another in force
 supersedes doesn't move (its successor is what moves); and the target is on that repo's trunk,
 read through `jig repos`, whose changelog there has the **moved-from line** naming this repo's
@@ -229,53 +234,19 @@ other repo now. A target that repo lacks is refused, naming the file it read, an
 that can't be reached passes with a warning.
 
 Released, the line is frozen like any change line, so the map from old path to new home needs
-no history: a supersedes chain that reaches a moved record ends at its pointer, and `jig
-decision`, `jig reading-list --claims`, `jig sync` and the pin-bump request name it, matched by
+no history: a supersedes chain that reaches a moved record ends at its new path, and `jig
+decision` and `jig reading-list --claims` name it, matched by
 number (`D-2` is `D-0002`). At the receiving end, `jig decision <n>` prints `moved from
-<pointer>`. For a moved record, `jig decision` reads it from git, with the commit and release it
+<repo>/<path>`. For a moved record, `jig decision` reads it from git, with the commit and release it
 stood in.
 
-## Before records
+## Kept before jig
 
-A repo whose trunk still has the single log, `.jig/product/decisions.md` (and
-`.jig/product/ideas.md` beside it), is on an older layout: `jig update --apply` converts it, in
-two runs (`/jig:update`). Each entry becomes a record numbered as its `D-NNN`, its prose placed
-under Context, Decision and Consequences (a part it can't place stays whole under Decision, and
-the run names it); a superseded entry the log removed comes back from git as a superseded record;
-each idea becomes an idea file; the log's `## Unreleased` and release sections become
-`CHANGELOG.md`; and every citation `§ D-NNN` of the log becomes its record's path. A repo that
-also has a folder of decision records keeps the folder's numbers, its log entries taking the
-next ones. A citation of `<log> § D-001` left unrewritten (a metarepo's page, a pararepo's)
-names, by number, the record or idea that holds that entry now, since the log and the ideas file
-ran one sequence and the counter still counts it; in a repo that renumbered, the old log's title,
-which git keeps, names the record. A pointer into another repo's log (`M/.jig/product/decisions.md
-§ D-001`) is that repo's pin bump's to rewrite, not this conversion's. Until trunk has the records, a pin of an older metarepo is read as records all the
-same.
-
-`jig update` lists a root `CHANGELOG.md` jig didn't write, a decision register, and a **folder
-of decision records** (the ADR layout, adr-tools or MADR: a folder that directly holds two or
-more files named `<n>-<slug>.md`, `adr-` before the number allowed, each with a status jig reads,
-one of them decided) as files to review, and changes none of them on its own. `jig update
---merge-log` shows the records they would make; on the owner's yes, `--apply --merge-log` writes
-them and removes the old files, in one write:
-
-- each release section keeps its lines as written in `CHANGELOG.md`, its heading in the
-  changelog's form;
-- an accepted row or record becomes a record, dated when it was accepted, its who kept as
-  `- **Decided by:**` (or `not recorded`), a row superseded by another becoming the one the
-  newer record replaces; an open or proposed one becomes an idea;
-- a rejected or deprecated one is left out, since git keeps it, its number still taken;
-- an ADR folder's records take the next numbers above every one the repo has named, never their
-  own; a relation naming a record by number names its new one, and the run lists what it can't
-  map; in the same change every tracked Markdown file's citation of a record (a path or link to
-  its file, `record N`, `ADR N`) becomes the new record's path, the rest listed to change by hand;
-- in the board, `append_files` and a `reserve` counter over the old files count the records
-  instead.
-
-Nothing the owner wrote is dropped. What has no place in a record (a preamble, a note naming
-several ids, a section of its own) stays in its old file, which keeps only that, and the run
-lists each piece to move by hand. A row the old checks refused is refused here too, before
-anything is written. In a metarepo the merge is a change to its files, so it is a job: run on
-trunk, `--apply --merge-log` refuses and names `jig open`; in the job's worktree it writes
-everything but the board, the job merges like any other, and `--apply --merge-log` on trunk then
-rewrites the board. Elsewhere it runs on trunk, board included.
+A root `CHANGELOG.md` jig didn't write, a decision register, and a **folder of decision
+records** (the ADR layout, adr-tools or MADR: a folder that directly holds two or more files
+named `<n>-<slug>.md`, `adr-` before the number allowed, each with a status jig reads, one of
+them decided) are at home where they are until the repo's adoption moves them: `jig survey` and
+`jig update` list each as a file to review, and jig changes none of them. A job moves them by
+hand (`/jig:adopt`): each decision in force becomes a record, a proposed one an idea, a
+superseded or rejected one is left to git, and the release log takes the changelog's form with
+its lines as written.

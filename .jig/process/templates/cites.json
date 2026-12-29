@@ -1,0 +1,9 @@
+[
+  {
+    "cite": "docs-repo/docs/protocol.md#Message format",
+    "hash": "written by jig cites stamp",
+    "at": "written by jig cites stamp",
+    "guards": ["src/protocol/**"],
+    "hold": "v1.2.0"
+  }
+]
