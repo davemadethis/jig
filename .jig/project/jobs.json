@@ -1,7 +1,7 @@
 {
   "jig-modules": {
     "spec": ".jig/project/specs/jig-modules.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [
       "plugin/templates/jig/jig.py",
@@ -20,6 +20,7 @@
       ".jig/product/promises.md",
       "tests/**"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
