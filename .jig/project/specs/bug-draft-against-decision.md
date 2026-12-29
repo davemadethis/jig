@@ -5,6 +5,7 @@ target: this
 change: new
 destination: .jig/project/specs/bug-draft-against-decision.md
 source: /jig:fix, 2026-12-28, from a report by a repo on jig
+joined-from: 01MAZRQHRR6Q58T7FXKQ5WESB4
 ---
 # bug-draft-against-decision: the second reader holds a draft against the decisions in force
 
