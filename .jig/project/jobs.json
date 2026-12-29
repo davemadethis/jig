@@ -72,7 +72,7 @@
   },
   "interoperability-contract-cites-links": {
     "spec": ".jig/project/specs/interoperability-contract-cites-links.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [
       "docs/interoperability.md"
