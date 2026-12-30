@@ -4,11 +4,11 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from jig.base.paths import HANDOFFS, ROADMAP, RULES_DIR, STAGING, TEMPLATES
+from jig.base.paths import CONFIG, HANDOFFS, ROADMAP, RULES_DIR, STAGING, TEMPLATES
 from jig.base.git import added_lines, git, in_index, main_root, matches, read_raw, show_at
 from jig.base.files import read_text
-from jig.board.board import Board, trunk_show
-from jig.family.family import load_meta, load_para, meta_checkout
+from jig.board.board import Board, config_of, docs_only, trunk_show
+from jig.family.family import load_para, meta_checkout, unrenamed, unrenamed_head
 from jig.items.items import ITEM_ID, STAGED_CITE, is_spec, item_id_of
 from jig.roadmap.plan import (
     ENTRY, Snapshot, item_index, phase_key, planned_by, roadmap_holders, roadmap_records)
@@ -44,10 +44,12 @@ def entries_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[
         # reached, and left alone when it can't, so a commit here never waits on another repo.
         hs = plan_holders(main_root(), board.trunk) if staged else None
         held = {e for es in (hs or {}).values() for e in es}
-        for i, f in sorted(staged.items()) if hs is not None else []:
-            if i not in held:
-                out.append(f"{f} is tracked, and {para['metarepo']}'s roadmap doesn't hold it: a staged doc is "
-                           f"untracked until that roadmap holds its id: `git rm --cached` it")
+        unheld = [f for i, f in sorted(staged.items()) if i not in held] if hs is not None else []
+        if unheld and (head := unrenamed_head(main_root(), board.data)):
+            return out + [f"{head}'s roadmap still lists a scope's entries as `holds`, so {', '.join(unheld)} "
+                          f"can't be read as held: commit here after {head} has renamed each `holds` to `entries`"]
+        out += [f"{f} is tracked, and {para['metarepo']}'s roadmap doesn't hold it: a staged doc is "
+                f"untracked until that roadmap holds its id: `git rm --cached` it" for f in unheld]
         return out
     holders = roadmap_holders(raw)
     owner: dict[str, list[str]] = {}
@@ -57,16 +59,21 @@ def entries_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[
     snap = Snapshot(where="index")
     index = item_index(snap)
     staged_ids = {i for i, f in index.items() if not is_spec(f)}
-    for i in sorted(staged_ids - set(owner)):
-        out.append(f"{index[i]} is tracked, and no roadmap entry holds it: a staged doc is "
-                   f"untracked until the roadmap holds it (`jig roadmap hold`), or `git rm --cached` it")
+    unheld = [index[i] for i in sorted(staged_ids - set(owner))]
+    if unheld and unrenamed(raw):
+        out.append(f"{ROADMAP} still lists a scope's entries as `holds`, so {', '.join(unheld)} can't be "
+                   "read as held: rename each `holds` to `entries` in this commit")
+    else:
+        out += [f"{f} is tracked, and no roadmap entry holds it: a staged doc is "
+                f"untracked until the roadmap holds it (`jig roadmap hold`), or `git rm --cached` it" for f in unheld]
     ended = ended_items(snap, board)
     # A carried item reads as its carrier does; a forwarded one lives in another repo now: neither
     # is a file here.
     carried, forwarded = carried_items(snap), forwarded_items(snap)
     # An item this commit deletes ends by its message, which the commit-msg hook reads.
     leaving = leaving_held(board)
-    meta = load_meta(board.trunk) is not None
+    # Judged by the config this commit leaves, so the commit that makes a head docs-only may hold its members' items.
+    meta = docs_only(config_of(in_index(CONFIG, True)) if CONFIG in paths else board.data)
     for e, hs in sorted(owner.items()):
         # A spec may be held by several scopes, once in each; a staged doc, one nascent piece of
         # work, has one place in the plan.

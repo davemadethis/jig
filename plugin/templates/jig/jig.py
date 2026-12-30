@@ -1998,6 +1998,31 @@ def links_of(conf: dict) -> Links:
     return Links(one(conf.get("head")) or None, one(conf.get("family")), vis, tuple(filter(None, map(one, publics))))
 
 
+def unrenamed(raw: str | None) -> bool:
+    """Whether the roadmap text RAW still lists a scope's entries as `holds`, which no reader takes:
+    each staged doc it lists reads as held by nothing."""
+    return bool(re.search(r'"holds"\s*:', raw or ""))
+
+
+def unrenamed_head(root: Path, conf: dict) -> str:
+    """The head whose trunk roadmap is still `unrenamed`, for a member at ROOT with no roadmap of its
+    own, else "". Found by CONF's `head` alone: until the head's config says `docs_only`, its
+    member reads as an orthorepo."""
+    head = links_of(conf).head
+    loc = family_loc(head) if head and not trunk_show(root, ROADMAP) else None
+    return head if loc is not None and unrenamed(trunk_show(loc, ROADMAP)) else ""
+
+
+def keys_commit(root: Path, conf: dict) -> str:
+    """Which commit takes the removed keys out of the config CONF of the repo at ROOT while the
+    roadmap it plans from is `unrenamed`, since the hook refuses the config alone; "" when it isn't."""
+    if unrenamed(trunk_show(root, ROADMAP)):
+        return (f"in one commit with the rename of each `holds` to `entries` in {ROADMAP} "
+                "(in a family's head, once each pararepo has committed its update)")
+    head = unrenamed_head(root, conf)
+    return f"in a commit after {head}'s that renames each `holds` to `entries` in its roadmap" if head else ""
+
+
 def unmoved_family(conf: dict) -> str:
     """Why nothing else may be committed here, and nothing may leave, while CONF holds a key of
     REMOVED_FAMILY_KEYS, else ""."""
@@ -2005,7 +2030,7 @@ def unmoved_family(conf: dict) -> str:
     if not held:
         return ""
     return (f"{CONFIG} on trunk still holds {', '.join(f'`{k}`' for k in held)}, so jig can't tell what this repo may "
-            f"hold or what may leave it ({RULES_DIR}/rules-repos.md). By hand first, in a commit of its own: "
+            f"hold or what may leave it ({RULES_DIR}/rules-repos.md). By hand first, {keys_commit(main_root(), conf) or 'in a commit of its own'}: "
             + "; ".join(f"`{k}`: {REMOVED_FAMILY_KEYS[k]}" for k in held))
 
 
@@ -7093,9 +7118,11 @@ class Family:
     """A metarepo and its pararepos planning from one roadmap, the metarepo's, read live from
     its checkout's trunk and never at a release (R6: "read it live"). A repo with no metarepo, or
     whose metarepo holds no roadmap, plans from its own, and so does a pararepo until its leftover
-    one is moved in (leftover_roadmap). Built once per command; every roadmap reader takes it, so no site reads the roadmap its own way."""
+    one is moved in (leftover_roadmap). Built once per command; every roadmap reader takes it, so no site reads the roadmap its own way.
+    CONF, where given, is the repo's config in place of its trunk's."""
 
-    def __init__(self, root: Path, trunk: str):
+    def __init__(self, root: Path, trunk: str, conf: dict | None = None):
+        conf = config_at(trunk, root) if conf is None else conf
         self.root, self.trunk = root, trunk
         self.kind, self.meta_loc, self.meta_name = "own", None, ""
         self.text = roadmap_text(Snapshot(trunk, cwd=root))
@@ -7106,11 +7133,11 @@ class Family:
         self.others: list[tuple[str, Snapshot]] = []   # the other reachable repos' trunks
         self.unreachable: list[str] = []
         self.rec = FamilyRecord("")    # the family this roadmap is read in: every other repo is found there
-        meta, para = load_meta(trunk, root), planned_by(root, trunk)
+        meta, para = meta_of(conf), planned_by(root, trunk)
         if meta is not None:
             self.kind, self.meta_loc = "meta", root
             self.owners = term_owners(self.glossary or "", None if root == main_root() else meta_names(root))
-            rec = self.rec = family_record(root, config_at(trunk, root))
+            rec = self.rec = family_record(root, conf)
         elif para is not None:
             self.kind, self.meta_name = "para", para.get("metarepo", "")
             self.meta_loc = meta_checkout(root, para)
@@ -7122,7 +7149,7 @@ class Family:
             self.glossary = trunk_show(self.meta_loc, GLOSSARY) or None
             self.owners = term_owners(self.glossary or "", meta_names(self.meta_loc, self.meta_name))
             self.others.append((self.meta_name, Snapshot(Board.trunk_name(self.meta_loc), cwd=self.meta_loc)))
-            rec = self.rec = family_record(root, config_at(trunk, root))
+            rec = self.rec = family_record(root, conf)
         else:
             return
         for name in rec.members:
@@ -7412,10 +7439,12 @@ def entries_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[
         # reached, and left alone when it can't, so a commit here never waits on another repo.
         hs = plan_holders(main_root(), board.trunk) if staged else None
         held = {e for es in (hs or {}).values() for e in es}
-        for i, f in sorted(staged.items()) if hs is not None else []:
-            if i not in held:
-                out.append(f"{f} is tracked, and {para['metarepo']}'s roadmap doesn't hold it: a staged doc is "
-                           f"untracked until that roadmap holds its id: `git rm --cached` it")
+        unheld = [f for i, f in sorted(staged.items()) if i not in held] if hs is not None else []
+        if unheld and (head := unrenamed_head(main_root(), board.data)):
+            return out + [f"{head}'s roadmap still lists a scope's entries as `holds`, so {', '.join(unheld)} "
+                          f"can't be read as held: commit here after {head} has renamed each `holds` to `entries`"]
+        out += [f"{f} is tracked, and {para['metarepo']}'s roadmap doesn't hold it: a staged doc is "
+                f"untracked until that roadmap holds its id: `git rm --cached` it" for f in unheld]
         return out
     holders = roadmap_holders(raw)
     owner: dict[str, list[str]] = {}
@@ -7425,16 +7454,21 @@ def entries_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[
     snap = Snapshot(where="index")
     index = item_index(snap)
     staged_ids = {i for i, f in index.items() if not is_spec(f)}
-    for i in sorted(staged_ids - set(owner)):
-        out.append(f"{index[i]} is tracked, and no roadmap entry holds it: a staged doc is "
-                   f"untracked until the roadmap holds it (`jig roadmap hold`), or `git rm --cached` it")
+    unheld = [index[i] for i in sorted(staged_ids - set(owner))]
+    if unheld and unrenamed(raw):
+        out.append(f"{ROADMAP} still lists a scope's entries as `holds`, so {', '.join(unheld)} can't be "
+                   "read as held: rename each `holds` to `entries` in this commit")
+    else:
+        out += [f"{f} is tracked, and no roadmap entry holds it: a staged doc is "
+                f"untracked until the roadmap holds it (`jig roadmap hold`), or `git rm --cached` it" for f in unheld]
     ended = ended_items(snap, board)
     # A carried item reads as its carrier does; a forwarded one lives in another repo now: neither
     # is a file here.
     carried, forwarded = carried_items(snap), forwarded_items(snap)
     # An item this commit deletes ends by its message, which the commit-msg hook reads.
     leaving = leaving_held(board)
-    meta = load_meta(board.trunk) is not None
+    # Judged by the config this commit leaves, so the commit that makes a head docs-only may hold its members' items.
+    meta = docs_only(config_of(in_index(CONFIG, True)) if CONFIG in paths else board.data)
     for e, hs in sorted(owner.items()):
         # A spec may be held by several scopes, once in each; a staged doc, one nascent piece of
         # work, has one place in the plan.
@@ -8327,6 +8361,12 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
     on_trunk = branch == trunk
     old = at_rev(trunk, ROADMAP)
     fam = family(main_root(), trunk)
+    conf = config_of(in_index(CONFIG, staged)) if on_trunk and CONFIG in paths else {}
+    if docs_only(conf) and fam.kind != "meta":
+        # The commit that makes a repo docs-only is judged by the config it leaves, as entries_rules
+        # judges it. Read for this commit alone: every other reader of `family` means trunk's.
+        fam = Family(main_root(), trunk, conf)
+        fam.owners = term_owners(in_index(GLOSSARY, staged))
     out: list[str] = []
     adds = on_trunk and bool(in_index(ROADMAP, staged))
     if fam.reads_meta and adds and fam.meta_loc is not None:
@@ -19736,7 +19776,9 @@ def cmd_update(root: Path, args) -> int:
     def read(f: str) -> str:
         return read_text(root / f, errors="replace") if (root / f).is_file() else ""
     warnings = [f"board key `{key}` is not one jig knows: kept, and the checker ignores it" for key in unknown]
-    warnings += [f"by hand: {CONFIG}'s `{key}`: {why}" for key, why in GONE_BOARD_KEYS.items() if key in data]
+    if (keys := [key for key in GONE_BOARD_KEYS if key in data]) and (when := keys_commit(root, data)):
+        warnings.append(f"by hand: commit the update first, then the keys below, {when}")
+    warnings += [f"by hand: {CONFIG}'s `{key}`: {GONE_BOARD_KEYS[key]}" for key in keys]
     # With no stored next number, a counter's pattern is the only way to know what is taken.
     blind = [k for k, v in (data.get("reserve") or {}).items()
              if not (isinstance(v, dict) and v.get("pattern") and v.get("files"))]
@@ -20051,13 +20093,16 @@ def items_by_hand(root: Path, para: bool = False) -> list[tuple[str, str]]:
     data = roadmap_records(raw) or {}
     scopes = [s for p in data.get("phases") or [] if isinstance(p, dict)
               for s in p.get("scopes") or [] if isinstance(s, dict)]
+    # The hook refuses a roadmap commit that leaves one of these, and a config commit while a scope says
+    # `holds`: with keys to remove from the config too, one commit takes them all.
+    when = ("in one trunk commit with the config's keys, after the update's" if GONE_BOARD_KEYS.keys() & config_here(root).keys()
+            else "in one trunk commit after the update's") + ", and in a family's head once each pararepo has committed its update"
     for k, how in (("holds", "rename it to `entries` in each"), ("touches", "delete it from each"),
                    ("labels", "delete it from each")):
         if n := sum(k in s for s in scopes):
-            out.append((ROADMAP, f"`{k}` on {n} scope{'s' if n > 1 else ''}: {how}, in a trunk commit after the update's and the config's, "
-                                 "and in a family's head once each pararepo has committed its update"))
+            out.append((ROADMAP, f"`{k}` on {n} scope{'s' if n > 1 else ''}: {how}, {when}"))
     if "ended" in data:
-        out.append((ROADMAP, "`ended`: delete the list; an item's end is read from its own repo"))
+        out.append((ROADMAP, f"`ended`: delete the list, {when}; an item's end is read from its own repo"))
     for n, ns in naming.items():
         for note, text in ns:
             if not re.search(r"^Id: ", text, re.M):
@@ -20122,8 +20167,9 @@ def spec_scopes(text: str) -> list[str]:
 
 def glossary_out_of_form(root: Path) -> list[str]:
     """The problems ROOT's glossary has in the one form: reported, never re-formed, since its
-    rebuild is the owner's."""
-    if not (root / GLOSSARY).is_file():
+    rebuild is the owner's. Not judged while the config holds a removed family key: which form is the
+    repo's, a metarepo's or not, is settled by the commit that takes the key out."""
+    if not (root / GLOSSARY).is_file() or unmoved_family(config_here(root)):
         return []
     return [p for _, p in glossary_problems(read_raw(root / GLOSSARY), is_meta(root))]
 

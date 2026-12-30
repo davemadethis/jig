@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import functools
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import NamedTuple
 
-from jig.base.paths import CONFIG, RULES_DIR
+from jig.base.paths import CONFIG, ROADMAP, RULES_DIR
 from jig.base.git import git, main_root
 from jig.board.board import (
     Board, REMOVED_FAMILY_KEYS, VISIBILITIES, config_at, config_of, docs_only, trunk_show,
@@ -81,6 +82,31 @@ def links_of(conf: dict) -> Links:
     return Links(one(conf.get("head")) or None, one(conf.get("family")), vis, tuple(filter(None, map(one, publics))))
 
 
+def unrenamed(raw: str | None) -> bool:
+    """Whether the roadmap text RAW still lists a scope's entries as `holds`, which no reader takes:
+    each staged doc it lists reads as held by nothing."""
+    return bool(re.search(r'"holds"\s*:', raw or ""))
+
+
+def unrenamed_head(root: Path, conf: dict) -> str:
+    """The head whose trunk roadmap is still `unrenamed`, for a member at ROOT with no roadmap of its
+    own, else "". Found by CONF's `head` alone: until the head's config says `docs_only`, its
+    member reads as an orthorepo."""
+    head = links_of(conf).head
+    loc = family_loc(head) if head and not trunk_show(root, ROADMAP) else None
+    return head if loc is not None and unrenamed(trunk_show(loc, ROADMAP)) else ""
+
+
+def keys_commit(root: Path, conf: dict) -> str:
+    """Which commit takes the removed keys out of the config CONF of the repo at ROOT while the
+    roadmap it plans from is `unrenamed`, since the hook refuses the config alone; "" when it isn't."""
+    if unrenamed(trunk_show(root, ROADMAP)):
+        return (f"in one commit with the rename of each `holds` to `entries` in {ROADMAP} "
+                "(in a family's head, once each pararepo has committed its update)")
+    head = unrenamed_head(root, conf)
+    return f"in a commit after {head}'s that renames each `holds` to `entries` in its roadmap" if head else ""
+
+
 def unmoved_family(conf: dict) -> str:
     """Why nothing else may be committed here, and nothing may leave, while CONF holds a key of
     REMOVED_FAMILY_KEYS, else ""."""
@@ -88,7 +114,7 @@ def unmoved_family(conf: dict) -> str:
     if not held:
         return ""
     return (f"{CONFIG} on trunk still holds {', '.join(f'`{k}`' for k in held)}, so jig can't tell what this repo may "
-            f"hold or what may leave it ({RULES_DIR}/rules-repos.md). By hand first, in a commit of its own: "
+            f"hold or what may leave it ({RULES_DIR}/rules-repos.md). By hand first, {keys_commit(main_root(), conf) or 'in a commit of its own'}: "
             + "; ".join(f"`{k}`: {REMOVED_FAMILY_KEYS[k]}" for k in held))
 
 

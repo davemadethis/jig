@@ -13,9 +13,9 @@ from jig.base.paths import (
 from jig.base.git import at_rev, cwd_env, git, git_common, matches, read_raw
 from jig.base.files import read_text, shell_word
 from jig.base.markdown import squeeze
-from jig.board.board import Board, config_at, is_meta
+from jig.board.board import GONE_BOARD_KEYS, Board, config_at, config_here, is_meta
 from jig.board.map import SYSTEMS
-from jig.family.family import family_record
+from jig.family.family import family_record, unmoved_family
 from jig.items.items import (
     OLD_ENTRY_IN_JSON, RETIRED_ITEM_KEYS, ULID, body_top, is_item, is_spec, item_header, new_item_id)
 from jig.workflows.roles import FLOWS, HUBNODE_STEPS, ROLES, flow_steps, step_owner
@@ -134,13 +134,16 @@ def items_by_hand(root: Path, para: bool = False) -> list[tuple[str, str]]:
     data = roadmap_records(raw) or {}
     scopes = [s for p in data.get("phases") or [] if isinstance(p, dict)
               for s in p.get("scopes") or [] if isinstance(s, dict)]
+    # The hook refuses a roadmap commit that leaves one of these, and a config commit while a scope says
+    # `holds`: with keys to remove from the config too, one commit takes them all.
+    when = ("in one trunk commit with the config's keys, after the update's" if GONE_BOARD_KEYS.keys() & config_here(root).keys()
+            else "in one trunk commit after the update's") + ", and in a family's head once each pararepo has committed its update"
     for k, how in (("holds", "rename it to `entries` in each"), ("touches", "delete it from each"),
                    ("labels", "delete it from each")):
         if n := sum(k in s for s in scopes):
-            out.append((ROADMAP, f"`{k}` on {n} scope{'s' if n > 1 else ''}: {how}, in a trunk commit after the update's and the config's, "
-                                 "and in a family's head once each pararepo has committed its update"))
+            out.append((ROADMAP, f"`{k}` on {n} scope{'s' if n > 1 else ''}: {how}, {when}"))
     if "ended" in data:
-        out.append((ROADMAP, "`ended`: delete the list; an item's end is read from its own repo"))
+        out.append((ROADMAP, f"`ended`: delete the list, {when}; an item's end is read from its own repo"))
     for n, ns in naming.items():
         for note, text in ns:
             if not re.search(r"^Id: ", text, re.M):
@@ -205,8 +208,9 @@ def spec_scopes(text: str) -> list[str]:
 
 def glossary_out_of_form(root: Path) -> list[str]:
     """The problems ROOT's glossary has in the one form: reported, never re-formed, since its
-    rebuild is the owner's."""
-    if not (root / GLOSSARY).is_file():
+    rebuild is the owner's. Not judged while the config holds a removed family key: which form is the
+    repo's, a metarepo's or not, is settled by the commit that takes the key out."""
+    if not (root / GLOSSARY).is_file() or unmoved_family(config_here(root)):
         return []
     return [p for _, p in glossary_problems(read_raw(root / GLOSSARY), is_meta(root))]
 

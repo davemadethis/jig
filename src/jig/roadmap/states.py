@@ -13,7 +13,7 @@ from jig.base.git import git, main_root, show_at
 from jig.base.files import read_text
 from jig.board.board import Board, config_at, trunk_show
 from jig.registry.registry import repo_path
-from jig.family.family import FamilyRecord, family_record, load_meta, meta_checkout
+from jig.family.family import FamilyRecord, family_record, meta_checkout, meta_of
 from jig.items.specs import bug_for, spec_key
 from jig.items.items import (
     ITEM_ID, after_names, after_repos, is_item_id, is_spec, item_header, item_id_of)
@@ -265,9 +265,11 @@ class Family:
     """A metarepo and its pararepos planning from one roadmap, the metarepo's, read live from
     its checkout's trunk and never at a release (R6: "read it live"). A repo with no metarepo, or
     whose metarepo holds no roadmap, plans from its own, and so does a pararepo until its leftover
-    one is moved in (leftover_roadmap). Built once per command; every roadmap reader takes it, so no site reads the roadmap its own way."""
+    one is moved in (leftover_roadmap). Built once per command; every roadmap reader takes it, so no site reads the roadmap its own way.
+    CONF, where given, is the repo's config in place of its trunk's."""
 
-    def __init__(self, root: Path, trunk: str):
+    def __init__(self, root: Path, trunk: str, conf: dict | None = None):
+        conf = config_at(trunk, root) if conf is None else conf
         self.root, self.trunk = root, trunk
         self.kind, self.meta_loc, self.meta_name = "own", None, ""
         self.text = roadmap_text(Snapshot(trunk, cwd=root))
@@ -278,11 +280,11 @@ class Family:
         self.others: list[tuple[str, Snapshot]] = []   # the other reachable repos' trunks
         self.unreachable: list[str] = []
         self.rec = FamilyRecord("")    # the family this roadmap is read in: every other repo is found there
-        meta, para = load_meta(trunk, root), planned_by(root, trunk)
+        meta, para = meta_of(conf), planned_by(root, trunk)
         if meta is not None:
             self.kind, self.meta_loc = "meta", root
             self.owners = term_owners(self.glossary or "", None if root == main_root() else meta_names(root))
-            rec = self.rec = family_record(root, config_at(trunk, root))
+            rec = self.rec = family_record(root, conf)
         elif para is not None:
             self.kind, self.meta_name = "para", para.get("metarepo", "")
             self.meta_loc = meta_checkout(root, para)
@@ -294,7 +296,7 @@ class Family:
             self.glossary = trunk_show(self.meta_loc, GLOSSARY) or None
             self.owners = term_owners(self.glossary or "", meta_names(self.meta_loc, self.meta_name))
             self.others.append((self.meta_name, Snapshot(Board.trunk_name(self.meta_loc), cwd=self.meta_loc)))
-            rec = self.rec = family_record(root, config_at(trunk, root))
+            rec = self.rec = family_record(root, conf)
         else:
             return
         for name in rec.members:
