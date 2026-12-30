@@ -32,6 +32,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - A docs-only repo whose version tags were made by hand can push and release. Before the first release `jig release` makes, trunk's commits are judged from the remote's copy of trunk, as your clone last saw it; a direct page commit not yet pushed is still refused.
 - A docs-only repo that sets `data.schema` for its family is no longer taken to hold a database: no survey line about `jig schema check`, no `rules-data.md`, and no restore asked for before its exposure rises.
 - `jig designer` refuses, and makes nothing, where `JIG_PATHS` names the designer's own folder and its mount is missing. It had made an empty folder at the mount's place.
+- A failed `jig schema setup` or `jig schema check` prints no part of the database password, however the URL is malformed. A quote mark, a bad percent escape or a line break in the password had let the rest of it show in the database's reason.
 
 ## v0.24.0 - 2026-12-28
 
