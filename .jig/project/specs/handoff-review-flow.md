@@ -36,6 +36,7 @@ Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-handoff-refuse
 Source: a repo on jig, 2026-12-15: "A failing test made to pass by changing its setup hides the break it found". The test-only route's part; `requirement-sources` carries the rest.
 Source: a repo on jig, 2026-12-21: "`jig next` asked for a review-change after a commit that held only the note and the deferred file, while `jig gate` accepted it." (staged as feedback-2026-12-21-next-and-gate-disagree-on-deferred.md)
 Source: a repo on jig, 2026-12-22, issue 2: "A deferred row's rewording, or one sentence a review asked for, costs a whole review-change"; the refusal names "a fix or a hand-resolved sync", neither of which happened (staged as feedback-2026-12-22-model-version-stop-and-deferred-row-review.md)
+Source: a repo on jig, 2026-12-29: "A gated job is synced with `jig sync` after another job merges", then `jig next` says "changed since: mark it back; review-change, handoff, gate again". "The job has no commits of its own after its handoff" (staged as feedback-2026-12-29-sync-reads-as-change-after-gate.md)
 
 Build after `check-records`
 
@@ -87,8 +88,11 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 
 **From the 0.20.0 retro** (the owner, 2026-12-05: "take the triage's recommendations"):
 - [ ] A deferred file's change since a review passes only when it appends rows at the table's end: a row inserted mid-table counts as a change, as a deleted one does (smoke).
-- [ ] `jig gate` refuses a job whose branch changed after the commit its newest note names, by the test `jig merge` already applies (`changed_since` on the note's `Commit:`), naming what changed. A throwaway repo, with a deferred row reworded after a clean review, gets one answer from `jig next`, `jig handoff`, `jig gate` and `jig merge` (smoke).
+- [ ] `jig gate` refuses a job whose branch changed after the commit its newest note names, by the test `jig merge` already applies (`changed_since` on the note's `Commit:`), naming what changed. A change only in paths that spend no check (`check-records`) doesn't count, except a deferred file's change that the item above counts. A throwaway repo, with a deferred row reworded after a clean review, gets one answer from `jig next`, `jig handoff`, `jig gate` and `jig merge` (smoke).
 - [ ] When what changed since the review is only a deferred row reworded or removed, `jig handoff`'s refusal and `jig next`'s review-change line say so. They name the deferred file and the diff to review (`git diff <commit>..HEAD -- .jig/process/deferred/`), in place of "a fix or a hand-resolved sync". A change to code still gets today's message (smoke).
+
+**From the 2026-12-29 report** (a handoff commit that also changes a page is gated, then can't merge; the sync isn't the cause):
+- [ ] A job is reviewed at A, and its handoff commit B also changes a docs page: refused at commit by the hook above. Made with the hooks off, `jig next`, `jig gate`, `jig mark gated` (`--batch` too) and `jig merge` all accept B, before and after a clean sync, with no review-change and no sentence lines asked for, and `jig gate` records the page as waived by the docs route, so the release's review reads it. With code changed in B as well, all four refuse it, naming the file. No job is marked gated while its next step is a review-change (smoke). `rules-handoff.md` (Handoff, step 1), `docs/reviews.md` and the worker skill (Handoff, step 2) no longer say to commit the note "with the work", and Fold-in no longer has answering a line edit the page: a stale page means stop, commit and hand off again. Source: the report's Done when; the owner, 2026-12-30, below
 
 ## Out of scope
 - Which checks run, and when: `check-records`.
@@ -99,7 +103,7 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - What a scope question is, and the reviewer's and hubnode's text that names it: `requirement-sources`. The reviewer skill's line that records one with `--scope` is this spec's.
 
 ## Touches
-- `plugin/templates/jig/jig.py`, through its modules: `cmd_handoff`, `cmd_reviewed`, `cmd_gate`, `cmd_merge`, `jig next`, strikes, the commit hook's note checks
+- `plugin/templates/jig/jig.py`, through its modules: `cmd_handoff`, `cmd_reviewed`, `cmd_gate`, `cmd_mark`, `cmd_merge`, `jig next`, strikes, the commit hook's note checks
 - `plugin/templates/jig/process/rules/rules-workflow.md`, `rules-handoff.md`
 - the note's template, `NOTE` in `src/jig/reviews/handoff.py` (the fold-in's wording)
 - `plugin/skills/hubnode`, `worker`, `reviewer` (their `SKILL.md`)
@@ -130,6 +134,8 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - Answered: the test-only route's catch is the list of changed tests with their sources, in place of recording each section's PASS count. A test fixed to pass by an added setup line raises the count and removes nothing, so the count catch takes it unreviewed [seen: `feedback-2026-12-15-test-setup-masks-failure.md`, 25 → 26 pass]. A removed assertion or case is a changed file, so it needs its line too. This replaces the catch the owner approved on 2026-12-01 ("yes, write them all"). The owner, 2026-12-17, taking each recommended option: "Take all recommended".
 - The owner, 2026-12-29, since this spec and `code-hunk-hash-validity` both built a review kept by content, and that one's hash misses a line moved to another function: "build the review rule in the handoff and review job, and shrink the later spec".
 - Corrected on the owner's word, 2026-12-29, "make all the spec corrections once the split has merged": skill and rule text is never waived, where the note's template is, and a case the new hook makes impossible (code committed beside a partial note) is gone.
+- The owner, 2026-12-30, on "A docs page changed in the handoff commit, after the review: accept it or refuse it?": "Accept it".
+- Interpreted: the hook still refuses that commit, so the owner's answer decides only one made without it. Such a page needs no sentence lines, and is recorded as waived.
 
 ## Roles
 drafter: tier 2, effort 2

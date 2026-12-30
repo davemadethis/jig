@@ -18,15 +18,6 @@
     ],
     "reserved": {}
   },
-  "feedback-2026-12-30": {
-    "spec": "",
-    "state": "claimed",
-    "after": [],
-    "owns": [],
-    "shares": [],
-    "reserved": {},
-    "draft": true
-  },
   "bug-order-across-repos": {
     "spec": "",
     "state": "claimed",
