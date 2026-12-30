@@ -70,6 +70,7 @@ BOARD_OPTIONAL = (
     "hazards",             # what the product could harm once relied on: a list from HAZARDS
     "exposure",            # who relies on it today: one of EXPOSURES, raised only at a release
     "hazard_signoffs",     # {hazard: YYYY-MM-DD}: the day the owner signed off each of SIGNED_HAZARDS
+    "tuneup_snooze_until", # YYYY-MM-DD: no tune-up advice until after that day
     "held",                # true in a docs repo whose text other repos hold a tag of (rules-docs.md, Cites)
 )
 # rules-data.md (Hazards and exposure): the two lists the config's values come from, in this order.

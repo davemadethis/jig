@@ -36,33 +36,6 @@
     ],
     "reserved": {}
   },
-  "tuneup-advisory-trigger": {
-    "spec": ".jig/project/specs/tuneup-advisory-trigger.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "plugin/templates/jig/jig.py",
-      "src/jig/rig/rig.py",
-      "src/jig/commands/main.py",
-      "src/jig/survey/survey.py",
-      "src/jig/hooks/rules.py",
-      "src/jig/board/board.py",
-      "scripts/build_jig.py",
-      "docs/commands.md",
-      "docs/interoperability.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md",
-      "docs/pages.md",
-      "src/jig/base/git.py",
-      "src/jig/pages/checks.py",
-      "plugin/skills/rig/SKILL.md",
-      "plugin/skills/hubnode/SKILL.md"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "feedback-2026-12-30": {
     "spec": "",
     "state": "claimed",

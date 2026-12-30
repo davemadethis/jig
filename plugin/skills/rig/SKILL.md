@@ -65,8 +65,9 @@ Then `jig rig --json` once more: ready staged files now sit in its groups.
 Draw it from that last output, in this order, the same every run. Where the host can draw an
 inline visual, it may; the sections and their contents stay these.
 
-1. The count line: how many things wait on the owner's answers (every question: the open
-   staged files, each `noted` file and `concluded` feedback report, the open next step, each
+1. Whatever lines `jig rig` prints above its count, as it prints them without `--json`: reports,
+   not questions, so they count in neither number. Then the count line: how many things wait on
+   the owner's answers (every question: the open staged files, each `noted` file and `concluded` feedback report, the open next step, each
    dependency cycle, a ring once, and each unconfirmed
    cross-product wait), and how many can start now.
 2. **Can start now:** each `group`, items joined by what one builds after, in the order given,
@@ -84,9 +85,7 @@ inline visual, it may; the sections and their contents stay these.
    dependency cycle (`cycles`), and in a metarepo each cross-product wait no section confirms
    (`unconfirmed`): the owner rules on it, and it blocks nothing; then each note a session left
    for the owner in `.jig/project/notes/` (`notes`), with what it waits on, which counts until the
-   owner deletes it. In a family, then the
-   `Family` line rig printed near its top (`family`): its name, head and members, or the head not on this machine.
-   It is a report, not a question, so it counts in neither number.
+   owner deletes it.
 5. **Links:** each `text` in the JSON's `links`, under its kind, as `jig rig` prints them: `open`, what
    ties this repo to others and isn't settled (`.jig/process/rules/rules-roadmap.md`, Links), then `scopes` and
    `not_reached`. A report, not a question: a session walks each cited text with `jig cites`, and the

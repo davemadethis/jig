@@ -244,7 +244,7 @@ jobs' names and specs. `jig rig --store-put <path>` stores one (a JSON object on
 stdin), `--store-get <path>` prints one that still holds, and `--fresh` forgets them all. It
 never edits the roadmap, only writes its empty structure where trunk has none (`rules-roadmap.md`, Roadmap), and
 touches staging only through `--close`'s resolves. It is called
-by name only.
+by name only. A tune-up line above the picture names what has drifted: `tuneup_snooze_until` in the config quiets it.
 Under Running it names each spec **in flight** that no open job builds, its newest note partial, with
 the `jig open` that takes up the rest, as `jig next` with no job does.
 It also lists the **finished** specs, which count in neither number: each complete spec (the

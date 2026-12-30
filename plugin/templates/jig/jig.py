@@ -34,7 +34,7 @@ import urllib.parse
 import warnings
 import zipfile
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import NamedTuple
 
@@ -292,6 +292,8 @@ def is_main_worktree(root: Path) -> bool:
     return bool(own) and Path(own).resolve() == Path(shared).resolve()
 
 
+# With no limit: a map can hold more globs than re keeps compiled, and each pass over them would compile all again.
+@functools.lru_cache(maxsize=None)
 def glob_re(pattern: str) -> re.Pattern[str]:
     out, i = "", 0
     while i < len(pattern):
@@ -1177,6 +1179,7 @@ BOARD_OPTIONAL = (
     "hazards",             # what the product could harm once relied on: a list from HAZARDS
     "exposure",            # who relies on it today: one of EXPOSURES, raised only at a release
     "hazard_signoffs",     # {hazard: YYYY-MM-DD}: the day the owner signed off each of SIGNED_HAZARDS
+    "tuneup_snooze_until", # YYYY-MM-DD: no tune-up advice until after that day
     "held",                # true in a docs repo whose text other repos hold a tag of (rules-docs.md, Cites)
 )
 # rules-data.md (Hazards and exposure): the two lists the config's values come from, in this order.
@@ -4353,7 +4356,8 @@ def doc_homes(root: Path, files: list[str], not_docs: list[str],
     registers += [f for f in files if f.endswith(".md") and Path(f).name.lower() == "decisions.md"
                   and not f.startswith(TOOL_DIRS) and f not in registers and rows_in(read(f), None)]
     # The hook judges a few files: only their folders are read for records.
-    near = files if only is None else [f for f in files if os.path.dirname(f) in {os.path.dirname(o) for o in only}]
+    folders = {os.path.dirname(o) for o in only or ()}
+    near = files if only is None else [f for f in files if os.path.dirname(f) in folders]
     registers += [f for d, info in record_folders(root, near, read).items()
                   for f in [*(x for _, x in info["records"]), *info["other"]]]
     deep = deep if isinstance(deep, dict) else {}
@@ -5886,6 +5890,113 @@ def term_owners(glossary: str, holder: set[str] | None = None) -> dict[str, str]
         repo = fields.get("Repo", "").strip().strip("`").rstrip(".").strip("`").strip()
         out[product] = "" if repo.casefold() in ("", "none") or name_in(repo, names) else repo
     return out
+
+
+# ---------------------------------------------------------------- pages/tuneup
+# The tune-up advice: one line when a repo has drifted enough to be worth a tune-up.
+
+SNOOZE = "tuneup_snooze_until"
+# A snooze with no end is a switch nobody turns back on, so the hook refuses a longer one.
+SNOOZE_DAYS = 60
+AGENTS_CAP = 40         # rule lines of the always-loaded file
+LONG_FILE = 2000        # lines of a hand-edited source file
+SHARING_JOBS = 3        # open jobs that may change one file
+DORMANT_DAYS = 45       # since trunk's last commit
+CAP_MARK = re.compile(r"<!-- rules-cap: *\S.*-->")
+# What a file written by a program says of itself in its first lines.
+BUILT_MARK = re.compile(rb"@generated|\b(auto-?generated|(generated|built|bundled|compiled) (by|from))\b", re.I)
+
+
+def rule_lines(text: str) -> int:
+    """The lines of TEXT a reader must follow: no blank line, heading, comment mark or table row."""
+    return len([l for l in text.splitlines() if l.strip() and not l.lstrip().startswith(("#", "<!--", "-->", "|"))])
+
+
+def snooze_problems(conf: dict) -> list[str]:
+    """Why the config's snooze can't be committed. An expired one can: it only stops snoozing."""
+    if SNOOZE not in conf:
+        return []
+    until, last = snooze_date(conf), date.today() + timedelta(days=SNOOZE_DAYS)
+    if until and until <= last:
+        return []
+    return [f"{CONFIG}: `{SNOOZE}` must be a date, YYYY-MM-DD, at most {SNOOZE_DAYS} days ahead ({last}), or left out"]
+
+
+def snooze_date(conf: dict) -> date | None:
+    v = conf.get(SNOOZE)
+    try:
+        return date.fromisoformat(v) if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) else None
+    except ValueError:
+        return None
+
+
+def too_long(path: Path) -> bool:
+    """Whether a source file is past LONG_FILE lines and nothing in its header says it is built."""
+    # A file has no more lines than bytes, so most are ruled out unread.
+    if not path.is_file() or path.stat().st_size <= LONG_FILE:
+        return False
+    raw = path.read_bytes()
+    return len(raw.splitlines()) > LONG_FILE and not BUILT_MARK.search(b"\n".join(raw[:4000].splitlines()[:10]))
+
+
+def shared_most(board: "Board") -> tuple[int, str]:
+    """The file most open jobs may change, and how many. A file jobs only add lines to is left out:
+    a sync settles it."""
+    claims = [[*(j.get("owns") or []), *(j.get("shares") or [])] for j in board.open_jobs().values()]
+    appends = append_globs(board)
+    return max(((sum(p in c or matches(p, c) for c in claims), p)
+                for p in sorted({p for c in claims for p in c}) if not matches(p, appends)), default=(0, ""))
+
+
+def tuneup_advisory(root: Path, board: "Board") -> dict | None:
+    """What suggests a tune-up, as {triggers, wait}: each trigger in a few words, and whether a job
+    is open, which a tune-up waits for. None when nothing does, while the owner has snoozed it, and
+    on a job's branch, where its worker has other work."""
+    until = snooze_date(board.data)
+    if until and date.today() <= until:
+        return None
+    if board.job_for_branch(git("branch", "--show-current", cwd=str(root)))[0]:
+        return None
+    files, data, out = tracked(root), board.data, []
+
+    def some(what: list[str]) -> str:
+        return what[0] + (f" and {len(what) - 1} more" if len(what) > 1 else "")
+    agents = root / "AGENTS.md"
+    if agents.is_file() and (n := rule_lines(read_text(agents, errors="replace"))) > AGENTS_CAP:
+        out.append(f"AGENTS.md has {n} rule lines")
+    long_rules = []
+    for f in sorted((root / RULES_DIR).glob("*.md")):
+        lines = read_text(f, errors="replace").splitlines() if f.name not in RULE_FILES else []
+        if len(lines) > RULES_CAP and not CAP_MARK.match(lines[1]):
+            long_rules.append(f.name)
+    if long_rules:
+        out.append(f"ruleset over {RULES_CAP} lines: {some(long_rules)}")
+    endings, claimed = code_endings(data), system_code(data)
+    # The length first: it rules out nearly every file for less than matching one to a big map's globs costs.
+    if long_files := [f for f in files if f.endswith(endings) and too_long(root / f)
+                      and (is_code(f, endings) or matches(f, claimed))]:
+        out.append(f"file over {LONG_FILE} lines: {some(long_files)}")
+    deep = data.get("deep_subsystems") if isinstance(data.get("deep_subsystems"), dict) else {}
+    answered = findings_record(data)
+    if strays := [h["path"] for h in doc_homes(root, files, data.get("not_docs") or [], deep=deep, docmap=named_pages(data),
+                                               only={f for f in files if f.startswith("docs/")}, names=False)
+                  if not answered.get(finding_id(h), "").startswith("exception:")]:
+        out.append(f"page with no home: {some(strays)}")
+    jobs, path = shared_most(board)
+    if jobs >= SHARING_JOBS:
+        out.append(f"{jobs} open jobs on {path}")
+    last = git("log", "-1", "--format=%ct", board.trunk, "--", cwd=str(root))
+    if last and (days := int((time.time() - int(last)) // 86400)) > DORMANT_DAYS:
+        out.append(f"{days} days since a commit on {board.trunk}")
+    return {"triggers": out, "wait": bool(board.open_jobs())} if out else None
+
+
+def tuneup_line(advice: dict | None) -> str:
+    if not advice:
+        return ""
+    n = len(advice["triggers"])
+    return (f"Tune-up suggested{' once no job is open' if advice['wait'] else ''}: {n} trigger{'s' if n != 1 else ''} "
+            f"({'; '.join(advice['triggers'])}). Set {SNOOZE} in {CONFIG} to snooze.")
 
 
 # ---------------------------------------------------------------- roadmap/plan
@@ -16415,7 +16526,8 @@ def unconfirmed_waits(root: Path, board: "Board") -> list[list[str]]:
 def rig_text(state: dict) -> str:
     items = state["items"]
     n, m = state["waiting_on_you"], state["can_start"]
-    out = [line for line in (links_line(state["links"]), state.get("family_line")) if line]
+    out = [line for line in (links_line(state["links"]), state.get("family_line"),
+                             tuneup_line(state["tuneup_advisory"])) if line]
     out.append(f"{n} thing{'s' if n != 1 else ''} waiting on your answers; {m} can start now.")
     if state.get("unreachable") and not state.get("headless"):
         out.append(f"Not read: {', '.join(state['unreachable'])} can't be reached here (`jig repos`): "
@@ -16567,6 +16679,7 @@ def cmd_rig(root: Path, args) -> int:
     state = rig_state(root, board)
     # What ties this repo to others (rules-roadmap.md, Links): reported, never refused here.
     state["links"] = links_report(root, board)
+    state["tuneup_advisory"] = tuneup_advisory(root, board)
     # A token is read here with its repo beside it: this machine's reader only, never written. The
     # JSON keeps its values as they are, and names the tokens apart.
     names = token_names()
@@ -18245,6 +18358,7 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
             out += role_settings(new_cfg)[1]
             out += family_problems(new_cfg) if isinstance(new_cfg, dict) else []
             out += data_config_problems(new_cfg) if isinstance(new_cfg, dict) else []
+            out += snooze_problems(new_cfg) if isinstance(new_cfg, dict) else []
             if isinstance(new_cfg, dict) and new_cfg.get("firmware", True) is not True:
                 out.append(f"{CONFIG}: `firmware` must be true, or left out: listed `boards` turn "
                            f"{FIRMWARE_RULES} on too, so false would turn nothing off")
@@ -18954,15 +19068,16 @@ def cmd_survey(root: Path, args) -> int:
     md = [f for f in files if f.endswith(".md")]
     # Survey runs on repos that have no board yet; then nothing is declared.
     try:
-        board = Board.load(root).data
+        loaded = Board.load(root)
+        board, advice = loaded.data, tuneup_advisory(root, loaded)
     except SystemExit:
-        board = {}
+        board, advice = {}, None
     # A file a system's code claims is code whatever its ending or folder.
     src = [f for f in files if is_code(f, code_endings(board)) or matches(f, system_code(board))]
     if board:
         ensure_roadmap(root)
     not_docs = board.get("not_docs") or []
-    report: dict = {"markdown": [], "homeless": [], "oversized": [], "present": {},
+    report: dict = {"markdown": [], "homeless": [], "oversized": [], "present": {}, "tuneup_advisory": advice,
                     "src_count": len(src), "not_docs": not_docs,
                     # "docs-src/" reads like a directory but matches nothing; say so, or
                     # the files it meant to cover are back on the homeless list unexplained.
@@ -18975,9 +19090,7 @@ def cmd_survey(root: Path, args) -> int:
     docmap = named_pages(board)
     homes = {h["path"]: h for h in doc_homes(root, files, not_docs, deep=deep, docmap=docmap)}
     for f in md:
-        raw = read_text(root / f, errors="replace").splitlines() if (root / f).exists() else []
-        n = len([l for l in raw
-                 if l.strip() and not l.lstrip().startswith(("#", "<!--", "-->", "|"))])
+        n = rule_lines(read_text(root / f, errors="replace")) if (root / f).exists() else 0
         last = git("log", "-1", "--format=%ad", "--date=short", "--", f)
         home = homes.get(f)
         entry = {"path": f, "lines": n, "last_commit": last,
@@ -18985,7 +19098,7 @@ def cmd_survey(root: Path, args) -> int:
         report["markdown"].append(entry)
         if home:
             report["homeless"].append({**entry, **{k: home[k] for k in ("kind", "to", "fold", "naming", "named_at")}})
-        if f in ("AGENTS.md", "CLAUDE.md") and n > 40:  # rule lines, not raw lines
+        if f in ("AGENTS.md", "CLAUDE.md") and n > AGENTS_CAP:  # rule lines, not raw lines
             report["oversized"].append(entry)
 
     report["long_rules"] = [{"path": f.relative_to(root).as_posix(), "lines": n}
@@ -19098,6 +19211,8 @@ def cmd_survey(root: Path, args) -> int:
 
     def came(f: str) -> str:
         return f"\n      {origin_line(origin[f])}"
+    if advice:
+        print(tuneup_line(advice))
     print(f"{len(md)} markdown files ({len(src)} source files). Line counts are rule lines:\n"
           "blank lines, headings and table rows are not counted.\n")
     missing = [k for k, v in report["present"].items() if not v]
@@ -20569,6 +20684,8 @@ def cmd_status(root: Path, args) -> int:
                                  "opened": opened(board, name)}}, indent=2))
     if line := family_line(family_record(root)):
         print(with_names(line))
+    if line := tuneup_line(tuneup_advisory(root, board)):
+        print(line)
     if not board.jobs:
         print("no jobs open")
     else:

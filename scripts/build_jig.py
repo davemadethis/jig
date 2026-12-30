@@ -37,7 +37,7 @@ items/specs items/items items/attachments
 workflows/roles
 queue/queue
 systems/owners systems/forms
-pages/homes pages/checks pages/pages pages/levels pages/findings pages/glossary
+pages/homes pages/checks pages/pages pages/levels pages/findings pages/glossary pages/tuneup
 roadmap/plan roadmap/states roadmap/held roadmap/show roadmap/edit
 decisions/ledgers decisions/reading decisions/records decisions/numbers decisions/touches
 cites/cites cites/links

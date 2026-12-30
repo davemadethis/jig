@@ -41,6 +41,7 @@ Agents read one instructions file at the root on every task, and a long one gets
 wholesale. jig keeps it under 40 lines: what the project is, its commands, and the rules every
 task needs. Everything else loads only when a task calls for it. The rulebook,
 `.jig/process/rules/`, one ruleset a file, holds every rule the hooks enforce.
+A file, a ruleset or a page that drifts from this shape is named on the [tune-up line](commands.md#the-tune-up-line).
 
 ## Homes
 

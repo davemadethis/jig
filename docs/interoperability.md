@@ -240,8 +240,9 @@ jig meets the contract except for these points.
   into an entry, as `designer` and `product_designers`.
 - **Dotfolder.** jig looks for `.jig` only, and refuses to forward a staged file to a repo without one.
   `jig repos` lists such a repo as an ortho.
-- **Declaration.** jig neither writes nor reads `flavor` or `tuneup_snooze_until`. It requires
-  `visibility`, refuses a key under `data` that isn't one of its own, and has further keys of its own.
+- **Declaration.** jig neither writes nor reads `flavor`, and never writes `tuneup_snooze_until`. The hook
+  refuses a snooze that is no date or more than 60 days ahead. jig requires `visibility`, refuses a
+  key under `data` that isn't one of its own, and has further keys of its own.
   A repo whose head isn't on the machine is called a para, whatever its head is. Where the head runs
   another flavor, jig reads none of its config: it calls the member an ortho, and the hook refuses any
   `data.schema` the member sets. The public repos jig exports carry a config that holds only

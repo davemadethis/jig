@@ -33,6 +33,7 @@ from jig.pages.findings import (
     remap_contradictions, state_tag, stray_fix, tagged)
 from jig.pages.glossary import (
     BASIC_TERMS, README_GLOSSARY, glossary_terms, glossary_unheaded, readme_glossary)
+from jig.pages.tuneup import AGENTS_CAP, rule_lines, tuneup_advisory, tuneup_line
 from jig.roadmap.plan import ensure_roadmap
 from jig.decisions.records import released_lines
 from jig.decisions.touches import placement_hints
@@ -197,15 +198,16 @@ def cmd_survey(root: Path, args) -> int:
     md = [f for f in files if f.endswith(".md")]
     # Survey runs on repos that have no board yet; then nothing is declared.
     try:
-        board = Board.load(root).data
+        loaded = Board.load(root)
+        board, advice = loaded.data, tuneup_advisory(root, loaded)
     except SystemExit:
-        board = {}
+        board, advice = {}, None
     # A file a system's code claims is code whatever its ending or folder.
     src = [f for f in files if is_code(f, code_endings(board)) or matches(f, system_code(board))]
     if board:
         ensure_roadmap(root)
     not_docs = board.get("not_docs") or []
-    report: dict = {"markdown": [], "homeless": [], "oversized": [], "present": {},
+    report: dict = {"markdown": [], "homeless": [], "oversized": [], "present": {}, "tuneup_advisory": advice,
                     "src_count": len(src), "not_docs": not_docs,
                     # "docs-src/" reads like a directory but matches nothing; say so, or
                     # the files it meant to cover are back on the homeless list unexplained.
@@ -218,9 +220,7 @@ def cmd_survey(root: Path, args) -> int:
     docmap = named_pages(board)
     homes = {h["path"]: h for h in doc_homes(root, files, not_docs, deep=deep, docmap=docmap)}
     for f in md:
-        raw = read_text(root / f, errors="replace").splitlines() if (root / f).exists() else []
-        n = len([l for l in raw
-                 if l.strip() and not l.lstrip().startswith(("#", "<!--", "-->", "|"))])
+        n = rule_lines(read_text(root / f, errors="replace")) if (root / f).exists() else 0
         last = git("log", "-1", "--format=%ad", "--date=short", "--", f)
         home = homes.get(f)
         entry = {"path": f, "lines": n, "last_commit": last,
@@ -228,7 +228,7 @@ def cmd_survey(root: Path, args) -> int:
         report["markdown"].append(entry)
         if home:
             report["homeless"].append({**entry, **{k: home[k] for k in ("kind", "to", "fold", "naming", "named_at")}})
-        if f in ("AGENTS.md", "CLAUDE.md") and n > 40:  # rule lines, not raw lines
+        if f in ("AGENTS.md", "CLAUDE.md") and n > AGENTS_CAP:  # rule lines, not raw lines
             report["oversized"].append(entry)
 
     report["long_rules"] = [{"path": f.relative_to(root).as_posix(), "lines": n}
@@ -341,6 +341,8 @@ def cmd_survey(root: Path, args) -> int:
 
     def came(f: str) -> str:
         return f"\n      {origin_line(origin[f])}"
+    if advice:
+        print(tuneup_line(advice))
     print(f"{len(md)} markdown files ({len(src)} source files). Line counts are rule lines:\n"
           "blank lines, headings and table rows are not counted.\n")
     missing = [k for k, v in report["present"].items() if not v]

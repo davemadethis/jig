@@ -22,6 +22,7 @@ from jig.pages.homes import homes_rules
 from jig.pages.checks import heading_rules, page_form_rules
 from jig.pages.findings import REMAP, contradiction_fix, remap_contradictions
 from jig.pages.glossary import term_owners
+from jig.pages.tuneup import snooze_problems
 from jig.roadmap.states import family
 from jig.roadmap.held import entries_rules
 from jig.roadmap.edit import glossary_rules, roadmap_rules
@@ -123,6 +124,7 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
             out += role_settings(new_cfg)[1]
             out += family_problems(new_cfg) if isinstance(new_cfg, dict) else []
             out += data_config_problems(new_cfg) if isinstance(new_cfg, dict) else []
+            out += snooze_problems(new_cfg) if isinstance(new_cfg, dict) else []
             if isinstance(new_cfg, dict) and new_cfg.get("firmware", True) is not True:
                 out.append(f"{CONFIG}: `firmware` must be true, or left out: listed `boards` turn "
                            f"{FIRMWARE_RULES} on too, so false would turn nothing off")
