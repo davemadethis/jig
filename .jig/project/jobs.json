@@ -35,8 +35,41 @@
       "plugin/skills/repos/SKILL.md",
       "plugin/skills/stage/SKILL.md",
       "plugin/skills/rig/SKILL.md",
-      "plugin/skills/decide/SKILL.md"
+      "plugin/skills/decide/SKILL.md",
+      "src/jig/board/board.py",
+      "src/jig/family/family.py",
+      "src/jig/family/names.py",
+      "src/jig/designers/designers.py",
+      "plugin/templates/jig/process/rules/rules-inbox.md",
+      "plugin/templates/jig/process/rules/rules-repos.md",
+      "plugin/skills/designer/SKILL.md",
+      "plugin/skills/feedback/SKILL.md",
+      "src/jig/roadmap/plan.py",
+      "src/jig/roadmap/states.py",
+      "src/jig/pages/homes.py",
+      "src/jig/pages/checks.py",
+      "docs/family.md",
+      "docs/designers.md",
+      "docs/board.md",
+      "src/jig/privacy/search.py"
     ],
     "reserved": {}
+  },
+  "speed-wave-specs": {
+    "spec": "",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      ".jig/project/specs/empty-check.md",
+      ".jig/project/specs/check-records.md",
+      ".jig/project/specs/system-check.md",
+      ".jig/project/specs/tests-by-module.md",
+      ".jig/project/specs/layers-and-layer-lint.md",
+      ".jig/project/specs/flake-and-hermetic-guard.md",
+      ".jig/project/specs/standards-rulesets.md"
+    ],
+    "reserved": {},
+    "draft": true
   }
 }
