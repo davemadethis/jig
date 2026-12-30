@@ -58,7 +58,7 @@
   },
   "interop-walkthrough-and-usher-required": {
     "spec": ".jig/project/specs/interop-walkthrough-and-usher-required.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -68,6 +68,7 @@
       "docs/interoperability.md",
       "plugin/skills/walkthrough/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
