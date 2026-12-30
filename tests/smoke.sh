@@ -197,6 +197,11 @@ medit() { (cd "$1" && $J roadmap draft && $RMAP edit "$(git rev-parse --path-for
   && $J roadmap edit && git add .jig/project/roadmap.json && git commit -qm "roadmap: edited"); }
 cfgset() {  # cfgset <key> <json>: a key of .jig/process/config.json, its value as JSON
   python3 -c "import json,sys; f='.jig/process/config.json'; d=json.load(open(f)); d[sys.argv[1]]=json.loads(sys.argv[2]); json.dump(d, open(f,'w'), indent=2)" "$@"; }
+cfgdel() {  # cfgdel <key>: the key out of .jig/process/config.json
+  python3 -c "import json,sys; f='.jig/process/config.json'; d=json.load(open(f)); del d[sys.argv[1]]; json.dump(d, open(f,'w'), indent=2)" "$1"; }
+# oldholds: the roadmap's lists under their old name, `holds`; newentries: renamed, as jig update says.
+oldholds() { sed -i.bak 's/"entries":/"holds":/' .jig/project/roadmap.json && rm .jig/project/roadmap.json.bak; }
+newentries() { sed -i.bak 's/"holds":/"entries":/' .jig/project/roadmap.json && rm .jig/project/roadmap.json.bak; }
 emerge() {  # emerge <branch> <subject> <file>...: commit the staged change on a branch, review it, merge it into main
   b=$1 s=$2; shift 2; git switch -q -c "$b" && git add -- "$@" && git commit -qm "$s" && $J reviewed >/dev/null \
     && git switch -q main && git merge -q --no-ff --no-edit "$b"; }
@@ -678,6 +683,26 @@ msg="update: a repo with no board refuses, naming jig init, and changes nothing"
 N="$T/up-none"; mkdir -p "$N" && cd "$N" && git init -q -b main && printf 'x\n' > a && git add -A && git -c user.email=t@t -c user.name=t commit -qm init
 before=$(snap); out=$($UP --apply 2>&1); rc=$?; after=$(snap)
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'no board at .jig/process/config.json' && test \"\$1\" = \"\$2\"" "$out" "$before" "$after"
+
+# Just after the update's own commit, planted with the hooks off: a removed key, and a scope's list still `holds`.
+UH="$T/up-holds"; pcnew "$UH" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+stage plan.md this feature-request new .jig/project/specs/plan.md 'want a\n'
+printf '{"products": [], "phases": [{"name": "alpha", "scopes": [{"id": "a", "text": "A"}]}], "no_phase": []}\n' > .jig/project/roadmap.json
+$J roadmap hold alpha/a .jig/project/staging/plan.md >/dev/null 2>&1; git add -A && git commit -qm "hold plan"
+cfgset kind '"ortho"' && oldholds && git add -A && git -c core.hooksPath=/dev/null commit -qm planted
+msg="update: with a removed key and a scope's holds, both places it lists them say the keys and the rename are one commit"
+out=$($UP 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'commit the update first, then the keys below, in one commit with the rename of each .holds. to .entries. in .jig/project/roadmap.json' && echo \"\$0\" | grep -q '.holds. on 1 scope: rename it to .entries. in each, in one trunk commit with the config.s keys, after the update.s'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="update: there, the hook's refusal of any other commit says one commit with the rename, not one of its own"
+printf 'x\n' > x.txt && git add x.txt; out=$(git commit -qm x 2>&1); rc=$?; git rm -qf x.txt
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'By hand first, in one commit with the rename of each .holds. to .entries.' && ! echo \"\$0\" | grep -q 'commit of its own'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="update: followed as printed, the keys and the rename in one commit, the hook takes it, and update lists neither"
+cfgdel kind && newentries && git add -A; out=$(git commit -qm "keys and rename" 2>&1); rc=$?; out="$out$($UP 2>&1)"
+expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep -q 'by hand\|.holds.'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="update: with a removed key and no holds left, the refusal says a commit of its own"
+cfgset kind '"ortho"' && git add -A && git -c core.hooksPath=/dev/null commit -qm planted
+printf 'x\n' > x.txt && git add x.txt; out=$(git commit -qm x 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'By hand first, in a commit of its own: .kind.' && ! echo \"\$0\" | grep -q entries" "$out"; [ "$fail" = 0 ] || echo "$out"
 
 }
 
@@ -8439,6 +8464,12 @@ msg="entries hook: a tracked staged doc no entry holds is refused, naming hold"
 out=$(git commit -qm loose 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'loose.md is tracked, and no roadmap entry holds it'" "$out"
 git rm -q --cached .jig/project/staging/loose.md
+msg="entries hook: while the roadmap says holds, a tracked staged doc's refusal says to rename it in this commit, and not to untrack the doc"
+oldholds && git add .jig/project/roadmap.json && git -c core.hooksPath=/dev/null commit -qm planted
+printf '# P\n\nx\n' > docs/p.md && git add docs/p.md; out=$(git commit -qm page 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'req.md can.t be read as held: rename each .holds. to .entries. in this commit' && ! echo \"\$0\" | grep -q 'git rm --cached'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="entries hook: with the rename in it, that commit passes"
+newentries && git add .jig/project/roadmap.json; expect_pass git commit -qm "page and rename"
 setnp 'staged:nothere.md'
 msg="entries hook: an entry that isn't an id is refused"
 out=$(git commit -qm notid 2>&1); rc=$?
@@ -11146,6 +11177,31 @@ Touches: $n/docs/glossary.md
 
 x" || return 1; done; }
 expect_pass both
+# A family just after each repo committed its update, planted with the hooks off: the head's config and
+# roadmap as an older jig left them, its member's staged doc held there.
+OH="$T/old-head"; pcnew "$OH" && git add -A && git commit -qm init && tometa oh >/dev/null && git add -A && git commit -qm board
+printf '{"products": [], "phases": [{"name": "alpha", "scopes": [{"id": "a", "text": "A"}]}], "no_phase": []}\n' > .jig/project/roadmap.json && git add -A && git commit -qm roadmap
+OM="$T/old-member"; pcnew "$OM" && git add -A && git commit -qm init && topara oh "$OH" >/dev/null && git add -A && git commit -qm board && $J repos add "$OM" --name om >/dev/null
+stage plan.md this feature-request new .jig/project/specs/plan.md 'want a\n'; phold "$OH" alpha/a .jig/project/staging/plan.md >/dev/null 2>&1
+msg="families: a member's staged doc held in its head's roadmap commits"
+expect_pass git commit -qm "hold plan"
+cfgset kind '"para"' && git add -A && git -c core.hooksPath=/dev/null commit -qm planted
+cd "$OH" && cfgset kind '"meta"' && cfgdel docs_only && oldholds && git add -A && git -c core.hooksPath=/dev/null commit -qm planted
+msg="families: the head's update says: the update, then once each pararepo has committed its own, the config and the rename in one commit"
+out=$($UP 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'commit the update first, then the keys below, in one commit with the rename of each .holds. to .entries. in .* (in a family.s head, once each pararepo has committed its update)'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="families: the member's update says: the update, then the config after the head's rename, and so does its hook"
+cd "$OM"; out=$($UP 2>&1); printf 'x\n' > x.txt && git add x.txt; out2=$(git commit -qm x 2>&1); rc=$?; git rm -qf x.txt
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'commit the update first, then the keys below, in a commit after oh.s that renames each .holds. to .entries.' && echo \"\$1\" | grep -q 'By hand first, in a commit after oh.s that renames each'" "$out" "$out2"; [ "$fail" = 0 ] || echo "$out$out2"
+msg="families: while a docs-only head's roadmap says holds, the member's refusal says to commit after the head's rename, and not to untrack the doc"
+cd "$OH" && cfgset docs_only true && git add -A && git -c core.hooksPath=/dev/null commit -qm "config alone"
+cd "$OM" && cfgdel kind && git add -A; out=$(git commit -qm config 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'plan.md can.t be read as held: commit here after oh has renamed each .holds. to .entries.' && ! echo \"\$0\" | grep -q 'git rm --cached'" "$out"; [ "$fail" = 0 ] || echo "$out"
+cd "$OH" && git reset -q --hard HEAD~1
+msg="families: followed as printed, the head's config and rename in one commit, then the member's config, no hook refuses"
+cfgdel kind && cfgset docs_only true && newentries && git add -A; out=$(git commit -qm "keys and rename" 2>&1); rc=$?
+cd "$OM" && cfgdel kind && git add -A; out="$out$(git commit -qm config 2>&1)"; rc2=$?
+expect_pass test "$rc$rc2" = 00; [ "$fail" = 0 ] || echo "$out"
 msg="families: one reader: outside links_of, and family_problems and visibility_step which judge them, jig.py reads no family key from a config"
 expect_pass sh -c "! awk '/^def (links_of|family_problems|visibility_step)\\(/{f=1} /^def /&&!/^def (links_of|family_problems|visibility_step)\\(/{f=0} !f' '$P/jig/jig.py' | grep -nE 'get\\(\"(head|family|visibility|publics)\"|\\[\"(head|family|visibility|publics)\"\\]' | grep -v 'tiers\.get(\"family\"'"
 }

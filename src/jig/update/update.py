@@ -20,7 +20,7 @@ from jig.board.board import (
 from jig.board.map import (
     MAP_UNMOVED, SYSTEMS, SYSTEMS_DEFAULTS, map_unmoved, read_systems_text, systems_board,
     systems_json)
-from jig.family.family import load_para
+from jig.family.family import keys_commit, load_para
 from jig.systems.owners import ending_findings, listing_ending
 from jig.pages.findings import (
     approved_moves, carry_out, finding_id, findings_record, settle, state_tag)
@@ -230,7 +230,9 @@ def cmd_update(root: Path, args) -> int:
     def read(f: str) -> str:
         return read_text(root / f, errors="replace") if (root / f).is_file() else ""
     warnings = [f"board key `{key}` is not one jig knows: kept, and the checker ignores it" for key in unknown]
-    warnings += [f"by hand: {CONFIG}'s `{key}`: {why}" for key, why in GONE_BOARD_KEYS.items() if key in data]
+    if (keys := [key for key in GONE_BOARD_KEYS if key in data]) and (when := keys_commit(root, data)):
+        warnings.append(f"by hand: commit the update first, then the keys below, {when}")
+    warnings += [f"by hand: {CONFIG}'s `{key}`: {GONE_BOARD_KEYS[key]}" for key in keys]
     # With no stored next number, a counter's pattern is the only way to know what is taken.
     blind = [k for k, v in (data.get("reserve") or {}).items()
              if not (isinstance(v, dict) and v.get("pattern") and v.get("files"))]
