@@ -16008,7 +16008,7 @@ def untracked_under(loc: Path, files: dict) -> list[str]:
     for f in files:
         if (loc / f).is_dir() and not (loc / f).is_symlink():
             out |= {p for x in (loc / f).rglob("*") if held(p := x.relative_to(loc).as_posix())}
-            out |= set() if any(k.startswith(f"{f.casefold()}/") for k in known) else {f}
+            out |= set() if any(p.startswith(f"{f.casefold()}/") for p in known | {o.casefold() for o in out}) else {f}
     return sorted(out)
 
 
