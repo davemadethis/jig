@@ -38,7 +38,7 @@
   },
   "tuneup-advisory-trigger": {
     "spec": ".jig/project/specs/tuneup-advisory-trigger.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
