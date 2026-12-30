@@ -404,8 +404,10 @@ def cmd_staging(root: Path, args) -> int:
         if not is_spec(by):
             return done(f"carried by {by}")
         # The spec waits on what the file did, but one built or under way: a wait there stops nothing.
+        # A draft job builds nothing, so its spec still waits.
         board = Board.load(root, working_tree=True)
-        busy = {spec_key(root, j["spec"]) for j in board.open_jobs().values() if j.get("spec")} \
+        busy = {spec_key(root, j["spec"]) for j in board.open_jobs().values()
+                if j.get("spec") and not j.get("draft")} \
             | {x["spec"] for x in finished_specs(Snapshot(board.trunk), board)}
         extra = follow(by, item_id_of(read_text(inside(by))) or Path(by).name, carried={} if by in busy else head)
         return done(f"carried by {by}", extra=extra)
@@ -427,9 +429,9 @@ def cmd_staging(root: Path, args) -> int:
         return out
 
     def names_it(rel: str) -> bool:
-        """REL names the item's id: a spec it amended, in its `Source:` line or anywhere."""
+        """REL, a spec, names the item's id on a `Source:` line: the lines its landed note keeps."""
         f = inside(rel)
-        return f.is_file() and re.search(rf"(?<![\w.?-]){re.escape(iid)}(?![\w.-])", read_text(f, errors="replace")) is not None
+        return f.is_file() and any(names_item(l, iid) for l in carried_lines(read_text(f, errors="replace")))
 
     def logged(rel: str) -> bool:
         """A commit on trunk that changed REL names the id: a page, the roadmap or a rules file
@@ -449,8 +451,8 @@ def cmd_staging(root: Path, args) -> int:
         return done(f"applied to {ROADMAP} on {trunk}")
     if kind in ("feature-request", "user-story", "spec") and change == "update" and bare_path(dest):
         # The header names the spec it changes: the spec takes it in, naming its id.
-        # Its job's merge closes that spec, and the note then carries it.
-        if not (by := dest if names_it(dest) else "" if inside(dest).is_file() else note_carrying(Snapshot(trunk_name), iid)):
+        # Once that spec is gone, what names the id is its job's landed note, or a spec it was split into.
+        if not (by := dest if names_it(dest) else "" if inside(dest).is_file() else carrier_of(root, iid)):
             die(f"{'a spec update' if kind == 'spec' else 'a ' + kind.replace('feature-', '')} resolves into the spec it names: "
                 f"amend {dest} from it, naming {iid} in its `Source:` line, then resolve again", 1)
         return carried(by)

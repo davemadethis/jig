@@ -97,7 +97,7 @@ staged file names it waits for (`a` reads as `a.md`). The same line may name wha
 plan, a roadmap ref, an item's id or another repo's item, `<repo>:<item id>` (`rules-roadmap.md`, Dependencies): `resolve` lands the file all the same, and
 `jig open` refuses its spec until each is done. A name that is a phase's is the phase: write `alpha.md` for a
 file so named. A `resolve` that renames the file, a split and a join rewrite its name in each `after:`; a rename by
-hand doesn't. A spec taking the file in is what the wait names next, and, until it is built or a job has it, waits on what the file did. A job's worktree changes no name:
+hand doesn't. A spec taking the file in is what the wait names next, and, until it is built or a job other than a draft has it, waits on what the file did. A job's worktree changes no name:
 `resolve` there refuses a rename and a carried file, naming the way on. An entry that holds a space and names no phase or ref is refused,
 and on trunk so is a new name with no `.md` that no item or staged file has: write one that is gone as `a.md`. `jig staging` lists files so each comes after
 those it names (name order otherwise), and fails on a cycle, naming its members and the files that
