@@ -5661,6 +5661,16 @@ expect_pass sh -c "grep -qx 'after: c.md, gone.md' $S/w2.md && grep -qx 'after: 
 msg="waits: jig open refuses what waited until the carrier is done, then opens it"
 out=$($J open j2 --spec $S/w2.md 2>&1); rc=$?; rsolo c
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qx '  alpha/a/c, by its own .after:.' && $J open j2 --spec $S/w2.md >/dev/null 2>&1" "$out"; [ "$fail" = 0 ] || echo "      got: $out"; git add -A; git commit -qm 'open j2'
+msg="waits: a spec update its job took in resolves once that job has merged and closed the spec, on trunk or in a job, and its wait ends"
+rspec e alpha/a; git add -A; git commit -qm e; $J open je --spec $S/e.md >/dev/null 2>&1; git add -A; git commit -qm 'open je'
+for n in u v; do stage $n.md this spec update $S/e.md; done; iafter $S/w3.md 'u.md, v.md'; git commit -qam 'w3 waits on the updates'
+(cd .git/jig/worktrees/je && sed -i.bak "s/^Source: smoke/Source: smoke, $(idof ../../../../$G/u.md), $(idof ../../../../$G/v.md)/" $S/e.md && rm $S/e.md.bak && git commit -qam 'e takes u and v in' && $J staging resolve u.md; echo "rc $?"
+ $J reviewed && $J handoff --spec $S/e.md && pcfold && git add -A && git commit -qm 'note je') > "$T/je.out" 2>&1
+expect_pass sh -c "grep -q 'once this job has merged, run .jig staging resolve u.md. in the main checkout' '$T/je.out'"
+(gated je && $J merge je) >> "$T/je.out" 2>&1; (cd .git/jig/worktrees/old && git merge -q main) >/dev/null 2>&1
+o1=$($J open j3 --spec $S/w3.md 2>&1); o2=$($J staging resolve u.md 2>&1; cd .git/jig/worktrees/old && $J staging resolve v.md 2>&1)
+expect_pass sh -c "test ! -e $S/e.md && echo \"\$0\" | grep -qx '  u.md, by its own .after:.' && test \"\$(echo \"\$1\" | grep -c 'carried by .jig/process/handoffs/je-')\" = 2 && test ! -e $G/u.md && test ! -e $G/v.md && $J open j3 --spec $S/w3.md >/dev/null 2>&1" "$o1" "$o2"; [ "$fail" = 0 ] || { cat "$T/je.out"; echo "$o1"; echo "$o2"; }
+git add -A; git commit -qm 'open j3'
 msg="waits: a carrier that waits on the waiting item is a ring, refused at commit, naming both"
 stage q2.md this feature-request new $S/q2.md 'q\n'; sed -i.bak "s/^Source: smoke/Source: smoke, $(idof $G/q2.md)/" $S/c2.md && rm $S/c2.md.bak && iafter $S/c2.md w4.md && iafter $S/w4.md q2.md && git commit -qam 'c2 after w4'
 $J staging resolve q2.md >/dev/null 2>&1; git add -A; out=$(git commit -qm ring 2>&1); rc=$?; git reset -q --hard

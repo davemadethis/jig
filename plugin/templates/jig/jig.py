@@ -11628,7 +11628,6 @@ def cmd_staging(root: Path, args) -> int:
             for p in problems:
                 print(f"      {p}")
                 bad = True
-            # A waited-for file that isn't staged is gone: resolved, dropped or forwarded.
             # `check`, which sees the batch before it is staged, catches a misspelt name.
             if stuck := stuck_note(f.name, cycles, blocked):
                 print(f"      {stuck}")
@@ -11742,8 +11741,8 @@ def cmd_staging(root: Path, args) -> int:
 
     def carried(by: str) -> int:
         """Ended here, its work BY's: a spec that took it in is what each wait names next; a landed
-        note's work is done, and so is the wait."""
-        if linked:
+        note's work is done, and so is the wait, in any checkout."""
+        if linked and is_spec(by):
             die(f"{by} carries {path.name}, and a job's worktree ends no name, since an item on {trunk_name} may wait "
                 f"on it: once this job has merged, run `jig staging resolve {shell_word(path.name)}` in the "
                 f"{trunk_name} checkout", 1)
@@ -11791,10 +11790,11 @@ def cmd_staging(root: Path, args) -> int:
         return done(f"applied to {ROADMAP} on {trunk}")
     if kind in ("feature-request", "user-story", "spec") and change == "update" and bare_path(dest):
         # The header names the spec it changes: the spec takes it in, naming its id.
-        if not names_it(dest):
+        # Its job's merge closes that spec, and the note then carries it.
+        if not (by := dest if names_it(dest) else carrier_of(root, iid)):
             die(f"{'a spec update' if kind == 'spec' else 'a ' + kind.replace('feature-', '')} resolves into the spec it names: "
                 f"amend {dest} from it, naming {iid} in its `Source:` line, then resolve again", 1)
-        return carried(dest)
+        return carried(by)
     if kind in ("user-story", "feature-request", "feedback") and (by := carrier_of(root, iid)):
         # A spec took it in, naming its id on a `Source:` line (one spec for several inputs, the
         # drafter's merge or `/jig:fix`'s group): it ends there, carried.
