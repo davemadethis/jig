@@ -45,6 +45,15 @@ Surface actionable repository health drift once per hubnode session via a fast (
   2. **Quiet-board gating for execution:** When `open_jobs > 0`, the line adds "once no job is open" (never nag to start a tune-up mid-wave).
   3. **Dated snooze (`tuneup_snooze_until`):** Support optional `"tuneup_snooze_until": "YYYY-MM-DD"` (capped at **max `60` days** from commit date; hook refuses malformed dates or snoozes `>60d`) in `.jig/process/config.json`. While today `<= tuneup_snooze_until`, suppress the advisory banner silently.
 
+- `Interpreted:` **How the signals are read** (the hubnode, 2026-12-29, accepted each):
+  - jig's own rulesets are the list it already keeps, `RULE_FILES`. The cap marker is `<!-- rules-cap: <reason> -->` on line 2, its reason not empty, as `ruleset-budget-and-trim.md` defines it.
+  - `AGENTS.md` is counted in rule lines, as `jig survey` counts it.
+  - The file-length signal uses the ladder's 2,000 lines, in one named constant, and skips a file whose header says it is built.
+  - The helper is `src/jig/pages/tuneup.py`, which `rig`, `survey` and `status` may each call. On a job's branch it finds nothing, so no worker's loop runs it.
+  - `status` has no `--json` and gets none. `rules-workflow.md` gains no net lines.
+  - The hook lets an expired snooze stand, so an old date never blocks a config commit.
+  - The 200 ms smoke case times the helper alone, best of a few runs. The stray-docs signal took 13 ms on this repo.
+
 ## Done when
 
 - [ ] `jig rig`, `jig status`, and `jig survey` evaluate the 6 local trigger signals in `<200ms` with zero network calls and emit at most one concise advisory line (plus `tuneup_advisory` in `--json`, where the command has it), never changing exit codes.
