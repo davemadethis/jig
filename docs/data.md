@@ -108,10 +108,15 @@ By hand, in a repo with a database:
 1. Set `data` in `.jig/process/config.json`, with at least `schema`, `app_role` and `migrations`.
 2. Run `/jig:update`. It writes `rules-data.md`. The `database` skill ships with jig.
 3. Run `jig schema setup --existing` on the owner's word that `$<url_env>` holds the development
-   database, or `jig schema setup` on a new one ([commands](commands.md)); the roles,
+   database, or `jig schema setup` on a new one ([below](#commands)); the roles,
    `search_path` and TLS stay the `database` skill's steps.
 4. Uncomment the `jig schema check` step in `.jig/process/scripts/check.sh`.
 5. List each table the database already holds under its system's `tables` with
    `"spec": "adopted"`.
 
 Then run `jig schema check` against a development branch and fix, or mark, what it names.
+
+## Commands
+
+- `python3 .jig/jig.py schema check [--dump <file>]`, in a repo whose config sets `data`, reads a schema-only dump of the development database (`pg_dump --schema-only` of `$DATABASE_URL`, or the variable `data.url_env` names) and fails naming each [data rule](data.md) it breaks and the object; `--dump` reads a file instead. It never passes having read nothing. A config still holding `data.production_host` is told the key is no longer read and can be deleted.
+- `python3 .jig/jig.py schema setup [--existing]` creates `data.schema` in the development database at `$<url_env>` and marks it `jig development <mark>`, or takes the mark a schema already carries, and records the mark in `.git/jig/dev-database`; D19 fails a database without it. A clone already recording another mark is refused until that file is deleted. `--existing` marks a schema that already holds tables, on the owner's word that it is the development database.

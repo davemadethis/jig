@@ -5,13 +5,13 @@ jig: a Claude Code plugin plus a portable repo-side checker (`jig.py`, git hooks
 prototyping software and firmware with AI agents. Working = `tests/smoke.sh` passes, the plugin validates, and a
 fresh repo set up with `/jig:init` runs one full spec → work → review → handoff → gate cycle.
 Risk: R0 — one user, nothing shipped. Optimize for simplicity and clarity, not assurance.
-`.jig/` is jig running on this repo — the installed release. `plugin/` is the product. Edit `plugin/`; `.jig/` changes only by `/jig:update`.
+`.jig/` is jig running on this repo — the installed release. `plugin/` is the product, and `src/jig/` the source of its `jig.py`. Edit those; `.jig/` changes only by `/jig:update`.
 
 ## Commands
 - smoke:  `python3 .jig/jig.py queue -- bash tests/smoke.sh` (the rules, end to end, in throwaway repos; sections run in parallel, each holding one of the machine's tokens). `python3 .jig/jig.py queue -- bash tests/smoke.sh <section>…` reruns only those (`--list` names them). Every test or check run goes through `jig queue`, the machine's queue: a few runs at once, the cores going to the earliest (`jig queue` prints its settings and runs)
-- validate: `claude plugin validate ./plugin`
-- reload in a session: `/reload-plugins`
-- check: `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` (the validator, a syntax check of `jig.py`, and a refusal of any top-level name `jig.py` defines twice); the full smoke is the complete check
+- validate: `claude plugin validate ./plugin`; reload in a session: `/reload-plugins`
+- build:  `python3 scripts/build_jig.py` (joins the modules in `src/jig/` into `jig.py`)
+- check: `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` (the validator, the modules' rules and whether `jig.py` is their build, a syntax check of `jig.py`, and a refusal of any top-level name `jig.py` defines twice); the full smoke is the complete check
 - setup:  `.jig/process/scripts/setup.sh` (runs itself in new worktrees and after merges; run it after changing dependencies)
 - derive: `.jig/process/scripts/derive.sh` (writes the files built from several sources that separate jobs change; `jig merge` runs it and commits what `derived_files` in `.jig/process/config.json` lists; branches don't commit them)
 - roadmap: `python3 .jig/jig.py roadmap show` (the roadmap as a chart; run it when asked to show the roadmap)
@@ -27,7 +27,7 @@ Risk: R0 — one user, nothing shipped. Optimize for simplicity and clarity, not
 - Rulebook `.jig/process/rules/`, enforced by `python3 .jig/jig.py`. Nodes: /jig:hubnode, /jig:subnode. Roles: /jig:drafter, /jig:investigator, /jig:worker, /jig:reviewer, /jig:checker, each at its `jig roles` settings; `jig next` names the next step.
 
 ## Code
-- `jig.py` is stdlib Python, one file, no AI-tool dependency. Enforcement lives there and in git hooks; skills are thin wrappers that call it.
+- What ships is one file, `plugin/templates/jig/jig.py`: stdlib Python, no AI-tool dependency. It is built. Its source is the modules in `src/jig/<system>/<module>.py`: change those, run `build`, and commit both. A module imports only from its own system and those its system's `depends` names in `.jig/product/systems.json`; `check` refuses any other. A new module gets its line in `scripts/build_jig.py`. Enforcement lives there and in git hooks; skills are thin wrappers that call it.
 - What is a command, an action word, a flag or a skill is one rule, in the lead of `docs/commands.md`, with the inventory of each. A new one fits the rule and gets its row; nothing gets a second name.
 - Nothing Claude-specific in `plugin/templates/jig/`, templates, or the rules (`plugin/templates/jig/process/rules/`). Standard terms are mapped in the rules, not adopted.
 - Comments explain *why*. A comment restating the code is a naming failure.

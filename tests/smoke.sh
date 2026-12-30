@@ -28,7 +28,7 @@ case "${1:-}" in --list|--unit|--from) ;; *)
   python3 - "$ROOT" "$RUN/src" <<'PY' || { rm -rf "$RUN"; exit 2; }
 import os, shutil, subprocess, sys
 root, dest = sys.argv[1], sys.argv[2]
-dirs = ["plugin", "tests", "docs", "scripts", "assets"]
+dirs = ["plugin", "tests", "docs", "scripts", "assets", "src", ".jig/product/systems.json"]
 ls = subprocess.run(["git", "-C", root, "ls-files", "-co", "--exclude-standard", "-z", "--", *dirs],
                     capture_output=True)
 if ls.returncode == 0:
@@ -3793,7 +3793,7 @@ msg="grant guard: --status, --review, --end and other commands pass with no outp
 expect_pass sh -c "for c in 'python3 .jig/jig.py grant --status' 'python3 .jig/jig.py grant --review 01X' 'jig grant --end' 'ls -la' 'grep grant notes.md'; do
   out=\$(python3 -c 'import json,sys; print(json.dumps({\"tool_input\": {\"command\": sys.argv[1]}}))' \"\$c\" | $GG 2>&1) && test -z \"\$out\" || exit 1; done"
 msg="grant: the hubnode, the grant skill and the docs put a plain-words request's line on the run card, and the owner's send is the grant"
-expect_pass sh -c "for f in '$P/../skills/hubnode/SKILL.md' '$P/../skills/grant/SKILL.md' '$ROOT/docs/workflows.md'; do
+expect_pass sh -c "for f in '$P/../skills/hubnode/SKILL.md' '$P/../skills/grant/SKILL.md' '$ROOT/docs/grants.md'; do
   t=\$(tr '\n' ' ' < \"\$f\" | tr -s ' '); echo \"\$t\" | grep -qE 'line on (the|a) run card' && echo \"\$t\" | grep -qE 'send of (it|the line) is the grant' && ! echo \"\$t\" | grep -q 'to type or send' || exit 1; done"
 msg="grant: the skill is the owner's alone and runs jig grant from its own shell line, and the hook is registered on the shell tool"
 expect_pass sh -c "grep -qx 'disable-model-invocation: true' '$P/../skills/grant/SKILL.md' && grep -q '^!\`python3 .jig/jig.py grant \$ARGUMENTS' '$P/../skills/grant/SKILL.md' \
@@ -10565,6 +10565,34 @@ printf 'X = "\\["\n' > esc.py && git add esc.py && git commit -qm esc
 expect_pass sh -c "! $J survey --levels 2>&1 >/dev/null | grep -q SyntaxWarning"
 }
 
+# ---------------------------------------------------------------- the modules jig.py is built from
+sec_modules() {
+# A copy of the sources; each case changes one thing, reads what the build's check prints, and undoes it.
+git init -q "$T/mod" && cd "$T/mod" && mkdir -p .jig/product plugin/templates/jig scripts src
+cp "$ROOT/.jig/product/systems.json" .jig/product/ && cp "$P/jig/jig.py" plugin/templates/jig/ && cp "$ROOT/scripts/build_jig.py" scripts/ && cp -R "$ROOT/src/jig" src/ && git add -A && git commit -qm base
+# built <message> <text>: the check fails and prints TEXT
+built() { msg="modules: $1"; out=$(python3 scripts/build_jig.py --check 2>&1); rc=$?; expect_pass sh -c 'test "$1" = 1 && printf "%s\n" "$2" | grep -qF -- "$3"' _ "$rc" "$out" "$2"; undo; }
+msg="modules: jig.py is what the modules build, and they pass every rule"
+expect_pass python3 scripts/build_jig.py --check
+echo "# by hand" >> plugin/templates/jig/jig.py
+built "a jig.py edited by hand is refused, naming the build" "then run python3 scripts/build_jig.py"
+printf '\nfrom jig.jobs.merge import cmd_merge\n' > "$T/late" && { sed -n 1,2p src/jig/base/locks.py; cat "$T/late"; sed 1,2d src/jig/base/locks.py; } > "$T/locks" && cp "$T/locks" src/jig/base/locks.py
+built "an import from a system its depends leaves out is refused, naming both" "src/jig/base/locks.py:4: base imports cmd_merge from jobs, which its \`depends\`"
+msg="modules: any other form of import of jig's own code is refused, wherever it stands, and the build writes nothing"
+forms() { for f in 'import jig.jobs.merge as jm' 'from jig import jobs' 'from ..jobs.merge import cmd_merge' 'from . import paths' 'from jig.base.files import read_text as rt' '    import jig.jobs.merge' '    from jig.base.files import read_text'; do
+  case "$f" in ' '*) printf '\n\ndef sneak():\n%s\n' "$f" >> src/jig/base/locks.py ;; *) sed -i.bak "3s/^/$f\\
+/" src/jig/base/locks.py && rm src/jig/base/locks.py.bak ;; esac
+  out=$(python3 scripts/build_jig.py 2>&1) && return 1
+  echo "$out" | grep -qF "\`${f#    }\`: another module is imported only as" && git diff --quiet -- plugin || return 1; undo; done; }
+expect_pass forms; undo
+python3 -c "import json; f='.jig/product/systems.json'; d=json.load(open(f)); d['systems']['base']['depends']=['board']; json.dump(d, open(f,'w'))"
+built "a depends that closes a ring is refused, naming the ring" "closes a ring: base → board → base"
+printf '\n\ndef sneak():\n    return cmd_merge\n' >> src/jig/base/locks.py
+built "a name used without its import is refused, naming where it is" "src/jig/base/locks.py: uses cmd_merge without importing it from jobs/merge"
+printf '\n\ndef sneak():\n    return highest_in_history()\n' >> src/jig/jobs/merge.py
+built "a call that writes another module's fact is refused, naming the fact and its owner" "calls highest_in_history, but the next number of a decision record or an idea is written by decisions/numbers alone"
+}
+
 # ---------------------------------------------------------------- finding a Python
 sec_python() {
 # A newer Python takes syntax an older one refuses, so each older one found here compiles jig.py.
@@ -12438,6 +12466,7 @@ queue
 glossary_form
 folders
 utf8
+modules
 python
 crlf
 spaces
