@@ -38,7 +38,9 @@
       "docs/survey.md",
       "docs/board.md",
       "docs/update.md",
-      "plugin/templates/jig/process/rules/rules-repos.md"
+      "plugin/templates/jig/process/rules/rules-repos.md",
+      "plugin/templates/jig/process/rules/rules-jobs.md",
+      "plugin/skills/repos/SKILL.md"
     ],
     "reserved": {}
   }
