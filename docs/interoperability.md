@@ -137,6 +137,56 @@ that flavor's tool, unless `--target` says otherwise.
 A flavor may also ship `feedback` as a command. It takes the report on standard input, with
 `--slug <slug>`, `--target <reponame>` and `--body-file -`, and does what the skill does.
 
+## Product folder
+
+A repo's `<dir>/product/` may hold two more files another repo can read: the map of its systems and the
+list of its exports. A flavor need not keep either.
+
+**The systems map** is `<dir>/product/systems.json`. Its `systems` maps each system's name to an entry
+with at least `page`, `code` and `tests`, and maybe `depends`, the systems whose change can break this
+one. Any other key is the flavor's own. A reader of another repo's map ignores the keys it doesn't
+know, never fails on one, and never writes the map.
+
+Four keys mean the same in every flavor that has them. A flavor may leave out any of them:
+
+| Key | Shape | Meaning |
+|---|---|---|
+| `layers` | in the map, an object from each layer's name to its `allow_depends`, a list of layer names, and optionally `pure` (`true`) and `default_check` (as `check`) | the layers the repo sorts its systems into, and which others each may import from: only those it lists, and always itself |
+| `layer` | on a system, the name of one layer in `layers` | the system's `depends` names systems of its own layer or of one that layer allows |
+| `check` | on a system, a command, or `{"cmd": <command>, "timeout": <seconds>}` | the command that verifies the system, run from the repo's root; without one, its layer's `default_check` is |
+| `frozen` | on a system, `true` | a change to the system's code is refused unless the owner's waiver is recorded for the job |
+
+**The export list** is `<dir>/product/exports.json`, the one list of what the repo exports. A repo
+without the file exports nothing. Its `exports` maps each export's name to an entry:
+
+| Key | Value |
+|---|---|
+| `target` | the registry name of the repo that receives the export |
+| `visibility` | `public` or `private`, the same as the target's |
+| `root` | optional: the one folder the export is taken from |
+| `systems`, `paths` | what is exported, as names from the systems map, as globs, or both |
+| `private` | globs of what is kept out |
+| `allow` | optional: globs, each with the kinds of finding its files may hold |
+| `standalone_check` | optional: the command that builds and tests the export on its own |
+| `forbid_patterns` | optional: regular expressions no exported file's text may match |
+
+A flavor that exports offers `export --check --json`. It exits 0 only when every export is `ok`, and
+prints:
+
+```json
+{"exports": [{"name": "…", "visibility": "…", "target": "…", "ok": false,
+              "findings": [{"file": "…", "line": 1, "rule": "…"}]}]}
+```
+
+`rule` names the kind of finding and never repeats the text found. A tool that judges a repo's exports
+reads this result, and no file of the flavor's export code.
+
+What a repo relies on in another repo's text is in neither file: it is a row in [Cites](#cites), and
+`links` reports on it ([Links](#links)).
+
+A flavor's names for its layers, its kinds of project, its words for hardware and what a frozen system
+is in a given project are outside this contract, and no reader depends on them.
+
 ## Cites
 
 A repo that relies on text in another repo says so in `<dir>/product/cites.json`, a list with one row
@@ -316,6 +366,9 @@ jig meets the contract except for these points.
   check runs. `jig staging check` refuses a report whose target isn't
   registered, as it does any staged file, so a report waiting in `feedback/` for that reason is listed
   but doesn't pass it.
+- **Product folder.** Of the four keys, jig has only `frozen`, which covers a system's subsystems too. The
+  commit hook refuses a key it doesn't know in the repo's own map, `layers`, `layer` and `check`
+  included. No jig command reads another repo's map.
 - **Cites.** `jig cites stamp <cite>` writes a row's `hash` and `at`. It also writes `guarded`, the blob
   id of each file under the row's `guards`, and jig refuses a row with any other key. `behind` counts
   release tags only. A heading that is in the file more than once is `missing`. In a cited repo of

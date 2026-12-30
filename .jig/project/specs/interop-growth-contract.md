@@ -43,6 +43,15 @@ Build after `interoperability-contract-cites-links`
 - `Interpreted:` **Dependence on another repo's text is a `cites` row.** A repo that relies on a doc or section in another repo has a row in `<dir>/product/cites.json`; a row with `hold` set to a tag reads that tag, and `<cli> cites path <cite>` gives the cited text at the held tag. The contract has no pointer grammar, no pin and no `contract_paths`; a metarepo's index of products, boards and phases is a set of cites rows. A conformance check reads `<cli> links`, not the old family report.
 - `Interpreted:` **What the contract leaves out.** Layer names, archetypes, hardware vocabulary and what a frozen system is in a project. A flavor may offer them; no reader may depend on them.
 
+## As built
+
+Checked against trunk, 2026-12-30:
+
+- `Interpreted:` **What has merged.** `cites.json` and `jig links` are built, and the page has a Cites and a Links section, so the new section points at them and restates nothing. `frozen` is built. `layers`, `layer`, `default_check` and `check` are not: `layers-and-layer-lint.md` and `system-check.md` still wait, and jig's hook refuses all four keys. `three-folder-boundary.md` waits too. The page states each key's shape as the contract's, and Differences in jig says jig has only `frozen`.
+- `Interpreted:` **Exports.** The entry's keys and the result's shape are `unified-exports.md`'s as its job built them: `systems`, `paths` or both, and `exports` as the file's one key.
+- `Interpreted:` **No reader of another repo's map.** Neither `jig links` nor `jig reading-list` reads one: each reads its own repo's map, through the one loader, which drops a top-level key it doesn't know and reads only the keys it needs of a system. So no code changes. The smoke cases put invented keys in both repos' maps for `links`, and in the repo's own for `reading-list`.
+- `Interpreted:` **Where the smoke cases are.** There is no `docs` section: `reading-list`'s case is in `systems`, and `links`' in `links`.
+
 ## Done when
 
 - [ ] `docs/interoperability.md` has a section on the product folder with the points above, in the page's own form, and no project path, repo name or hardware vocabulary.
