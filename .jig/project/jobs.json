@@ -51,7 +51,9 @@
       "docs/family.md",
       "docs/designers.md",
       "docs/board.md",
-      "src/jig/privacy/search.py"
+      "src/jig/privacy/search.py",
+      "plugin/skills/relay/SKILL.md",
+      "src/jig/decisions/touches.py"
     ],
     "reserved": {}
   },
