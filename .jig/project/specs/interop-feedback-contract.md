@@ -44,6 +44,7 @@ Add one shared feedback contract to `docs/interoperability.md` (the page `intero
 - `Interpreted:` **The version key is matched by its form** (the same). Any key of the form `<flavor>_version` passes `staging check`, with no list of flavors.
 - `Interpreted:` **An unlisted target stays refused by `staging check`** (the same), so a report waiting in `feedback/` for one is listed and doesn't pass it. Differences in jig says so.
 - `Interpreted:` **Where the smoke cases are** (the same). The report's cases are in the `feedback` section, not `staging`; the fixtures in `waiting` and `entries` get a version key.
+- `Interpreted:` **`/jig:fix` takes jig's own reports only** (the same). Reports on other flavors' tools can now wait in `feedback/`, so its Grouping takes those whose `target:` is jig and leaves another tool's report where it waits, neither grouped nor dropped. Its triage and General? stay as they are.
 
 ## Done when
 
