@@ -15,7 +15,7 @@ Rests on: none
 Build after `bug-update-one-commit`
 
 ## Intent
-While a repo's config still holds a removed family key, `jig update` gives no advice that depends on what the repo is, and says to run it again once the key is gone.
+While a repo's config still holds a removed family key, `jig update` gives no advice and acts on no recorded answer that depends on what the repo is, and says to run it again once the key is gone.
 
 ## Why
 1. Why does it advise a wrong page move? It takes pages that sit in their genre folders for pages outside the docs tree.
@@ -28,12 +28,13 @@ Read and run at bb7e5003, the head of `bug-update-one-commit`, in throwaway clon
 - [seen] There, it also leaves out what is true: ten pages off the page contract show only once the keys are gone.
 - [seen] In the second, whose pages sit elsewhere, no wrong move is printed. A page in its genre is listed as having no home, and 13 findings show only once the keys are gone.
 - [seen] The moves come from `home_findings`, not from `project_review`, which the review named.
-- [assumed] An answer the owner recorded as `approved` for such a move is carried out by `jig update --apply`, since `approved_moves` reads the same findings. The worker tries it.
+- [assumed] An answer the owner recorded as `approved` for such a move is carried out by `jig update --apply`: `approved_moves` reads the same findings, and the guard that leaves a head's moves to a job is `is_meta`, false there. From reading the code; the worker shows it in a run first.
+- [assumed] There, `--apply` also drops recorded answers: `approved_moves` returns each approval and deferral whose finding no longer fires, `carry_out` deletes them from the config, and a finding true only of a head doesn't fire yet. From reading the code, as above.
 - [seen] `bug-update-one-commit` already holds back the glossary's form with the test `unmoved_family` makes, and nothing says to run update again.
 
 ## Done when
 - [ ] While the config holds a removed family key, `jig update` prints nothing from `home_findings` or `project_review`, nor the glossary's form. In their place it prints one line: the pages and the glossary are read once those keys are gone, so run it again after that commit (smoke, `families`). Source: the Givens
-- [ ] There, `jig update --apply` carries out no page move, an approved one included, and says it waits for the same commit (smoke, `families`). Source: the Givens
+- [ ] There, `jig update --apply` carries out no page move, an approved one included, and drops no recorded answer. It says both wait for the same commit. With an approved move and a deferral recorded, both are in the config after it (smoke, `families`). Source: the Givens
 - [ ] Once the keys are gone, the next run lists the pages' findings as it does today, and the line is gone. A repo with no removed key prints what it prints today (smoke, `families`, `update`). Source: the Givens
 - [ ] One test in `cmd_update` decides all of it. `glossary_out_of_form` loses its own copy. Source: `AGENTS.md`, simplicity
 - [ ] `CHANGELOG.md`, Unreleased, Fixed, says so in a line, folded into the one `bug-update-one-commit` wrote about the glossary. Source: AGENTS.md
