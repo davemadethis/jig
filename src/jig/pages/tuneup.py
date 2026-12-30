@@ -92,8 +92,9 @@ def tuneup_advisory(root: Path, board: "Board") -> dict | None:
     if long_rules:
         out.append(f"ruleset over {RULES_CAP} lines: {some(long_rules)}")
     endings, claimed = code_endings(data), system_code(data)
-    if long_files := [f for f in files if f.endswith(endings) and (is_code(f, endings) or matches(f, claimed))
-                      and too_long(root / f)]:
+    # The length first: it rules out nearly every file for less than matching one to a big map's globs costs.
+    if long_files := [f for f in files if f.endswith(endings) and too_long(root / f)
+                      and (is_code(f, endings) or matches(f, claimed))]:
         out.append(f"file over {LONG_FILE} lines: {some(long_files)}")
     deep = data.get("deep_subsystems") if isinstance(data.get("deep_subsystems"), dict) else {}
     answered = findings_record(data)

@@ -42,7 +42,7 @@ a card's blocks take (`/jig:decide`, The card); its id goes only in commands and
    repo's hubnode, and the quoted owner words in it, with their date, rule (`.jig/process/rules/rules-inbox.md`,
    Inbox), but for a fixed rule's word, which only the owner's reply here gives. It sets aside in `.jig/project/inbox/misaddressed/`, and names, a message addressed to another
    repo: ask the owner where it belongs.
-5. `jig links`, when `jig status` opened with its count: each line, as printed
+5. The `Tune-up` line, when `jig status` printed one, as printed. `jig links`, when it opened with its count: each line, as printed
    (`.jig/process/rules/rules-roadmap.md`, Links). A session walks each cited text to its end with
    `jig cites` (`.jig/process/rules/rules-docs.md`, Cites).
 6. `jig roles`, and read `${CLAUDE_PLUGIN_ROOT}/tiers.json`. Say what you run on:

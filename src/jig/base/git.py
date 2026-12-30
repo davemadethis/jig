@@ -1,6 +1,7 @@
 """Calling git: the root, trunk, what changed, and a file's text at a commit."""
 from __future__ import annotations
 
+import functools
 import os
 import re
 import subprocess
@@ -104,6 +105,8 @@ def is_main_worktree(root: Path) -> bool:
     return bool(own) and Path(own).resolve() == Path(shared).resolve()
 
 
+# With no limit: a map can hold more globs than re keeps compiled, and each pass over them would compile all again.
+@functools.lru_cache(maxsize=None)
 def glob_re(pattern: str) -> re.Pattern[str]:
     out, i = "", 0
     while i < len(pattern):

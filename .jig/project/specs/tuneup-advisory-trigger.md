@@ -52,7 +52,9 @@ Surface actionable repository health drift once per hubnode session via a fast (
   - The helper is `src/jig/pages/tuneup.py`, which `rig`, `survey` and `status` may each call. On a job's branch it finds nothing, so no worker's loop runs it.
   - `status` has no `--json` and gets none. `rules-workflow.md` gains no net lines.
   - The hook lets an expired snooze stand, so an old date never blocks a config commit.
-  - The 200 ms smoke case times the helper alone, best of a few runs. The stray-docs signal took 13 ms on this repo.
+  - The 200 ms smoke case times the helper alone, in CPU time, best of a few runs. The stray-docs signal took 13 ms on this repo.
+- `Interpreted:` **Where the owner sees it** (the hubnode, 2026-12-29): "nobody sees a line the skill doesn't draw." `/jig:rig` draws whatever `jig rig` prints above its count first, as printed, and the hubnode's start passes on the line `jig status` printed.
+- `Interpreted:` **Holding the budget in a large repo** (the hubnode, 2026-12-29): `glob_re` caches every compiled glob with no limit, since a map may hold more than `re` keeps, and the smoke case measures CPU time, which another run's load doesn't change, over more than 512 globs.
 
 ## Done when
 
@@ -74,6 +76,8 @@ Surface actionable repository health drift once per hubnode session via a fast (
 - `jig`'s `rig`, `status`, `survey`, and config-hook modules (`plugin/templates/jig/jig.py` or post-`jig-modules` modules)
 - `plugin/templates/jig/process/rules/rules-workflow.md` (brief advisory note, no net lines)
 - `marketing/FEATURES.md`, `docs/commands.md`, `docs/interoperability.md` (it says jig doesn't read `tuneup_snooze_until`)
+- `src/jig/base/git.py` (`glob_re`'s cache), `src/jig/pages/checks.py` (`doc_homes`)
+- `plugin/skills/rig/SKILL.md`, `plugin/skills/hubnode/SKILL.md` (the owner sees the line)
 - `tests/` (smoke tests for tune-up advisory triggers and snooze validation)
 
 ## Alternatives considered

@@ -292,6 +292,8 @@ def is_main_worktree(root: Path) -> bool:
     return bool(own) and Path(own).resolve() == Path(shared).resolve()
 
 
+# With no limit: a map can hold more globs than re keeps compiled, and each pass over them would compile all again.
+@functools.lru_cache(maxsize=None)
 def glob_re(pattern: str) -> re.Pattern[str]:
     out, i = "", 0
     while i < len(pattern):
@@ -4341,7 +4343,8 @@ def doc_homes(root: Path, files: list[str], not_docs: list[str],
     registers += [f for f in files if f.endswith(".md") and Path(f).name.lower() == "decisions.md"
                   and not f.startswith(TOOL_DIRS) and f not in registers and rows_in(read(f), None)]
     # The hook judges a few files: only their folders are read for records.
-    near = files if only is None else [f for f in files if os.path.dirname(f) in {os.path.dirname(o) for o in only}]
+    folders = {os.path.dirname(o) for o in only or ()}
+    near = files if only is None else [f for f in files if os.path.dirname(f) in folders]
     registers += [f for d, info in record_folders(root, near, read).items()
                   for f in [*(x for _, x in info["records"]), *info["other"]]]
     deep = deep if isinstance(deep, dict) else {}
@@ -5956,8 +5959,9 @@ def tuneup_advisory(root: Path, board: "Board") -> dict | None:
     if long_rules:
         out.append(f"ruleset over {RULES_CAP} lines: {some(long_rules)}")
     endings, claimed = code_endings(data), system_code(data)
-    if long_files := [f for f in files if f.endswith(endings) and (is_code(f, endings) or matches(f, claimed))
-                      and too_long(root / f)]:
+    # The length first: it rules out nearly every file for less than matching one to a big map's globs costs.
+    if long_files := [f for f in files if f.endswith(endings) and too_long(root / f)
+                      and (is_code(f, endings) or matches(f, claimed))]:
         out.append(f"file over {LONG_FILE} lines: {some(long_files)}")
     deep = data.get("deep_subsystems") if isinstance(data.get("deep_subsystems"), dict) else {}
     answered = findings_record(data)

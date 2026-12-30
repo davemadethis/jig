@@ -9148,12 +9148,14 @@ msg="tuneup: 45 days since trunk's last commit is quiet, 46 is a trigger"
 tnage 45; expect_pass tnquiet
 tnage 46; expect_pass tnsay "Tune-up suggested: 1 trigger (46 days since a commit on main). Set"
 
-msg="tuneup: the helper alone takes under 200 ms over 600 files, the best of five runs"
-cd "$TN"; mkdir -p src/many docs/many; for n in $(seq 300); do printf 'z = 1\n%.0s' $(seq 60) > src/many/m$n.py; printf '# P\n\nwords\n' > docs/many/p$n.md; done; tnplain many
-o=$(python3 -c "import sys, time; sys.path.insert(0, '.jig'); import jig; from pathlib import Path
+msg="tuneup: the helper alone takes under 200 ms of CPU over 1,140 files and a map of 600 globs, the best of five runs"
+cd "$TN"; mkdir -p scripts/many docs/many; for n in $(seq 40); do cp src/long.py scripts/long$n.py; done; for n in $(seq 300); do printf 'z = 1\n%.0s' $(seq 400) > scripts/many/m$n.py; done; for n in $(seq 800); do printf '# P\n\nwords\n' > docs/many/p$n.md; done; tnplain many
+o=$(python3 -c "import os, sys; sys.path.insert(0, '.jig'); import jig; from pathlib import Path
 b, best = jig.Board.load(Path.cwd()), 9
+b.data['systems'] = {'many': {'code': [f'lib/g{i}/**' for i in range(600)]}}   # more than re keeps compiled
+cpu = lambda: sum(os.times()[:4])   # git's own time too; a busy machine changes the clock, not this
 for _ in range(5):
-    t = time.perf_counter(); got = jig.tuneup_advisory(Path.cwd(), b); best = min(best, time.perf_counter() - t)
+    t = cpu(); got = jig.tuneup_advisory(Path.cwd(), b); best = min(best, cpu() - t)
 assert got and best < 0.2, best
 print(round(best * 1000), 'ms')" 2>&1); rc=$?
 expect_pass test $rc = 0; [ $rc = 0 ] || echo "$o"

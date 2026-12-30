@@ -175,7 +175,8 @@ def doc_homes(root: Path, files: list[str], not_docs: list[str],
     registers += [f for f in files if f.endswith(".md") and Path(f).name.lower() == "decisions.md"
                   and not f.startswith(TOOL_DIRS) and f not in registers and rows_in(read(f), None)]
     # The hook judges a few files: only their folders are read for records.
-    near = files if only is None else [f for f in files if os.path.dirname(f) in {os.path.dirname(o) for o in only}]
+    folders = {os.path.dirname(o) for o in only or ()}
+    near = files if only is None else [f for f in files if os.path.dirname(f) in folders]
     registers += [f for d, info in record_folders(root, near, read).items()
                   for f in [*(x for _, x in info["records"]), *info["other"]]]
     deep = deep if isinstance(deep, dict) else {}
