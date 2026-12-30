@@ -21,7 +21,7 @@ from jig.family.family import family_loc, load_meta
 from jig.family.names import addressed_here, repo_ref, with_names
 from jig.items.items import (
     REPO_ITEM, after_names, after_refs, after_repos, after_strays, bare_path, header_list,
-    item_header, item_id_of, new_item_id, with_item_header)
+    is_spec, item_header, item_id_of, new_item_id, with_item_header)
 from jig.items.attachments import (
     attachment_links, attachments_clash, attachments_landing, attachments_of, feedback_dir, in_head,
     move_attachments, no_landing, orphan_attachments, read_staged, set_aside, staged_files)
@@ -35,7 +35,7 @@ from jig.roadmap.held import drop_entry, held_in_roadmap
 from jig.decisions.records import (
     IDEA_STATUS, RECORD_HEAD, read_record, record_files_in, record_shape, status_of)
 from jig.decisions.numbers import cite_numbers, give_numbers, write_decisions_index
-from jig.staging.items import follow_afters
+from jig.staging.items import afters_to_follow, follow_afters, refuse_unsaved
 
 
 def attachment_rules(staged: bool) -> list[str]:
@@ -321,6 +321,15 @@ def cmd_staging(root: Path, args) -> int:
         return 0
     if getattr(args, "reason", ""):
         die("--reason goes with drop", 2)
+    trunk_name, linked = Board.trunk_name(main_root()), not is_main_worktree(root)
+    was = item_header(read_text(path, errors="replace"))[0]
+    if linked and was.get("kind") == "spec" and was.get("change") == "new" and addressed_here(was.get("target", ""), root) \
+            and bare_path(to := was.get("destination", "")) and to.startswith(SPECS) and Path(to).name != path.name:
+        # Trunk may gain an item waiting on the name while this job is open, and its merge would
+        # leave that wait on nothing.
+        die(f"{path.name} would land as {Path(to).name}, and a job's worktree changes no name, since an item on "
+            f"{trunk_name} may wait on it: write `destination: {SPECS}{path.name}` in its header and resolve it here "
+            f"again, or resolve it now in the {trunk_name} checkout, commit it there and run `jig sync` here", 1)
     if not iid:
         # Staged where jig couldn't run, it has no id: it gets one as it is first tracked.
         iid = new_item_id()
@@ -358,22 +367,42 @@ def cmd_staging(root: Path, args) -> int:
         beside = beside or to
         if att and not beside:
             die(no_landing(path), 1)
-        if to and Path(to).name != path.name:
-            # The same item under another name: what waits on it by its file's name follows.
-            extra = list(extra or [])
-            for line in follow_afters(main_root() if held else root, [(iid, f"{STAGING}/{path.name}")], [to], [iid], extra):
-                print(line)
         if held:
             return finish_held(root, path, held, f"resolve {path.name}: {msg}" + ("" if to else f" ({iid})"), to=to,
                                beside=beside, extra=extra or [])
         if to:
             inside(to).parent.mkdir(parents=True, exist_ok=True)
             write_text(inside(to), read_text(path))
+            if linked:
+                # What waits on the file reads it here until the merge, from what the branch added.
+                git("add", "--", to, cwd=str(root), check=True)
         path.unlink()
         if att:
             move_attachments(root, att, attachments_landing(beside))
         print(f"resolved {path.name}: {msg}" + (f", {att.name}/ to {attachments_landing(beside)}/" if att else ""))
         return 0
+
+    def follow(to: str, new: str, carried: bool = False) -> list[str]:
+        """What waits on this file made to wait on the item at TO, whose id is NEW. A held file's
+        resolve commits what this wrote, so it refuses first where that would take another edit."""
+        changes, wrote = afters_to_follow([(iid, f"{STAGING}/{path.name}")], [to], [new], carried), []
+        if held:
+            refuse_unsaved(changes)
+        for line in follow_afters(changes, wrote):
+            print(line)
+        return wrote
+
+    def carried(by: str) -> int:
+        """Ended here, its work BY's: a spec that took it in is what each wait names next; a landed
+        note's work is done, and so is the wait."""
+        if linked:
+            die(f"{by} carries {path.name}, and a job's worktree ends no name, since an item on {trunk_name} may wait "
+                f"on it: once this job has merged, run `jig staging resolve {shell_word(path.name)}` in the "
+                f"{trunk_name} checkout", 1)
+        if att:
+            die(no_landing(path), 1)
+        extra = follow(by, item_id_of(read_text(inside(by))) or Path(by).name, carried=True) if is_spec(by) else []
+        return done(f"carried by {by}", extra=extra)
 
     def with_links(text: str, to: str) -> str:
         """TEXT, landing at TO, its links into the attachments pointing where they land."""
@@ -417,11 +446,11 @@ def cmd_staging(root: Path, args) -> int:
         if not names_it(dest):
             die(f"{'a spec update' if kind == 'spec' else 'a ' + kind.replace('feature-', '')} resolves into the spec it names: "
                 f"amend {dest} from it, naming {iid} in its `Source:` line, then resolve again", 1)
-        return done(f"carried by {dest}")
+        return carried(dest)
     if kind in ("user-story", "feature-request", "feedback") and (by := carrier_of(root, iid)):
         # A spec took it in, naming its id on a `Source:` line (one spec for several inputs, the
         # drafter's merge or `/jig:fix`'s group): it ends there, carried.
-        return done(f"carried by {by}")
+        return carried(by)
     if kind in ("user-story", "feature-request", "feedback", "spec"):
         # The same file becomes the spec: its id, and every wait on it, carry on.
         to = dest if kind == "spec" and bare_path(dest) and dest.startswith(SPECS) else f"{SPECS}{path.stem}.md"
@@ -429,8 +458,11 @@ def cmd_staging(root: Path, args) -> int:
             die(f"{to} exists: name the staged file for its own spec, or stage it as `change: update` "
                 "to the spec it changes", 1)
         text, filled = as_spec(root, with_item_header(read_text(path), {"id": iid, "destination": to}), path.stem)
-        write_text(path, with_links(text, to))
-        return done(f"moved to {to}, {iid} specced{filled}", to)
+        text = with_links(text, to)
+        # The same item under another name: what waits on it by its file's name follows.
+        extra = follow(to, iid) if Path(to).name != path.name else []
+        write_text(path, text)
+        return done(f"moved to {to}, {iid} specced{filled}", to, extra=extra)
     if kind in ("spec", "doc") and not bare_path(dest) or kind == "decisions" and re.search(r"[\s:,;]|^$", dest):
         die(f"destination {dest!r} isn't a path yet: find the page, put its path in the header, "
             "then resolve again", 1)

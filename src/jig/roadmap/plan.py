@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import functools
 import json
 import re
 import subprocess
@@ -18,7 +19,7 @@ from jig.board.board import Board, config_here, config_of, trunk_show
 from jig.family.family import family_loc, load_meta, load_para, meta_checkout, para_of
 from jig.items.items import (
     ITEM_ID, REPO_ITEM, after_file, after_names, after_refs, after_repos, header_list, is_item,
-    is_item_id, is_spec, item_header)
+    is_item_id, is_spec, item_header, item_id_of)
 from jig.items.attachments import staged_files
 from jig.pages.glossary import term_owners
 from jig.roadmap.states import Family, _FAMILIES, family, family_states, read_once, repo_states
@@ -211,24 +212,52 @@ def family_item_heads(snap: "Snapshot", fam: "Family | None") -> dict[str, tuple
     return out
 
 
+def pending_items() -> list[tuple[str, str]]:
+    """Each item file on this machine that trunk may not have yet, as (its name, its id): those in the
+    trunk checkout's staging and specs folders, and those an open job's worktree has added there since
+    its branch left trunk, committed or not. One the branch only kept is left out: trunk may have
+    closed it since."""
+    root = main_root()
+    board = Board.load(root, working_tree=True)
+    files = [p for d in (STAGING, SPECS) for p in (root / d).glob("*.md")]
+    for at in [root / board.worktree(job) for job in board.open_jobs()]:
+        if at.is_dir():
+            files += [at / f for f in git(
+                "-c", "core.quotePath=false", "diff", "--name-only", "--merge-base", "--no-renames", "--diff-filter=A",
+                board.trunk, "--", STAGING, SPECS, cwd=str(at)).splitlines() if is_item(f)]
+    return [(p.name, item_id_of(read_text(p, errors="replace"))) for p in files if p.is_file()]
+
+
 def waits_left(snap: "Snapshot", fam: "Family | None", phases: list[dict], items: list[dict]):
     """A reader of what an item still waits on by its own `after:`, given its header and its
-    repo's items: each wait as the roadmap refs it, or as written where the roadmap holds it
-    nowhere. PHASES and ITEMS are the roadmap's, with their states. Another repo's item frees its
-    wait only when done: one dropped there may be a move turned down, whose other end is deleted here."""
+    repo's items: each wait's key, as item_waits gives it, to the wait as the roadmap refs it, or
+    as written where the roadmap holds it nowhere. A name or an id trunk lacks still waits while
+    one of pending_items has it, for this repo's items alone: another's files are not here. PHASES
+    and ITEMS are the roadmap's, with their states. Another repo's item frees its wait only when
+    done: one dropped there may be a move turned down, whose other end is deleted here."""
     names = {p["name"] for p in phases}
     done = {p["name"] for p in phases if p.get("done") or p.get("state") == "done"} \
         | {s["id"] for p in phases for s in p["scopes"] if s["state"] == "done"}
     at = {h["entry"]: f"{s['id']}/{h['entry']}" for p in phases for s in p["scopes"] for h in s["entries"]}
     at.update({i["entry"]: i["id"] for i in items})
-    state_of = family_states(snap, fam)
+    state_of, here = family_states(snap, fam), item_heads(snap)
+    tracked, pending = {Path(f).name for f, _ in here.values()}, functools.cache(pending_items)
 
-    def left(head: dict, heads: dict) -> list[str]:
-        return list(dict.fromkeys(
-            at.get(k, n) for n, k in item_waits(head, names, heads)
-            if not (state_of(k) in ("done", "cancelled") if k not in names and is_item_id(k) else k in done)))
-    return lambda head, heads: left(head, heads) + [n for n in after_repos(head)
-                                                    if repo_item_state(n) != "done"]
+    def over(k: str, ours: bool) -> bool:
+        if k in names or not is_item_id(k):
+            return k in done
+        state = state_of(k)
+        # With no record of its end, an id trunk never had reads as cancelled.
+        return state == "done" or state == "cancelled" and not (
+            ours and k not in ended_items(snap) and k in {i for _, i in pending()})
+
+    def left(head: dict, heads: dict) -> dict[str, str]:
+        ours, waits = heads == here, item_waits(head, names, heads)
+        if ours and (gone := [n for n in after_names(head, names) if n not in tracked]):
+            waits += [(n, i or n) for n in gone for f, i in pending() if f == n and (not i or i != head.get("id"))]
+        return {k: at.get(k, n) for n, k in waits if not over(k, ours)} \
+            | {n: n for n in after_repos(head) if repo_item_state(n) != "done"}
+    return left
 
 
 def entry_path(entry: str, snap: "Snapshot | None" = None) -> str:

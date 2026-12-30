@@ -18,7 +18,7 @@ from jig.registry.names import REPO_TOKEN, token_names
 from jig.family.family import family_line, family_record
 from jig.family.names import addressed_here, with_names
 from jig.items.specs import spec_key, spec_name, touches_spans
-from jig.items.items import after_names, after_refs, after_repos, is_spec, item_id_of
+from jig.items.items import after_names, is_spec, item_id_of
 from jig.items.attachments import read_staged, staged_files
 from jig.systems.owners import allow_frozen, frozen_reached
 from jig.pages.homes import note_rows
@@ -364,12 +364,10 @@ def rig_state(root: Path, board: "Board") -> dict:
     names = entry_names(phases, listed)
     blocked_by = {s["id"]: s["waits"] for s in [x for p in phases for x in p["scopes"]] + listed
                   if s["state"] != "done" and s["waits"]}
-    # An item's own `after:` holds it too, as `jig open` reads it; a staged file's names of staged
-    # files are its deps already.
+    # An item's own `after:` holds it too, as `jig open` reads it.
     snap, fam = Snapshot(board.trunk), family(root, board.trunk)
-    left, heads, called = waits_left(snap, fam, phases, listed), item_heads(snap), {p["name"] for p in phases}
-    own = {i["path"]: left(heads.get(i["item"], ("", {}))[1] if i["kind"] == "spec" else
-                           {"after": ", ".join(after_refs(i.get("header", {}), called) + after_repos(i.get("header", {})))}, heads)
+    left, heads = waits_left(snap, fam, phases, listed), item_heads(snap)
+    own = {i["path"]: left(heads.get(i["item"], ("", {}))[1] if i["kind"] == "spec" else i.get("header", {}), heads)
            for i in items if i["kind"] != "next-step"}
     # A spec that opened as a job under another name is still the one an item builds after.
     job_of = {n: n for n in board.jobs}
@@ -378,17 +376,18 @@ def rig_state(root: Path, board: "Board") -> dict:
             job_of.setdefault(spec_name(j["spec"]), n)
     # An `after:` naming an item is a wait on that spec, staged file or job, as `Build after` is, so
     # a wave takes both in; one naming a scope or a phase stays its ref, which no wave holds.
-    by_item = {i["item"]: i["path"] for i in reversed(items) if i.get("item") and i["kind"] != "next-step"}
+    # An item with no id yet is keyed by its file's name, as the wait on it is.
+    by_item = {i.get("item") or Path(i["path"]).name: i["path"] for i in reversed(items) if i["kind"] != "next-step"}
     job_item = {iid: n for n, j in sorted(board.open_jobs().items())
                 for iid, (f, _) in heads.items() if j.get("spec") and f == spec_key(root, j["spec"])}
     for i in items:
-        mine = {w: w.rsplit("/", 1)[-1] for w in own.get(i["path"], [])}
+        mine = own.get(i["path"], {})
         i["deps"] = sorted({by_name[n]["path"] for n in i["after"] if n in by_name and by_name[n] is not i}
-                           | {by_item[k] for k in mine.values() if k in by_item and by_item[k] != i["path"]})
+                           | {by_item[k] for k in mine if k in by_item and by_item[k] != i["path"]})
         i["waits_on"] = sorted({f"job {job_of[n]}" for n in i["after"] if n in job_of and n not in by_name}
                                | set(i.pop("covered", [])) | set(i.pop("blocked", []))
                                | {r for sc in i["scopes"] for r in blocked_by.get(sc, [])}
-                               | {f"job {job_item[k]}" if k in job_item else w for w, k in mine.items() if k not in by_item})
+                               | {f"job {job_item[k]}" if k in job_item else w for k, w in mine.items() if k not in by_item})
     # A dependency cycle never opens on its own: it waits on the owner to break it.
     deps = {i["path"]: i["deps"] for i in items}
     cycles: set[tuple[str, ...]] = set()

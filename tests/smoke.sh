@@ -5587,10 +5587,11 @@ out=$($J open jb --spec $S/b.md 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qx \"  Widget alpha/host/host, by its own .after:.\" && echo \"\$0\" | grep -qx \"  Widget alpha/ui, by scope Widget beta/b's .after.\" && echo \"\$0\" | grep -qx \"  Widget alpha/k, by phase Widget beta's .after.\" && echo \"\$0\" | grep -q '^  other:01KCZZ0000000000000000NEW0, by its own .after:.: other is not reached' && git diff --quiet && ! git rev-parse -q --verify jb" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
 msg="waits: a draft job on a waiting spec opens"
 expect_pass sh -c "$J open jd --draft --spec $S/b.md >/dev/null 2>&1 && git rev-parse -q --verify jd >/dev/null"
-msg="waits: staging resolve in a job's worktree carries the wait there, and changes nothing on trunk"
-JD=$(git worktree list --porcelain | sed -n 's/^worktree \(.*\/jd\)$/\1/p'); stage foo.md this spec new $S/bar.md && inum .jig/project/staging/foo.md
-(cd "$JD" && iafter $S/b.md foo.md && $J staging resolve foo.md) >/dev/null 2>&1
-expect_pass sh -c "grep -qx 'after: bar.md' '$JD/$S/b.md' && git diff --quiet HEAD -- $S"
+msg="waits: staging resolve renaming a file in a job's worktree is refused with nothing written, naming both ways on"
+JD=$(git worktree list --porcelain | sed -n 's/^worktree \(.*\/jd\)$/\1/p'); stage foo.md this spec new $S/bar.md && sed -i.bak '/^id: /d' .jig/project/staging/foo.md && rm .jig/project/staging/foo.md.bak; was=$(shasum < .jig/project/staging/foo.md)
+out=$(cd "$JD" && $J staging resolve foo.md 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'write .destination: $S/foo.md. in its header' && echo \"\$0\" | grep -q 'resolve it now in the main checkout, commit it there and run .jig sync. here' && test \"\$(shasum < .jig/project/staging/foo.md)\" = '$was' && test -z \"\$(git -C '$JD' status --porcelain)\" && git diff --quiet HEAD -- $S" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
+rm -f .jig/project/staging/foo.md
 git worktree remove --force "$JD"; git branch -qD jd; git reset -q --hard
 iafter $S/b.md host.md && git add -A && git commit -qm 'b, no other repo'
 msg="waits: adopting a branch that alone has the spec reads its waits from the branch"
@@ -5621,6 +5622,60 @@ rsolo h1; rsolo h3; out=$($J open jh --spec $S/loose.md 2>&1); r1=$?; $J open jh
 expect_pass sh -c "test $r1 != 0 && echo \"\$0\" | grep -qx '  Widget alpha/host, by its own .after:.' && test $r2 = 0" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
 git add -A; git commit -qm 'open jh2'; rm -rf .git/jig/worktrees/jh2; git worktree prune; python3 -c "import json; json.dump({}, open('.jig/project/jobs.json', 'w'))"; git add -A; git commit -qm 'close jh2'; rsolo host2
 expect_pass sh -c "! $J roadmap | grep -q 'loose.*after Widget alpha/host' && $J open jh --spec $S/loose.md"; [ "$fail" = 0 ] || { $J roadmap; $J open jh --spec $S/loose.md; }
+# A wait on a file or an id trunk lacks holds until its spec is built, and `jig open`, `jig rig` and `jig roadmap` say the same.
+ranew hold; G=.jig/project/staging; mkdir -p $S $G
+printf '%s\n' '{"products": [], "phases": [{"name": "alpha", "scopes": [{"id": "a", "text": "a"}]}], "no_phase": []}' > .jig/project/roadmap.json
+for n in w x w2 w3 w4 c c2; do rspec $n alpha/a; done; git add -A && git commit -qm specs
+stage first.md this spec new $S/first.md && iafter $S/w.md first.md && git commit -qam 'w waits'
+# holdsw <what rig names>: all three show w waiting on first.md.
+holdsw() { out=$($J open jw --spec $S/w.md 2>&1); rc=$?; r1=$($J rig); r2=$($J roadmap)
+  expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qx '  first.md, by its own .after:.' && echo \"\$1\" | sed -n '/^Waiting on:/,/^\$/p' | grep -qx '  spec    $S/w.md  waits on $1' && echo \"\$2\" | grep -q '1. w  specced  after first.md\$'" "$out" "$r1" "$r2"; [ "$fail" = 0 ] || printf '      got: %s\n%s\n%s\n' "$out" "$r1" "$r2"; }
+msg="waits: on an unheld staged file, jig open, rig and roadmap show it alike"; holdsw "staged $G/first.md"
+$J open d --draft >/dev/null 2>&1; git add -A; git commit -qm 'open d'; D=.git/jig/worktrees/d
+msg="waits: a draft job that resolved the file and hasn't committed it holds the wait"
+(cd $D && $J staging resolve first.md) >/dev/null 2>&1; holdsw first.md
+msg="waits: the draft's commit holds the wait"
+expect_pass sh -c "test ! -e $G/first.md && git -C $D commit -qm draft"; holdsw first.md
+msg="waits: the draft synced with trunk holds the wait"
+printf 'y\n' >> docs/x.md && git commit -qam more; expect_pass sh -c "cd $D && $J sync >/dev/null 2>&1 && git merge-base --is-ancestor main HEAD"; holdsw first.md
+msg="waits: once the draft merges, the wait is on the spec"
+(cd $D && $J reviewed) >/dev/null 2>&1; expect_pass sh -c "$J merge d >/dev/null 2>&1 && git cat-file -e HEAD:$S/first.md"
+out=$($J open jw --spec $S/w.md 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qx '  first.md, by its own .after:.' && $J rig | grep -qx '    spec    $S/w.md  (after $S/first.md)' && $J roadmap | grep -q '1. w  specced  after first.md\$'" "$out"
+msg="waits: with that spec built and closed and a job opened before that still open, jig open opens what waited"
+$J open old >/dev/null 2>&1; git add -A; git commit -qm 'open old'; rsolo first; $J rig --close >/dev/null 2>&1
+expect_pass sh -c "test ! -e $S/first.md && test -e .git/jig/worktrees/old/$S/first.md && $J open jw --spec $S/w.md >/dev/null 2>&1"; git add -A; git commit -qm 'open jw'
+msg="waits: by the id of an untracked staged file, jig open refuses, and opens once the file is dropped"
+stage one.md this spec new $S/one.md; ONE=$(idof $G/one.md); iafter $S/x.md "$ONE"
+out=$($J open jx --spec $S/x.md 2>&1); rc=$?; $J staging drop one.md >/dev/null
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qx '  $ONE, by its own .after:.' && $J open jx --spec $S/x.md >/dev/null 2>&1" "$out"; git checkout -q -- $S/x.md; git add -A; git commit -qm 'open jx'
+# A spec that takes a file in is what each wait on the file names next.
+stage q.md this feature-request new $S/q.md 'q\n'; Q=$(idof $G/q.md); CI=$(idof $S/c.md)
+sed -i.bak "s/^Source: smoke/Source: smoke, $Q/" $S/c.md && rm $S/c.md.bak && iafter $S/c.md q.md && iafter $S/w2.md 'q.md, gone.md' && git commit -qam 'w2 and c wait' && iafter $S/w3.md "$Q"
+msg="waits: staging resolve of a carried file in a job's worktree is refused, naming where and when to resolve it"
+(cd .git/jig/worktrees/old && git merge -q main) >/dev/null 2>&1; out=$(cd .git/jig/worktrees/old && $J staging resolve q.md 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && test -f $G/q.md && echo \"\$0\" | grep -q '$S/c.md carries q.md.*once this job has merged, run .jig staging resolve q.md. in the main checkout'" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
+msg="waits: a file carried by a spec: each wait on it, by name or id, is on that spec, which drops its own"
+out=$($J staging resolve q.md 2>&1)
+expect_pass sh -c "grep -qx 'after: c.md, gone.md' $S/w2.md && grep -qx 'after: $CI' $S/w3.md && ! grep -q '^after:' $S/c.md && test ! -e $G/q.md && git add -A && git commit -qm carried"; [ "$fail" = 0 ] || { echo "$out"; head -9 $S/w2.md $S/w3.md $S/c.md; }
+msg="waits: jig open refuses what waited until the carrier is done, then opens it"
+out=$($J open j2 --spec $S/w2.md 2>&1); rc=$?; rsolo c
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qx '  alpha/a/c, by its own .after:.' && $J open j2 --spec $S/w2.md >/dev/null 2>&1" "$out"; [ "$fail" = 0 ] || echo "      got: $out"; git add -A; git commit -qm 'open j2'
+msg="waits: a carrier that waits on the waiting item is a ring, refused at commit, naming both"
+stage q2.md this feature-request new $S/q2.md 'q\n'; sed -i.bak "s/^Source: smoke/Source: smoke, $(idof $G/q2.md)/" $S/c2.md && rm $S/c2.md.bak && iafter $S/c2.md w4.md && iafter $S/w4.md q2.md && git commit -qam 'c2 after w4'
+$J staging resolve q2.md >/dev/null 2>&1; git add -A; out=$(git commit -qm ring 2>&1); rc=$?; git reset -q --hard
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'a ring: alpha/a/$(idof $S/c2.md), alpha/a/$(idof $S/w4.md) wait on each other\|a ring: alpha/a/$(idof $S/w4.md), alpha/a/$(idof $S/c2.md) wait on each other'" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
+# A commit that names whole files takes no unrelated edit with it.
+stage h.md this spec new $S/h2.md && $J roadmap hold alpha/a $G/h.md >/dev/null 2>&1; rspec s alpha/a; rspec s2 alpha/a; iafter $S/w4.md 'h.md, s.md, s2.md'; git add -A; git commit -qm 'w4 waits on three'
+printf 'unrelated\n' >> $S/w4.md; for n in n1 n2 n3; do printf '# %s\n\nSource: smoke\n\n## Intent\nx\n' $n > $S/$n.md; done
+all() { { git rev-parse HEAD; git status --porcelain; cat $S/*.md $G/*.md .jig/project/roadmap.json; } | shasum; }; was=$(all)
+for c in "staging resolve h.md" "item split $(idof $S/s.md) --into $S/n1.md $S/n2.md" "item join $(idof $S/s.md) $(idof $S/s2.md) --into $S/n3.md"; do
+  msg="waits: jig ${c%% *} $(echo "$c" | cut -d' ' -f2) refuses while an item it would rewrite has uncommitted changes, naming it, and writes nothing"
+  out=$($J $c 2>&1); rc=$?
+  expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '$S/w4.md has uncommitted changes' && test '$(all)' = '$was'" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
+done
+git checkout -q -- $S/w4.md; msg="waits: with that edit gone, the held resolve commits the wait's new name"
+expect_pass sh -c "$J staging resolve h.md >/dev/null 2>&1 && git show HEAD:$S/w4.md | grep -qx 'after: h2.md, s.md, s2.md'"
 # (after …) and (needed by …) end a scope in either order: neither hides the other as text.
 for order in '(after alpha/b) (needed by beta/c)' '(needed by beta/c) (after alpha/b)'; do
   ordn=$(( ${ordn:-0} + 1 )); ranew "ord$ordn"
@@ -8933,6 +8988,21 @@ msg="wave plan: a wait an after: header makes is judged as a Build after line's 
 expect_pass sh -c "$J wave plan one/b | grep -q 'b5 builds after b1, but their Touches don.t meet'"
 msg="open --dry-run: a waiting spec is named with each wait jig open refuses it for"
 expect_pass sh -c "$J open --dry-run .jig/project/specs/b5.md .jig/project/specs/b1.md | grep -qx 'b5 waits, so .jig open. refuses it: one/b/b1, by its own .after:.' && ! $J open b5 --spec .jig/project/specs/b5.md >/dev/null 2>&1"
+msg="rig: a staged file waiting by its id on another untracked one goes after it, not among what can start"
+RI="$T/rigid"; pcnew "$RI" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board && mkdir -p .jig/project/specs .jig/project/staging
+rstage first.md app/x.ts && inum .jig/project/staging/first.md && rstage second.md lib/y.ts "$(idof .jig/project/staging/first.md)"
+for f in first second; do printf '{"call": "ready"}' | $J rig --store-put .jig/project/staging/$f.md >/dev/null; done
+expect_pass rstate "a, b = (i['.jig/project/staging/%s.md' % n] for n in ('first', 'second')); assert a['opens'] == 'now' and b['opens'] == 'after' and a['group'] == b['group'] and b['deps'] == [a['path']], b"
+rm .jig/project/staging/first.md .jig/project/staging/second.md
+msg="rig: a spec waiting on another by its file's name shows that spec, as by its id, and a wave takes both"
+rspec c1 m/1.txt && rspec c2 m/2.txt && python3 -c "p='.jig/project/specs/c2.md'; s=open(p).read(); open(p,'w').write(s.replace('\nsource:', '\nafter: c1.md\nsource:', 1))"
+printf '%s\n' "{\"products\": [], \"phases\": [{\"name\": \"one\", \"scopes\": [{\"id\": \"panel\", \"text\": \"p\", \"entries\": [\"$(idof .jig/project/specs/c2.md)\"]}]}], \"no_phase\": []}" > .jig/project/roadmap.json && git add -A && git commit -qm c
+expect_pass rstate "c = i['.jig/project/specs/c2.md']; assert c['deps'] == ['.jig/project/specs/c1.md'] and c['opens'] == 'after' and c['waits_on'] == [], c"
+$J roadmap hold one/panel .jig/project/specs/c1.md >/dev/null 2>&1 && git commit -qam both
+expect_pass rstate "assert [sorted(w['specs']) for w in d['waves']] == [['.jig/project/specs/c1.md', '.jig/project/specs/c2.md']], d['waves']"
+msg="rig: with that spec an open job, the wait by its file's name shows the job"
+$J open jc --spec .jig/project/specs/c1.md >/dev/null 2>&1; git add -A; git commit -qm jc
+expect_pass rstate "c = i['.jig/project/specs/c2.md']; assert c['waits_on'] == ['job jc'], c"
 }
 
 # ---------------------------------------------------------------- a wave's plan, worked out before its jobs open
@@ -11682,6 +11752,10 @@ msg="items: the hook refuses an item whose header holds a block list, naming its
 printf -- '---\nid: 01KCZZ0000000000000000NEW0\nkind: spec\ntarget: this\nchange: new\ndestination: .jig/project/specs/a.md\nsource: smoke\nafter:\n- b.md\n---\n# a\n' > .jig/project/specs/a.md && git add -A
 out=$(git commit -qm "spec a" 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'specs/a.md: after: isn.t on one line: write \`a, b\` on one line'" "$out"
+msg="items: jig item id on a header whose after: is written twice leaves both lines, and the commit is refused"
+printf -- '---\nkind: spec\ntarget: this\nchange: new\ndestination: .jig/project/specs/a.md\nsource: smoke\nafter: gone.md\nafter: app:01KCZZ0000000000000000NEW0, r.md\n---\n# a\n' > .jig/project/specs/a.md && $J item id .jig/project/specs/a.md >/dev/null; git add -A
+out=$(git commit -qm "spec a" 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'specs/a.md: after: isn.t on one line' && grep -qx 'after: gone.md' .jig/project/specs/a.md && grep -qx 'after: app:01KCZZ0000000000000000NEW0, r.md' .jig/project/specs/a.md && grep -q '^id: 0' .jig/project/specs/a.md" "$out"; [ "$fail" = 0 ] || cat .jig/project/specs/a.md
 git reset -q; ispec a; ispec b
 msg="items: jig item id gives each a ULID, two in a row differing, none naming the repo, writing the spec's header"
 out=$($J item id .jig/project/specs/a.md .jig/project/specs/b.md 2>&1); A=$(idof .jig/project/specs/a.md); B=$(idof .jig/project/specs/b.md)

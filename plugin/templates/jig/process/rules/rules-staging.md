@@ -96,11 +96,12 @@ A batch whose files depend on each other says so in each file's optional `after:
 staged file names it waits for (`a` reads as `a.md`). The same line may name what the work waits on in the
 plan, a roadmap ref, an item's id or another repo's item, `<repo>:<item id>` (`rules-roadmap.md`, Dependencies): `resolve` lands the file all the same, and
 `jig open` refuses its spec until each is done. A name that is a phase's is the phase: write `alpha.md` for a
-file so named. A file's name stops waiting once no item has it: a `resolve` that renames the file, a split and a join
-rewrite it, a rename by hand doesn't, nor does a spec taking the file in, so name the item's id where one may come. An entry that holds a space and names no phase or ref is refused,
+file so named. A `resolve` that renames the file, a split and a join rewrite its name in each `after:`; a rename by
+hand doesn't. A spec taking the file in is what the wait names next. A job's worktree changes no name:
+`resolve` there refuses a rename and a carried file, naming the way on. An entry that holds a space and names no phase or ref is refused,
 and on trunk so is a new name with no `.md` that no item or staged file has: write one that is gone as `a.md`. `jig staging` lists files so each comes after
 those it names (name order otherwise), and fails on a cycle, naming its members and the files that
-wait on it. A waited-for file that isn't staged is gone: resolved, dropped or forwarded. `resolve`
+wait on it. A waited-for file is gone once no trunk item or folder has it and no open job has added it. `resolve`
 refuses a file while one it waits for is still staged, naming the cycle if there is one.
 `jig staging check <file>…` checks a batch's headers before it is staged, from outside any repo,
 and fails on an unknown kind, a missing key, a destination outside the target (absolute, or

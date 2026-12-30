@@ -2404,7 +2404,8 @@ def item_id_of(text: str) -> str:
 
 def with_item_header(text: str, updates: dict) -> str:
     """TEXT with UPDATES set in its header, `id` first, other keys in place; a text with no header
-    gets one. A key set to None is removed."""
+    gets one. A key set to None is removed. What a key holds over more lines is written back as
+    item_header read it, a second line of the key's own as one, for split_values to refuse still."""
     head, body, had = item_header(text)
     keys = list(head)
     for k, v in updates.items():
@@ -2415,7 +2416,11 @@ def with_item_header(text: str, updates: dict) -> str:
             if k not in keys:
                 keys.append(k)
     order = (["id"] if "id" in head else []) + [k for k in keys if k != "id" and k in head]
-    return "---\n" + "".join(f"{k}: {head[k]}\n" for k in order) + "---\n" + (body if had else text)
+    lines = []
+    for k in order:
+        first, *more = head[k].split("\n")
+        lines += [f"{k}: {first}", *(x if re.match(r"[\s-]", x) else f"{k}: {x}" for x in more)]
+    return "---\n" + "".join(f"{x}\n" for x in lines) + "---\n" + (body if had else text)
 
 
 def spec_item_defaults(path: str, text: str) -> dict:
@@ -6064,24 +6069,52 @@ def family_item_heads(snap: "Snapshot", fam: "Family | None") -> dict[str, tuple
     return out
 
 
+def pending_items() -> list[tuple[str, str]]:
+    """Each item file on this machine that trunk may not have yet, as (its name, its id): those in the
+    trunk checkout's staging and specs folders, and those an open job's worktree has added there since
+    its branch left trunk, committed or not. One the branch only kept is left out: trunk may have
+    closed it since."""
+    root = main_root()
+    board = Board.load(root, working_tree=True)
+    files = [p for d in (STAGING, SPECS) for p in (root / d).glob("*.md")]
+    for at in [root / board.worktree(job) for job in board.open_jobs()]:
+        if at.is_dir():
+            files += [at / f for f in git(
+                "-c", "core.quotePath=false", "diff", "--name-only", "--merge-base", "--no-renames", "--diff-filter=A",
+                board.trunk, "--", STAGING, SPECS, cwd=str(at)).splitlines() if is_item(f)]
+    return [(p.name, item_id_of(read_text(p, errors="replace"))) for p in files if p.is_file()]
+
+
 def waits_left(snap: "Snapshot", fam: "Family | None", phases: list[dict], items: list[dict]):
     """A reader of what an item still waits on by its own `after:`, given its header and its
-    repo's items: each wait as the roadmap refs it, or as written where the roadmap holds it
-    nowhere. PHASES and ITEMS are the roadmap's, with their states. Another repo's item frees its
-    wait only when done: one dropped there may be a move turned down, whose other end is deleted here."""
+    repo's items: each wait's key, as item_waits gives it, to the wait as the roadmap refs it, or
+    as written where the roadmap holds it nowhere. A name or an id trunk lacks still waits while
+    one of pending_items has it, for this repo's items alone: another's files are not here. PHASES
+    and ITEMS are the roadmap's, with their states. Another repo's item frees its wait only when
+    done: one dropped there may be a move turned down, whose other end is deleted here."""
     names = {p["name"] for p in phases}
     done = {p["name"] for p in phases if p.get("done") or p.get("state") == "done"} \
         | {s["id"] for p in phases for s in p["scopes"] if s["state"] == "done"}
     at = {h["entry"]: f"{s['id']}/{h['entry']}" for p in phases for s in p["scopes"] for h in s["entries"]}
     at.update({i["entry"]: i["id"] for i in items})
-    state_of = family_states(snap, fam)
+    state_of, here = family_states(snap, fam), item_heads(snap)
+    tracked, pending = {Path(f).name for f, _ in here.values()}, functools.cache(pending_items)
 
-    def left(head: dict, heads: dict) -> list[str]:
-        return list(dict.fromkeys(
-            at.get(k, n) for n, k in item_waits(head, names, heads)
-            if not (state_of(k) in ("done", "cancelled") if k not in names and is_item_id(k) else k in done)))
-    return lambda head, heads: left(head, heads) + [n for n in after_repos(head)
-                                                    if repo_item_state(n) != "done"]
+    def over(k: str, ours: bool) -> bool:
+        if k in names or not is_item_id(k):
+            return k in done
+        state = state_of(k)
+        # With no record of its end, an id trunk never had reads as cancelled.
+        return state == "done" or state == "cancelled" and not (
+            ours and k not in ended_items(snap) and k in {i for _, i in pending()})
+
+    def left(head: dict, heads: dict) -> dict[str, str]:
+        ours, waits = heads == here, item_waits(head, names, heads)
+        if ours and (gone := [n for n in after_names(head, names) if n not in tracked]):
+            waits += [(n, i or n) for n in gone for f, i in pending() if f == n and (not i or i != head.get("id"))]
+        return {k: at.get(k, n) for n, k in waits if not over(k, ours)} \
+            | {n: n for n in after_repos(head) if repo_item_state(n) != "done"}
+    return left
 
 
 def entry_path(entry: str, snap: "Snapshot | None" = None) -> str:
@@ -6739,15 +6772,11 @@ def spec_waits(board: "Board", text: str) -> list[str]:
     snap, fam = Snapshot(board.trunk), family(main_root(), board.trunk)
     phases, items = roadmap_full(snap, fam) or ([], [])
     called = entry_names(phases, items)
-    out = {r: "its own `after:`" for r in waits_left(snap, fam, phases, items)(head, item_heads(snap))}
+    out = {r: "its own `after:`" for r in waits_left(snap, fam, phases, items)(head, item_heads(snap)).values()}
     for n in [n for n in after_repos(head) if n in out]:
         repo, state = n.partition(":")[0], repo_item_state(n)
         out[n] += f": {repo} is not reached, as `jig repos` lists no checkout of it here" if state == "not reached" \
             else f": {state} in {repo}"
-    # An unheld staged file is on no trunk: the folder says it is still to do.
-    tracked = {Path(f).name for f, _ in item_heads(snap).values()}
-    out.update({n: "its own `after:`" for n in after_names(head, {p["name"] for p in phases})
-                if n not in tracked and (main_root() / STAGING / n).is_file()})
     for p in phases:
         for s in p["scopes"]:
             if head.get("id") in [h["entry"] for h in s["entries"]]:
@@ -7190,7 +7219,7 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
     for h in [h for p in phases + [lp] for s in p["scopes"] for h in s["entries"]
               if h["entry"] in heads and h["state"] not in ("done", "cancelled")]:
         if waits := left(*heads[h["entry"]][1:]):
-            h["waits"] = waits
+            h["waits"] = list(dict.fromkeys(waits.values()))
     for s in lp["scopes"]:
         s["after"] = s["waits"] = s["entries"][0].get("waits", [])
     lp.pop("done", None)
@@ -11232,6 +11261,7 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
     key = "split-from" if verb == "split" else "joined-from"
     came = ", ".join(i for i, _ in olds)
     was, phases = [item_header(read_text(root / f))[0] for _, f in olds], plan_phases(root)
+    refuse_unsaved([c for c in afters_to_follow(olds, news, ["new"] * len(news)) if c[0] not in news])
     for f in news:
         text = read_text(root / f)
         head = item_header(text)[0]
@@ -11258,7 +11288,7 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
         for old, _ in olds:
             said += follow_ends(data, old, new_ids)
     paths = []
-    said += follow_afters(root, olds, news, new_ids, paths)
+    said += follow_afters(afters_to_follow(olds, news, new_ids), paths)
     for _, f in olds:
         if git("ls-files", "--", f):
             git("rm", "-q", "-f", "--", f, check=True)
@@ -11300,37 +11330,56 @@ def wait_names(entry: str, items: list[tuple[str, str]], phases) -> str:
     return "file" if after_file(entry, phases) and name in {Path(f).name for _, f in items} else ""
 
 
-def follow_afters(root: Path, olds: list[tuple[str, str]], news: list[str], new_ids: list[str],
-                  paths: list[str]) -> list[str]:
-    """Each other item's `after:` naming an old item, by its id or its file's name, made to name
-    each new one, as follow_ends does the roadmap's waits. The tracked files changed are staged and
-    added to PATHS. Returns what changed."""
-    said = []
-    phases, main = plan_phases(root), main_root()
-    files = {p.relative_to(root).as_posix(): p for d in (STAGING, SPECS) for p in (root / d).glob("*.md")}
-    # An untracked staged file is in the main checkout alone; what a job tracks changes in its own.
-    files.update({r: p for p in (main / STAGING).glob("*.md")
-                  if (r := p.relative_to(main).as_posix()) not in files and not git("ls-files", "--", r, cwd=str(main))})
-    for rel, f in sorted(files.items()):
-        text = read_text(f)
-        if rel in {o for _, o in olds} or not (was := header_list(item_header(text)[0].get("after"))):
+def afters_to_follow(olds: list[tuple[str, str]], news: list[str], new_ids: list[str],
+                     carried: bool = False) -> list[tuple[str, list[str]]]:
+    """Each other item whose `after:` names an old item, by its id or its file's name, as (its path,
+    the entries it should have): each new one named the same way, as follow_ends does the roadmap's
+    waits. CARRIED: the new one is a spec already there that took the old one in, so it stands in
+    none of the old one's places on the roadmap, and it never waits on itself."""
+    out = []
+    root = main_root()
+    phases = plan_phases(root)
+    for p in sorted(p for d in (STAGING, SPECS) for p in (root / d).glob("*.md")):
+        rel = p.relative_to(root).as_posix()
+        if rel in {o for _, o in olds} or not (was := header_list(item_header(read_text(p))[0].get("after"))):
             continue
         now: list[str] = []
         for n in was:
             at, sep, _ = n.rpartition("/")
-            if (by := wait_names(n, olds, phases)) == "id":
-                now += [f"{at}{sep}{i}" for i in new_ids]
+            by = wait_names(n, olds, phases)
+            if by and carried and rel in news:
+                continue
+            if by == "id":
+                now += new_ids if carried else [f"{at}{sep}{i}" for i in new_ids]
             elif by:
                 now += [Path(x).name for x in news]
             else:
                 now.append(n)
         now = list(dict.fromkeys(now))
         if now != was:
-            write_text(f, with_item_header(text, {"after": ", ".join(now)}))
-            if git("ls-files", "--", rel):
-                git("add", "--", rel, check=True)
-                paths.append(rel)
-            said.append(f"{rel} waits on {', '.join(now)}")
+            out.append((rel, now))
+    return out
+
+
+def refuse_unsaved(changes: list[tuple[str, list[str]]]) -> None:
+    """Refuse before CHANGES (afters_to_follow's) go into a commit that names whole files: an
+    unrelated edit in one would go in with them."""
+    if unsaved := [rel for rel, _ in changes if git("status", "--porcelain", "--untracked-files=no", "--", rel)]:
+        die(f"{', '.join(unsaved)} ha{'s' if len(unsaved) == 1 else 've'} uncommitted changes, and this commit would "
+            "rewrite the `after:` there: commit or discard them first", 1)
+
+
+def follow_afters(changes: list[tuple[str, list[str]]], paths: list[str]) -> list[str]:
+    """CHANGES (afters_to_follow's) written, an item left with no wait losing its `after:` line. The
+    tracked files changed are staged and added to PATHS. Returns what changed."""
+    said = []
+    for rel, now in changes:
+        f = main_root() / rel
+        write_text(f, with_item_header(read_text(f), {"after": ", ".join(now) or None}))
+        if git("ls-files", "--", rel):
+            git("add", "--", rel, check=True)
+            paths.append(rel)
+        said.append(f"{rel} waits on {', '.join(now) or 'nothing now'}")
     return said
 
 
@@ -11620,6 +11669,15 @@ def cmd_staging(root: Path, args) -> int:
         return 0
     if getattr(args, "reason", ""):
         die("--reason goes with drop", 2)
+    trunk_name, linked = Board.trunk_name(main_root()), not is_main_worktree(root)
+    was = item_header(read_text(path, errors="replace"))[0]
+    if linked and was.get("kind") == "spec" and was.get("change") == "new" and addressed_here(was.get("target", ""), root) \
+            and bare_path(to := was.get("destination", "")) and to.startswith(SPECS) and Path(to).name != path.name:
+        # Trunk may gain an item waiting on the name while this job is open, and its merge would
+        # leave that wait on nothing.
+        die(f"{path.name} would land as {Path(to).name}, and a job's worktree changes no name, since an item on "
+            f"{trunk_name} may wait on it: write `destination: {SPECS}{path.name}` in its header and resolve it here "
+            f"again, or resolve it now in the {trunk_name} checkout, commit it there and run `jig sync` here", 1)
     if not iid:
         # Staged where jig couldn't run, it has no id: it gets one as it is first tracked.
         iid = new_item_id()
@@ -11657,22 +11715,42 @@ def cmd_staging(root: Path, args) -> int:
         beside = beside or to
         if att and not beside:
             die(no_landing(path), 1)
-        if to and Path(to).name != path.name:
-            # The same item under another name: what waits on it by its file's name follows.
-            extra = list(extra or [])
-            for line in follow_afters(main_root() if held else root, [(iid, f"{STAGING}/{path.name}")], [to], [iid], extra):
-                print(line)
         if held:
             return finish_held(root, path, held, f"resolve {path.name}: {msg}" + ("" if to else f" ({iid})"), to=to,
                                beside=beside, extra=extra or [])
         if to:
             inside(to).parent.mkdir(parents=True, exist_ok=True)
             write_text(inside(to), read_text(path))
+            if linked:
+                # What waits on the file reads it here until the merge, from what the branch added.
+                git("add", "--", to, cwd=str(root), check=True)
         path.unlink()
         if att:
             move_attachments(root, att, attachments_landing(beside))
         print(f"resolved {path.name}: {msg}" + (f", {att.name}/ to {attachments_landing(beside)}/" if att else ""))
         return 0
+
+    def follow(to: str, new: str, carried: bool = False) -> list[str]:
+        """What waits on this file made to wait on the item at TO, whose id is NEW. A held file's
+        resolve commits what this wrote, so it refuses first where that would take another edit."""
+        changes, wrote = afters_to_follow([(iid, f"{STAGING}/{path.name}")], [to], [new], carried), []
+        if held:
+            refuse_unsaved(changes)
+        for line in follow_afters(changes, wrote):
+            print(line)
+        return wrote
+
+    def carried(by: str) -> int:
+        """Ended here, its work BY's: a spec that took it in is what each wait names next; a landed
+        note's work is done, and so is the wait."""
+        if linked:
+            die(f"{by} carries {path.name}, and a job's worktree ends no name, since an item on {trunk_name} may wait "
+                f"on it: once this job has merged, run `jig staging resolve {shell_word(path.name)}` in the "
+                f"{trunk_name} checkout", 1)
+        if att:
+            die(no_landing(path), 1)
+        extra = follow(by, item_id_of(read_text(inside(by))) or Path(by).name, carried=True) if is_spec(by) else []
+        return done(f"carried by {by}", extra=extra)
 
     def with_links(text: str, to: str) -> str:
         """TEXT, landing at TO, its links into the attachments pointing where they land."""
@@ -11716,11 +11794,11 @@ def cmd_staging(root: Path, args) -> int:
         if not names_it(dest):
             die(f"{'a spec update' if kind == 'spec' else 'a ' + kind.replace('feature-', '')} resolves into the spec it names: "
                 f"amend {dest} from it, naming {iid} in its `Source:` line, then resolve again", 1)
-        return done(f"carried by {dest}")
+        return carried(dest)
     if kind in ("user-story", "feature-request", "feedback") and (by := carrier_of(root, iid)):
         # A spec took it in, naming its id on a `Source:` line (one spec for several inputs, the
         # drafter's merge or `/jig:fix`'s group): it ends there, carried.
-        return done(f"carried by {by}")
+        return carried(by)
     if kind in ("user-story", "feature-request", "feedback", "spec"):
         # The same file becomes the spec: its id, and every wait on it, carry on.
         to = dest if kind == "spec" and bare_path(dest) and dest.startswith(SPECS) else f"{SPECS}{path.stem}.md"
@@ -11728,8 +11806,11 @@ def cmd_staging(root: Path, args) -> int:
             die(f"{to} exists: name the staged file for its own spec, or stage it as `change: update` "
                 "to the spec it changes", 1)
         text, filled = as_spec(root, with_item_header(read_text(path), {"id": iid, "destination": to}), path.stem)
-        write_text(path, with_links(text, to))
-        return done(f"moved to {to}, {iid} specced{filled}", to)
+        text = with_links(text, to)
+        # The same item under another name: what waits on it by its file's name follows.
+        extra = follow(to, iid) if Path(to).name != path.name else []
+        write_text(path, text)
+        return done(f"moved to {to}, {iid} specced{filled}", to, extra=extra)
     if kind in ("spec", "doc") and not bare_path(dest) or kind == "decisions" and re.search(r"[\s:,;]|^$", dest):
         die(f"destination {dest!r} isn't a path yet: find the page, put its path in the header, "
             "then resolve again", 1)
@@ -16207,12 +16288,10 @@ def rig_state(root: Path, board: "Board") -> dict:
     names = entry_names(phases, listed)
     blocked_by = {s["id"]: s["waits"] for s in [x for p in phases for x in p["scopes"]] + listed
                   if s["state"] != "done" and s["waits"]}
-    # An item's own `after:` holds it too, as `jig open` reads it; a staged file's names of staged
-    # files are its deps already.
+    # An item's own `after:` holds it too, as `jig open` reads it.
     snap, fam = Snapshot(board.trunk), family(root, board.trunk)
-    left, heads, called = waits_left(snap, fam, phases, listed), item_heads(snap), {p["name"] for p in phases}
-    own = {i["path"]: left(heads.get(i["item"], ("", {}))[1] if i["kind"] == "spec" else
-                           {"after": ", ".join(after_refs(i.get("header", {}), called) + after_repos(i.get("header", {})))}, heads)
+    left, heads = waits_left(snap, fam, phases, listed), item_heads(snap)
+    own = {i["path"]: left(heads.get(i["item"], ("", {}))[1] if i["kind"] == "spec" else i.get("header", {}), heads)
            for i in items if i["kind"] != "next-step"}
     # A spec that opened as a job under another name is still the one an item builds after.
     job_of = {n: n for n in board.jobs}
@@ -16221,17 +16300,18 @@ def rig_state(root: Path, board: "Board") -> dict:
             job_of.setdefault(spec_name(j["spec"]), n)
     # An `after:` naming an item is a wait on that spec, staged file or job, as `Build after` is, so
     # a wave takes both in; one naming a scope or a phase stays its ref, which no wave holds.
-    by_item = {i["item"]: i["path"] for i in reversed(items) if i.get("item") and i["kind"] != "next-step"}
+    # An item with no id yet is keyed by its file's name, as the wait on it is.
+    by_item = {i.get("item") or Path(i["path"]).name: i["path"] for i in reversed(items) if i["kind"] != "next-step"}
     job_item = {iid: n for n, j in sorted(board.open_jobs().items())
                 for iid, (f, _) in heads.items() if j.get("spec") and f == spec_key(root, j["spec"])}
     for i in items:
-        mine = {w: w.rsplit("/", 1)[-1] for w in own.get(i["path"], [])}
+        mine = own.get(i["path"], {})
         i["deps"] = sorted({by_name[n]["path"] for n in i["after"] if n in by_name and by_name[n] is not i}
-                           | {by_item[k] for k in mine.values() if k in by_item and by_item[k] != i["path"]})
+                           | {by_item[k] for k in mine if k in by_item and by_item[k] != i["path"]})
         i["waits_on"] = sorted({f"job {job_of[n]}" for n in i["after"] if n in job_of and n not in by_name}
                                | set(i.pop("covered", [])) | set(i.pop("blocked", []))
                                | {r for sc in i["scopes"] for r in blocked_by.get(sc, [])}
-                               | {f"job {job_item[k]}" if k in job_item else w for w, k in mine.items() if k not in by_item})
+                               | {f"job {job_item[k]}" if k in job_item else w for k, w in mine.items() if k not in by_item})
     # A dependency cycle never opens on its own: it waits on the owner to break it.
     deps = {i["path"]: i["deps"] for i in items}
     cycles: set[tuple[str, ...]] = set()
