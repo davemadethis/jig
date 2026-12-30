@@ -222,9 +222,14 @@ def own_name(root: Path) -> str:
     return root.name
 
 
+def has_database(conf: dict) -> bool:
+    """Whether a repo has a database under the data ruleset: its config sets `data`, and it isn't
+    docs-only, since a docs-only head sets `data.schema` for its members alone."""
+    return isinstance(conf.get("data"), dict) and not docs_only(conf)
+
+
 def data_repo(root: Path) -> bool:
-    """A repo with a database under the data ruleset: its config sets `data`."""
-    return isinstance(config_here(root).get("data"), dict)
+    return has_database(config_here(root))
 
 
 def firmware_repo(root: Path) -> bool:

@@ -7,6 +7,7 @@ import re
 import secrets
 import shutil
 import subprocess
+import urllib.parse
 from pathlib import Path
 
 from jig.base.paths import CONFIG, DATA_RULES, DIR, RULES_DIR, node_dir
@@ -365,6 +366,32 @@ PG_NAMED = re.compile(r'["“”„«»「『][^"“”„«»「」『』]*["�
                       r"|(?<![\w.:%/-])(?!pg_hba\.conf\b)[\w.:%/-]*(?:\d|\w[.:][\w:])[\w.:%/-]*", re.A)
 
 
+PG_MARKS = '"“”„«»「」『』'
+
+
+def hide_quoted(text: str, url: str) -> str:
+    """TEXT with each quoted piece of URL hidden, its quote marks too. The piece may hold quote marks
+    and line breaks of its own, so it runs to the last mark that still leaves a piece."""
+    raw = os.fsencode(url)
+    # Read as `text=True` read the message: undecodable bytes replaced, each line break a newline.
+    urls = [re.sub("\r\n?", "\n", b.decode("utf-8", "replace")) for b in (raw, urllib.parse.unquote_to_bytes(raw))]
+
+    def ours(start: int, end: int) -> bool:
+        said = text[start + 1:end]
+        if text[start] + text[end] == "«»":  # French pads them with a space
+            said = said.removeprefix(" ").removesuffix(" ")
+        said = re.sub(r"/\.s\.PGSQL\.\d+\Z", "", said)  # the server's own ending to a socket's folder
+        # libpq quotes a URL's hosts, or its ports, as one list, gathered from between other parts.
+        return bool(said.strip(",")) and any(all(part in u for part in said.split(",")) for u in urls)
+    marks = [i for i, c in enumerate(text) if c in PG_MARKS]
+    out, at = "", 0
+    for start in marks:
+        end = next((e for e in reversed(marks) if e > start and ours(start, e)), None) if start >= at else None
+        if end is not None:
+            out, at = out + text[at:start] + "<hidden>", end + 1
+    return out + text[at:]
+
+
 def pg_reason(stderr: str, url: str, var: str) -> str:
     """What psql or pg_dump printed, holding neither the URL in `$VAR`, a host nor an address. Every
     line, since the reason can stand on any of them."""
@@ -372,16 +399,26 @@ def pg_reason(stderr: str, url: str, var: str) -> str:
     # libpq refuses is one urlsplit raises on.
     hosts = re.findall(r'(?:@|//(?![^/]*@)|,|\bhost(?:addr)?=)([^\s@/,:?&\[\]"]+)', url)
     known = re.compile(rf"(?<!\w)(?:{'|'.join(map(re.escape, hosts)) or '(?!)'})(?!\w)", re.I)
+    # Before the split into lines: a line break in the password would part what the tool quotes.
     lines = [known.sub("<hidden>", PG_NAMED.sub("<hidden>", s.strip().replace(url, f"${var}")))
-             for s in (stderr or "").splitlines() if s.strip()]
+             for s in hide_quoted(stderr or "", url).splitlines() if s.strip()]
     return "; ".join(lines) or "it printed nothing"
+
+
+def pg_env() -> dict:
+    """The environment psql and pg_dump run in: their own messages in English, since another language
+    may print a host, or a password read as one, with no quote marks to find it by."""
+    env = {**os.environ, "LC_MESSAGES": "C"}
+    if everything := env.pop("LC_ALL", ""):  # it would win over LC_MESSAGES
+        env["LC_CTYPE"] = everything
+    return env
 
 
 def run_psql(url: str, sql: str, schema: str) -> subprocess.CompletedProcess:
     """SQL run on the database at URL, on standard input so `:'s'` and `:"s"` quote SCHEMA."""
     return subprocess.run(["psql", "--no-password", "-X", "-q", "-A", "-t", "-F", "|", "-v", "ON_ERROR_STOP=1",
                            "-v", f"s={schema}", url], input=sql, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
+                          encoding="utf-8", errors="replace", env=pg_env())
 
 
 def schema_setup(root: Path, data: dict, existing: bool) -> int:
@@ -459,7 +496,7 @@ def cmd_schema(root: Path, args) -> int:
                   "`data.url_env`). Nothing was read, so nothing passes")
             return 1
         r = subprocess.run(["pg_dump", "--schema-only", "--no-password", url], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace", env=pg_env())
         if r.returncode != 0 or not r.stdout.strip():
             print(f"jig schema check: pg_dump could not read the database at `${var}`: "
                   f"{pg_reason(r.stderr, os.environ.get(var, ''), var)}. Nothing was read, so nothing passes")

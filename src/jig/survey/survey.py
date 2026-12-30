@@ -13,7 +13,7 @@ from jig.base.paths import (
 from jig.base.git import at_rev, git, matches, tracked
 from jig.base.files import read_text
 from jig.base.markdown import clip, unfenced
-from jig.board.board import Board, firmware_repo, is_meta
+from jig.board.board import Board, firmware_repo, has_database, is_meta
 from jig.board.map import SYSTEMS
 from jig.items.specs import path_spans
 from jig.systems.owners import (
@@ -238,7 +238,7 @@ def cmd_survey(root: Path, args) -> int:
     # rules-data.md: a repo with a database runs `jig schema check` in its quick check, or no stop
     # holds the rules it checks (D1 to D8, D10, D13 to D15, D18). The template carries the step commented, as it carries the build lines.
     chk = root / DIR / "process" / "scripts" / "check.sh"
-    report["schema_check_missing"] = isinstance(board.get("data"), dict) and not (
+    report["schema_check_missing"] = has_database(board) and not (
         chk.is_file() and any(re.search(r"\bschema check\b", l) and not l.lstrip().startswith("#")
                               for l in read_text(chk, errors="replace").splitlines()))
     # rules-firmware.md: the same for its check, which holds nothing until check.sh runs it.
