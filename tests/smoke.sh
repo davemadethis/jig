@@ -1656,8 +1656,8 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q feedback-2026-12-21-x 
 [ "$rc" = 0 ] || echo "$out"
 $J repos remove kelvar >/dev/null; cd "$M"
 
-msg="plugin: only the skills that change the repo, tag, write user config, speak for the owner, save a designer's record or report on jig are user-only; read-only ones stay listed"
-expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt checkpoint designer feedback grant init introduce relay release repos send update usher "
+msg="plugin: only the skills that change the repo, tag, write user config, speak for the owner, save a designer's record, report on jig or walk the owner through steps are user-only; read-only ones stay listed"
+expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt checkpoint designer feedback grant init introduce relay release repos send update usher walkthrough "
 
 msg="plugin: no skill description holds angle brackets (the desktop app reads them as XML tags)"
 expect_refuse grep -lE '^description:.*[<>]' "$P"/../skills/*/SKILL.md
@@ -8544,7 +8544,7 @@ PY
 msg="help: /jig:help names every skill the plugin ships, and none that doesn't exist"
 expect_pass helpcheck "$SK"
 msg="help: the person-only list is the skills the specs name"
-expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt checkpoint designer feedback grant init introduce relay release repos send update usher '"
+expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt checkpoint designer feedback grant init introduce relay release repos send update usher walkthrough '"
 msg="help: an agent may start it (no disable-model-invocation), and it names the commands it reads with"
 expect_pass sh -c "! grep -q '^disable-model-invocation' '$SK/help/SKILL.md' && grep -q 'jig.py status' '$SK/help/SKILL.md' && grep -q 'templates/jig/jig.py\" update' '$SK/help/SKILL.md' && grep -q 'jig.py staging' '$SK/help/SKILL.md'"
 HS="$T/help-skills"; mkdir -p "$HS" && cp -r "$SK"/. "$HS"/

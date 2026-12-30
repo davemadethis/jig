@@ -22,6 +22,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - The worker answers each Done when item, with the command and what it printed, before it starts any review, and builds what isn't met first. Its report to the reviewer gives the checks by item, and the reviewer holds an item the report doesn't show as not done. Instructions someone follows, a page's steps or a skill, are proved by following them in a throwaway copy.
 - `/jig:retro` asks about the deferred findings in one message that names each: a question per job for the should-fixes still in the code, and any optional by which something private could get out, or work or data be lost; then one question for all the rest. You answer it by number, and one reason may let the others go.
 - Jobs holding reserved numbers merge as they are ready, not in number order. R6 refuses a number below trunk's highest, at the job's sync, its gate and its merge: the job takes another from `jig reserve` and renumbers its step. `jig merge` names each open job's number it passed, with the `jig reserve` to run.
+- `/jig:walkthrough` is slash-only: Claude can't start it, so type it yourself. Its "Done, next step" is never your word for a drop, just as it isn't for a merge or a push. The interoperability contract now asks every flavor for both `walkthrough` and `usher`, and says what each does.
 
 ### Fixed
 

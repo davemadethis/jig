@@ -58,20 +58,5 @@
     ],
     "reserved": {},
     "check": "batch"
-  },
-  "interop-walkthrough-and-usher-required": {
-    "spec": ".jig/project/specs/interop-walkthrough-and-usher-required.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "docs/commands.md",
-      "docs/interoperability.md",
-      "plugin/skills/walkthrough/SKILL.md"
-    ],
-    "reserved": {},
-    "check": "batch"
   }
 }

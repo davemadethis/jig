@@ -211,9 +211,9 @@ Each command and flag has one name and no alias. The commands are:
 | `survey` | `--json` |
 | `update` | |
 
-The slash skills are `/<flavor>:rig`, `decide`, `hubnode`, `stage`, `worker`, `reviewer`,
-`investigator`, `init`, `feedback` and `fix`. A flavor that calls one of these commands or skills
-something else renames it.
+The slash skills are `/<flavor>:rig`, `decide`, `walkthrough`, `usher`, `hubnode`, `stage`, `worker`,
+`reviewer`, `investigator`, `init`, `feedback` and `fix`. Every flavor ships them all. A flavor that
+calls one of these commands or skills something else renames it.
 
 `sync` is outside the surface. Bringing trunk into a job's branch is a step of that job, inside one
 repo.
@@ -225,10 +225,20 @@ find its dotfolder and dispatch to its launcher.
 held decisions. A decision card is drawn only when the owner calls a command that draws it, never by a session
 on its own. The command only reads: it prints a decision record or an idea, and its history.
 
-A flavor may also ship an `usher` skill, which is not in the required list. It reads `usher.json`,
-beside `repos.json`, with the keys `template` and `secrets_cli`, and every writer keeps the keys it
-doesn't know. A flavor without the skill loses nothing else, and `repos.json` and every config stay
-as they are.
+`/<flavor>:walkthrough` runs only when the owner types it, and a session never starts it. It takes
+the last list of steps the session gave the owner and shows one step a turn, with two answers:
+
+- `Done, next step` brings the next step. It is never the owner's word for a merge, push, release,
+  publish, drop or config change.
+- `It didn't work` asks what happened, in plain text with no buttons or panel, unless the owner has
+  already said. The steps left are then revised.
+
+The skill itself changes nothing in the repo.
+
+`/<flavor>:usher` guides the owner through bringing a repo in line with a template repo they keep, all
+of it or only the parts they choose. It reads `usher.json`, beside `repos.json`, with the keys
+`template` and `secrets_cli`. Writing that file keeps the keys the writer doesn't know, and leaves
+`repos.json` and every repo's config as they are.
 
 ## Differences in jig
 
