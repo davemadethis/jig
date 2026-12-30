@@ -37,5 +37,21 @@
       "src/jig/hooks/install.py"
     ],
     "reserved": {}
+  },
+  "interop-growth-contract": {
+    "spec": ".jig/project/specs/interop-growth-contract.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "docs/interoperability.md",
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "plugin/templates/jig/jig.py",
+      "src/jig/board/map.py",
+      "src/jig/cites/links.py",
+      "src/jig/decisions/reading.py"
+    ],
+    "reserved": {}
   }
 }
