@@ -20,7 +20,7 @@
   },
   "bug-update-one-commit": {
     "spec": ".jig/project/specs/bug-update-one-commit.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -34,7 +34,8 @@
       "src/jig/roadmap/edit.py",
       "src/jig/roadmap/states.py"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "feedback-2026-12-30": {
     "spec": "",
