@@ -50,9 +50,9 @@ on this machine. In such a repo the pre-push hook refuses a push to a remote any
 A job that adds a file selects it or keeps it in, on its own branch. A public is in no family, so
 this repo's name in a file it gets is a find like any other repo's: write what the public calls itself.
 
-**A private target** is a repo that exists to receive the export. Its `.jig/` and `AGENTS.md` are
-its own, and the export never writes, replaces or removes either; it replaces every other tracked file.
-Its commit skips jig's own hooks there; every other hook runs, and one's refusal stops the export.
+**A private target** exists to receive the export, which replaces every tracked file there but its
+`.jig/` and `AGENTS.md`. The commit skips jig's own hooks; every other hook runs, and one's refusal
+stops the export. It refuses where hooks are kept among the files it replaces: they couldn't run.
 
 ## The export
 
@@ -76,8 +76,8 @@ several; the tag defaults to the newest release tag):
    release's tag, and prints the diff's summary and the push command. It never pushes.
 
 A refused export writes nothing. A release that leaves a target's tree as its last export wrote it
-gives it no commit and no tag, and the export says so and exits 0. Every target it does write
-takes the release's tag, and a `publish.sh` that acts on a public skips one without it.
+gives it no commit and no tag, and the export says so. Every target it does write takes the
+release's tag, and a `publish.sh` that acts on a public skips one without it.
 
 `jig export --check [<export>] [<tag>]` exits 0 only when each target's checkout at the tag is the
 export of this repo's tag, file for file, or has no such tag because its last export before it

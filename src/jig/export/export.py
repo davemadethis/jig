@@ -549,6 +549,7 @@ def untracked_under(loc: Path, files: dict) -> list[str]:
     for f in files:
         if (loc / f).is_dir() and not (loc / f).is_symlink():
             out |= {p for x in (loc / f).rglob("*") if held(p := x.relative_to(loc).as_posix())}
+            out |= set() if any(k.startswith(f"{f.casefold()}/") for k in known) else {f}
     return sorted(out)
 
 
@@ -566,24 +567,28 @@ def replace_tree(loc: Path, files: dict, e: Entry) -> list[str]:
     return [f for f in was if f not in files]
 
 
-def hooks_but_jigs(loc: Path, to: Path) -> None:
-    """Fill the folder TO with a hook for each the checkout LOC runs, but jig's own: a wrapper that
-    runs it where it is, and in place of one jig wrote, the repo's own that jig's would run first. Hooks
-    kept among the checkout's files run from a copy, since the export takes the files away."""
-    hooks = Path(git("rev-parse", "--path-format=absolute", "--git-path", "hooks", cwd=str(loc)))
-    kept = git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=str(loc))
-    if hooks.is_dir() and hooks.resolve().is_relative_to(loc.resolve()) and not hooks.resolve().is_relative_to(Path(kept).resolve()):
-        hooks = Path(shutil.copytree(hooks, to / "kept", ignore_dangling_symlinks=True))
-    for h in sorted(hooks.iterdir()) if hooks.is_dir() else []:
-        if not h.is_file() or h.name.endswith((".sample", ".local")) or not os.access(h, os.X_OK):
-            continue
-        if any(m in read_text(h, errors="replace") for m in HOOK_MARKERS):
-            h = h.with_name(f"{h.name}.local")
-            if not os.access(h, os.X_OK):
-                continue
-        wrapper = to / h.name.removesuffix(".local")
-        write_text(wrapper, f"#!/bin/sh\nexec {shlex.quote(h.as_posix())} \"$@\"\n")
-        wrapper.chmod(0o755)
+def own_hooks(loc: Path) -> tuple[Path, list[Path]]:
+    """The folder of the hooks the checkout LOC runs, and each it runs there but jig's: in place of one
+    jig wrote, the repo's own that jig's would run first."""
+    folder = Path(git("rev-parse", "--path-format=absolute", "--git-path", "hooks", cwd=str(loc)))
+    out = []
+    for h in sorted(folder.iterdir()) if folder.is_dir() else []:
+        if h.is_file() and os.access(h, os.X_OK) and not h.name.endswith((".sample", ".local")):
+            if any(m in read_text(h, errors="replace") for m in HOOK_MARKERS):
+                h = h.with_name(f"{h.name}.local")
+            out += [h] if os.access(h, os.X_OK) else []
+    return folder, out
+
+
+def hooks_in_the_way(loc: Path) -> str:
+    """The folder of LOC's own hooks where it is among the checkout's files, else "": the export takes
+    those away before a hook runs, and a copy elsewhere wouldn't find what the hook reads beside it."""
+    folder, own = own_hooks(loc)
+    folder, top, kept = (p.resolve() for p in (folder, loc, Path(
+        git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=str(loc)))))
+    if not own or not folder.is_relative_to(top) or folder.is_relative_to(kept):
+        return ""
+    return folder.relative_to(top).as_posix()
 
 
 def export_write(root: Path, board: "Board", t: Target, tag: str | None) -> int:
@@ -607,6 +612,9 @@ def export_write(root: Path, board: "Board", t: Target, tag: str | None) -> int:
         problems.append(f"{loc} has changes of its own: the export replaces every tracked file there")
     if e and e.visibility == "private" and git("branch", "--show-current", cwd=str(loc)) != Board.trunk_name(loc):
         problems.append(f"{loc} isn't on its trunk, {Board.trunk_name(loc)}: the export commits there")
+    if e and e.visibility == "private" and (folder := hooks_in_the_way(loc)):
+        problems.append(f"{loc} keeps its git hooks in {folder}, among the files the export replaces, so they couldn't "
+                        "judge it: move them to its .git/hooks, or unset core.hooksPath there")
     if hidden := untracked_under(loc, files):
         problems.append(f"{loc} holds {hidden[0]}, which it doesn't track, where the export writes: move it away")
     if git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", cwd=str(loc)):
@@ -653,7 +661,10 @@ def export_write(root: Path, board: "Board", t: Target, tag: str | None) -> int:
         if e.visibility == "private":
             # jig's checks there hold that repo's own work to its map and records, which the export may
             # not change to suit them, so they alone are skipped (rules-export.md, A private target).
-            hooks_but_jigs(loc, Path(tmp))
+            for h in own_hooks(loc)[1]:
+                wrapper = Path(tmp) / h.name.removesuffix(".local")
+                write_text(wrapper, f"#!/bin/sh\nexec {shlex.quote(h.as_posix())} \"$@\"\n")
+                wrapper.chmod(0o755)
             hooks = ["-c", f"core.hooksPath={Path(tmp).as_posix()}"]
         # Staged by name: with the target's .gitignore replaced, `git add -A` could take in files it hid.
         # What goes is taken out first, or a name changed only in case would stay beside the new one.
