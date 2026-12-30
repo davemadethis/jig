@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from jig.base.paths import DIR, EXPORT, RULES_DIR
-from jig.base.git import AUTO_MERGE, git, is_main_worktree, main_root, show_at, worktrees_dir
+from jig.base.git import AUTO_MERGE, git, is_main_worktree, main_root, worktrees_dir
 from jig.base.files import python, read_text
 from jig.board.board import Board, config_at
 from jig.registry.registry import repos_file
@@ -63,7 +63,7 @@ def cmd_hook(root: Path, args) -> int:
         print(f"jig: refused: {unmoved}", file=sys.stderr)
         return 1
     # The file itself, not its entries: one that can't be read never opens the way.
-    if name == "pre-push" and show_at(Board.trunk_name(main_root()), EXPORT):
+    if name == "pre-push" and git("rev-parse", "-q", "--verify", f"{Board.trunk_name(main_root())}:{EXPORT}"):
         remote, url = (list(args.rest) + ["", ""])[:2]
         if remote_is_public(url or remote):
             print(f"jig: refused: {remote or url} can be read by anyone, and this repo is private and exports "

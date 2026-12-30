@@ -135,8 +135,9 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     cfg = config_of(in_index(CONFIG, staged)) if CONFIG in paths else board.data
     if CONFIG not in paths and (unmoved := unmoved_family(cfg)):
         out.append(unmoved)    # a commit of the config itself is gone_key_rules' to refuse
-    if raw := in_index(EXPORT, staged):
-        out += classify_rules(staged, raw, links_of(cfg).visibility)
+    # An empty file is still a list, one that can't be read.
+    if git("ls-files", "--", EXPORT):
+        out += classify_rules(staged, in_index(EXPORT, staged), links_of(cfg).visibility)
     if SYSTEMS in paths and (raw := in_index(SYSTEMS, staged)):
         out += systems_problems(raw)
     # Genre folders are a metarepo's docs tree alone: judged by the config as this commit leaves it.

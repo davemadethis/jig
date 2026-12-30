@@ -15841,7 +15841,9 @@ def gate_exports(where: Path) -> int:
     passed = dict(l.split("\t") for l in read_text(log).splitlines()) if log.exists() else {}
     for e in entries.values():
         files, problems = export_tree(head, e)
-        bad += [p.said for p in problems]
+        # Before the check runs, as in the export: a failing check's output could print the line.
+        problems += forbidden_finds(files, e)
+        bad += [f"the export {e.name}: {p.said}" for p in problems]
         if problems:
             continue
         if not e.check:
@@ -15989,10 +15991,21 @@ def release_notes_at(board: "Board", tag: str) -> list[tuple[str, str]]:
     return [(rel, as_text(raw))] if (raw := show_blob(tag, rel)) else []
 
 
+def tracked_at(loc: Path) -> list[str]:
+    return [f for f in git_raw("-c", "core.quotePath=false", "ls-files", "-z", cwd=loc).split("\0") if f]
+
+
+def untracked_under(loc: Path, files: dict) -> list[str]:
+    """Each of FILES the checkout LOC holds and doesn't track: git ignores it there, so its status is silent.
+    Case is ignored, since a disk may."""
+    known = {f.casefold() for f in tracked_at(loc)}
+    return [f for f in sorted(files) if f.casefold() not in known and ((loc / f).is_file() or (loc / f).is_symlink())]
+
+
 def replace_tree(loc: Path, files: dict, e: Entry) -> list[str]:
     """Put FILES in the checkout LOC in place of every tracked file that isn't the target's own, with
-    the folders that empties, and return each path touched."""
-    was = [f for f in git_raw("-c", "core.quotePath=false", "ls-files", "-z", cwd=loc).split("\0") if f and not e.own(f)]
+    the folders that empties, and return each path taken away."""
+    was = [f for f in tracked_at(loc) if not e.own(f)]
     for f in was:
         (loc / f).unlink(missing_ok=True)
         for up in (loc / f).parents:
@@ -16000,7 +16013,7 @@ def replace_tree(loc: Path, files: dict, e: Entry) -> list[str]:
                 break
             up.rmdir()
     write_tree(loc, files)
-    return sorted({*was, *files})
+    return [f for f in was if f not in files]
 
 
 def export_write(root: Path, board: "Board", t: Target, tag: str | None) -> int:
@@ -16024,6 +16037,8 @@ def export_write(root: Path, board: "Board", t: Target, tag: str | None) -> int:
         problems.append(f"{loc} has changes of its own: the export replaces every tracked file there")
     if e and e.visibility == "private" and git("branch", "--show-current", cwd=str(loc)) != Board.trunk_name(loc):
         problems.append(f"{loc} isn't on its trunk, {Board.trunk_name(loc)}: the export commits there")
+    if hidden := untracked_under(loc, files):
+        problems.append(f"{loc} holds {hidden[0]}, which it doesn't track and the export would replace: move it away")
     if git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", cwd=str(loc)):
         problems.append(f"{loc} already has {tag}: `jig export --check {shell_word(t.name)} {tag}` compares it")
     if problems:
@@ -16057,20 +16072,26 @@ def export_write(root: Path, board: "Board", t: Target, tag: str | None) -> int:
               "doesn't build on its own. Nothing is written.", file=sys.stderr)
         return 2
     record_pass(files, e, git("rev-parse", f"{tag}^{{commit}}"))
-    touched = replace_tree(loc, files, e)
+    gone = replace_tree(loc, files, e)
     who = {"GIT_AUTHOR_NAME": ident["name"], "GIT_AUTHOR_EMAIL": ident["email"],
            "GIT_COMMITTER_NAME": ident["name"], "GIT_COMMITTER_EMAIL": ident["email"]}
     env = plain_env(**who)
     # Unsigned: a signature made with the owner's own key can carry their real address.
     unsigned = ["-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false"]
+    # A private target's hooks judge its own work, by its own map and records, which no export may
+    # change to suit them: they are off for this commit, whose files the export has searched itself.
+    hooks = ["-c", f"core.hooksPath={os.devnull}"] if e.visibility == "private" else []
     # Staged by name: with the target's .gitignore replaced, `git add -A` could take in files it hid.
-    for cmd in (["git", "update-index", "--add", "--remove", "--replace", "-z", "--stdin"],
-                ["git", *unsigned, "commit", "-q", "--allow-empty", "-m", f"release {tag}"],
+    # What goes is taken out first, or a name changed only in case would stay beside the new one.
+    index = {"--force-remove": gone, "--add": sorted(files)}
+    for cmd in (["git", "update-index", "--force-remove", "-z", "--stdin"],
+                ["git", "update-index", "--add", "--replace", "-z", "--stdin"],
+                ["git", *unsigned, *hooks, "commit", "-q", "--allow-empty", "-m", f"release {tag}"],
                 ["git", *unsigned, "tag", "-a", tag, "-m", tag]):
         p = subprocess.run(cmd, cwd=loc, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           input="".join(f"{f}\0" for f in touched) if "--stdin" in cmd else None)
+                           input="".join(f"{f}\0" for f in index.get(cmd[2], ())))
         if p.returncode:
-            # A private target's own hooks may refuse the commit: it had no changes, so its last one is how it was.
+            # The target's hooks may refuse the commit: it had no changes, so its last one is how it was.
             if "tag" not in cmd:
                 git("reset", "-q", "--hard", cwd=str(loc))
             die(f"{' '.join(cmd[:2])} in {loc}: {p.stderr.strip()}", 2)
@@ -18751,8 +18772,9 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
     cfg = config_of(in_index(CONFIG, staged)) if CONFIG in paths else board.data
     if CONFIG not in paths and (unmoved := unmoved_family(cfg)):
         out.append(unmoved)    # a commit of the config itself is gone_key_rules' to refuse
-    if raw := in_index(EXPORT, staged):
-        out += classify_rules(staged, raw, links_of(cfg).visibility)
+    # An empty file is still a list, one that can't be read.
+    if git("ls-files", "--", EXPORT):
+        out += classify_rules(staged, in_index(EXPORT, staged), links_of(cfg).visibility)
     if SYSTEMS in paths and (raw := in_index(SYSTEMS, staged)):
         out += systems_problems(raw)
     # Genre folders are a metarepo's docs tree alone: judged by the config as this commit leaves it.
@@ -19045,7 +19067,7 @@ def cmd_hook(root: Path, args) -> int:
         print(f"jig: refused: {unmoved}", file=sys.stderr)
         return 1
     # The file itself, not its entries: one that can't be read never opens the way.
-    if name == "pre-push" and show_at(Board.trunk_name(main_root()), EXPORT):
+    if name == "pre-push" and git("rev-parse", "-q", "--verify", f"{Board.trunk_name(main_root())}:{EXPORT}"):
         remote, url = (list(args.rest) + ["", ""])[:2]
         if remote_is_public(url or remote):
             print(f"jig: refused: {remote or url} can be read by anyone, and this repo is private and exports "
