@@ -5,7 +5,6 @@ kind: spec
 change: new
 destination: .jig/project/specs/system-check.md
 source: the owner / 2026-12-22
-after: code-hunk-hash-validity.md
 ---
 # system-check: a system or layer declares its own `check` command, and `jig` runs it through the queue and skips it when its inputs have not changed
 
@@ -16,8 +15,6 @@ Source:
 Build after `check-records`
 Build after `cites-list`
 
-Build after `code-hunk-hash-validity`
-
 ## Intent
 
 `tests` names the tests that guard a system, and `check.sh` runs whatever the repo wires in. A repo whose systems build and test in different ways (a unit runner for one, a firmware build for another, a netlist simulator for a third) has no one place that says how to verify each system alone. Let a system declare that command (`check`), or inherit its layer's `default_check`, and let `jig check --system <name>` run it through `jig queue`, record the result with a hash of the files it depends on, and skip a run whose inputs are unchanged since a pass.
@@ -27,7 +24,7 @@ Build after `code-hunk-hash-validity`
 - `[seen]` Each system lists `tests`, "the tests that guard it", and `jig next` names the changed systems' tests, then their dependents' (`rules-systems.md:37–40`, What follows from it). `check.sh` has a quick level and a `--full` level (`rules-workflow.md:243`).
 - `[seen]` `jig checked` records a complete run that passed, at HEAD, with the checker's numbers, seconds and date, in `.git/jig/checked.log`, shared by every worktree and never committed (`rules-workflow.md`, Two levels of check).
 - `[seen]` "jig holds slots and tokens; it never chooses what runs" (`rules-workflow.md`, The queue): `jig queue -- <command>` waits for a slot and returns the command's exit code, with `JIG_QUEUE_RUN` and `JIG_QUEUE_WIDTH` set (`jig.py:3169`).
-- `[seen]` Queued: `check-records.md` (a check records what ran at which commit, and a gate runs the touched systems' tests on the merged checkout); `code-hunk-hash-validity.md` (a content hash for review validity); `queue-slot-env.md` (`JIG_QUEUE_SLOT`).
+- `[seen]` Queued: `check-records.md` (a check records what ran at which commit, and a gate runs the touched systems' tests on the merged checkout); `queue-slot-env.md` (`JIG_QUEUE_SLOT`).
 - `[seen]` The systems map allows only keys jig knows (`rules-systems.md:52`; `SYSTEMS_KEYS`, `jig.py:237`).
 
 ## Decisions
@@ -66,7 +63,7 @@ Build after `code-hunk-hash-validity`
 - `plugin/templates/jig/process/rules/rules-systems.md`, `rules-workflow.md`
 - `marketing/FEATURES.md`, `docs/commands.md`
 - `tests/smoke.sh` (`systems`, `queue`, `gate`)
-- Shared with `check-records.md`, `code-hunk-hash-validity.md` and `layers-and-layer-lint.md`.
+- Shared with `check-records.md` and `layers-and-layer-lint.md`.
 
 ## Alternatives considered
 

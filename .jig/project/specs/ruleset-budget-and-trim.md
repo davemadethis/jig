@@ -21,12 +21,12 @@ Hold `jig`'s own 200-line ruleset budget (`RULES_CAP = 200`) in `.jig/process/sc
 ## Givens
 
 - `[seen]` `plugin/templates/jig/jig.py` defines `RULES_CAP = 200` because roles load each ruleset whole, but reports breaches only as a soft `jig survey` notice (`jig.py:108`).
-- `[seen]` `skills-point-only.md` (in `.jig/project/specs/`) already requires "each ruleset is 200 lines or under, or carries a one-line reason for staying over", with every other 1.0.0 spec that changes skill or ruleset text merged before its job opens. So when this spec builds, the rulesets are at or under the cap, or carry their reason.
+- `[seen]` `skills-point-only.md` (in `.jig/project/specs/`) already requires "each ruleset is 200 lines or under, or carries a one-line reason for staying over". It runs right after `tests-by-module`, so jobs after it may have made a ruleset longer. This job checks first (`wc -l`), and shortens or gives a reason for any over the cap before it turns the check on.
 - `[seen]` `AGENTS.md` defines `jig`'s quick check as `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` (exit 2 on failure) and complete check as `tests/smoke.sh`.
 
 ## Decisions
 
-- `Interpreted:` Build after `skills-point-only` (a `Build after` line, since it is in the specs folder, not staging), so the check lands on rulesets already at or under the cap. This replaces the earlier ordering behind the Second Trim.
+- `Interpreted:` Build after `skills-point-only` (a `Build after` line, since it is in the specs folder, not staging), so the check lands on rulesets that job already shortened. This replaces the earlier ordering behind the Second Trim.
 - `Interpreted:` Add a quick-level check in `.jig/process/scripts/check.sh`, with a hard smoke-test refusal, that fails (exit 2), naming the file and its line count, when any `plugin/templates/jig/process/rules/rules-*.md` exceeds `RULES_CAP` unless line 2 of that file carries the exact marker `<!-- rules-cap: <reason> -->`.
 - `Interpreted:` **Anti-budget-ratchet rule:** refuse any change that raises `RULES_CAP` above 200, instead of trimming, to fit an oversized ruleset. Raising it takes an explicit owner decision record, never a silent cap change in a feature diff.
 - `Interpreted:` This job changes no ruleset's prose and no hook or command rule.
