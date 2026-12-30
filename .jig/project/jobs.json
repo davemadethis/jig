@@ -30,7 +30,9 @@
       "src/jig/family/family.py",
       "src/jig/roadmap/held.py",
       "src/jig/update/review.py",
-      "src/jig/update/update.py"
+      "src/jig/update/update.py",
+      "src/jig/roadmap/edit.py",
+      "src/jig/roadmap/states.py"
     ],
     "reserved": {}
   },
