@@ -198,10 +198,9 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
     for f in news:
         text = read_text(root / f)
         head = item_header(text)[0]
-        # Each new item waits on what the old ones did, unless on one another.
-        on = [n for h in [head, *was] for n in header_list(h.get("after")) if not wait_names(n, olds, phases)]
+        on = joined_waits([head, *was], olds, phases)
         # A spec joined into before keeps the ids it came from: the new ones follow, each once.
-        updates = {**({"after": ", ".join(dict.fromkeys(on))} if on else {}), key: ", ".join(dict.fromkeys(header_list(head.get(key)) + [i for i, _ in olds]))}
+        updates = {**({"after": ", ".join(on)} if on else {}), key: ", ".join(dict.fromkeys(header_list(head.get(key)) + [i for i, _ in olds]))}
         if not head:
             updates.update(spec_item_defaults(f, text) if is_spec(f) else
                            {"kind": "feature-request", "target": "this", "change": "new",
@@ -263,27 +262,36 @@ def wait_names(entry: str, items: list[tuple[str, str]], phases) -> str:
     return "file" if after_file(entry, phases) and name in {Path(f).name for _, f in items} else ""
 
 
+def joined_waits(heads: list[dict], items: list[tuple[str, str]], phases) -> list[str]:
+    """What an item taking in the work of the items with HEADS waits on: all they did, each once,
+    unless one of ITEMS, which are those items."""
+    return list(dict.fromkeys(n for h in heads for n in header_list(h.get("after")) if not wait_names(n, items, phases)))
+
+
 def afters_to_follow(olds: list[tuple[str, str]], news: list[str], new_ids: list[str],
-                     carried: bool = False) -> list[tuple[str, list[str]]]:
+                     carried: "dict | None" = None) -> list[tuple[str, list[str]]]:
     """Each other item whose `after:` names an old item, by its id or its file's name, as (its path,
     the entries it should have): each new one named the same way, as follow_ends does the roadmap's
-    waits. CARRIED: the new one is a spec already there that took the old one in, so it stands in
-    none of the old one's places on the roadmap, and it never waits on itself."""
+    waits. CARRIED, where the new one is a spec already there that took the old one in, is the header
+    whose waits that spec takes on; it stands in none of the old one's places on the roadmap."""
     out = []
     root = main_root()
     phases = plan_phases(root)
     for p in sorted(p for d in (STAGING, SPECS) for p in (root / d).glob("*.md")):
         rel = p.relative_to(root).as_posix()
-        if rel in {o for _, o in olds} or not (was := header_list(item_header(read_text(p))[0].get("after"))):
+        head = item_header(read_text(p))[0]
+        was = header_list(head.get("after"))
+        if rel in {o for _, o in olds}:
+            continue
+        if carried is not None and rel in news:
+            if (now := joined_waits([head, carried], [*olds, *zip(new_ids, news)], phases)) != was:
+                out.append((rel, now))
             continue
         now: list[str] = []
         for n in was:
             at, sep, _ = n.rpartition("/")
-            by = wait_names(n, olds, phases)
-            if by and carried and rel in news:
-                continue
-            if by == "id":
-                now += new_ids if carried else [f"{at}{sep}{i}" for i in new_ids]
+            if (by := wait_names(n, olds, phases)) == "id":
+                now += new_ids if carried is not None else [f"{at}{sep}{i}" for i in new_ids]
             elif by:
                 now += [Path(x).name for x in news]
             else:

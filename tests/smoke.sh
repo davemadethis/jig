@@ -5712,6 +5712,23 @@ expect_pass sh -c "grep -q 'once this job has merged, run .jig staging resolve u
 o1=$($J open j3 --spec $S/w3.md 2>&1); o2=$($J staging resolve u.md 2>&1; cd .git/jig/worktrees/old && $J staging resolve v.md 2>&1)
 expect_pass sh -c "test ! -e $S/e.md && echo \"\$0\" | grep -qx '  u.md, by its own .after:.' && test \"\$(echo \"\$1\" | grep -c 'carried by .jig/process/handoffs/je-')\" = 2 && test ! -e $G/u.md && test ! -e $G/v.md && $J open j3 --spec $S/w3.md >/dev/null 2>&1" "$o1" "$o2"; [ "$fail" = 0 ] || { cat "$T/je.out"; echo "$o1"; echo "$o2"; }
 git add -A; git commit -qm 'open j3'
+msg="waits: a spec taking a file in gains the file's waits, once each and none on itself, and jig open refuses it"
+rspec k alpha/a; rspec m alpha/a; rspec m2 alpha/a; rspec m3 alpha/a; stage k1.md this feature-request new $S/k1.md 'k\n'; stage k2.md this feature-request new $S/k2.md 'k\n'; K1=$(idof $G/k1.md); K2=$(idof $G/k2.md)
+sed -i.bak "s/^Source: smoke/Source: smoke, $K1/" $S/k.md; sed -i.bak "s/^Source: smoke/Source: smoke, $K2/" $S/m.md; rm $S/*.bak; iafter $S/k.md 'm2.md'; iafter $G/k1.md 'm2.md, m3.md, k.md'; iafter $G/k2.md m3.md; git add -A; git commit -qm 'k and m'
+$J staging resolve k1.md >/dev/null 2>&1; out=$($J open jk --spec $S/k.md 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && grep -qx 'after: m2.md, m3.md' $S/k.md && echo \"\$0\" | grep -qx '  alpha/a/m3, by its own .after:.' && git commit -qm 'k waits'" "$out"; [ "$fail" = 0 ] || { echo "$out"; head -9 $S/k.md; }
+msg="waits: a spec with an open job that takes a file in gains no wait"
+$J open jm --spec $S/m.md >/dev/null 2>&1; git add -A; git commit -qm 'open jm'; out=$($J staging resolve k2.md 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'carried by $S/m.md' && ! grep -q '^after:' $S/m.md && test ! -e $G/k2.md" "$out"
+msg="waits: a held file's waits go to its spec in the resolve's own commit, refused first while that spec has uncommitted changes"
+rspec p alpha/a; stage k3.md this feature-request new $S/k3.md 'k\n'; iafter $G/k3.md m3.md; $J roadmap hold alpha/a $G/k3.md >/dev/null 2>&1; git add -A; git commit -qm 'hold k3'
+sed -i.bak "s/^Source: smoke/Source: smoke, $(idof $G/k3.md)/" $S/p.md && rm $S/p.md.bak; out=$($J staging resolve k3.md 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '$S/p.md has uncommitted changes' && git commit -qam 'p takes k3 in' && $J staging resolve k3.md >/dev/null 2>&1 && git show HEAD:$S/p.md | grep -qx 'after: m3.md' && git diff --quiet HEAD" "$out"; [ "$fail" = 0 ] || echo "      got: $out"
+msg="waits: a file resolved into its spec keeps its own wait, and jig open refuses that spec; a dropped file ends the wait on its name"
+rspec y alpha/a; stage dr.md this spec new $S/dr.md; stage own.md this spec new $S/own.md; iafter $G/own.md m3.md; iafter $S/y.md dr.md; git add -A; git commit -qm y
+o1=$($J open jy --spec $S/y.md 2>&1); $J staging drop dr.md >/dev/null; $J staging resolve own.md >/dev/null 2>&1; o2=$($J open jo --spec $S/own.md 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qx '  dr.md, by its own .after:.' && echo \"\$1\" | grep -qx '  alpha/a/m3, by its own .after:.' && $J open jy --spec $S/y.md >/dev/null 2>&1" "$o1" "$o2"; [ "$fail" = 0 ] || printf '      got: %s\n%s\n' "$o1" "$o2"
+git add -A; git commit -qm 'open jy'
 msg="waits: a carrier that waits on the waiting item is a ring, refused at commit, naming both"
 stage q2.md this feature-request new $S/q2.md 'q\n'; sed -i.bak "s/^Source: smoke/Source: smoke, $(idof $G/q2.md)/" $S/c2.md && rm $S/c2.md.bak && iafter $S/c2.md w4.md && iafter $S/w4.md q2.md && git commit -qam 'c2 after w4'
 $J staging resolve q2.md >/dev/null 2>&1; git add -A; out=$(git commit -qm ring 2>&1); rc=$?; git reset -q --hard

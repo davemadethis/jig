@@ -22,6 +22,7 @@ from jig.family.names import addressed_here, repo_ref, with_names
 from jig.items.items import (
     REPO_ITEM, after_names, after_refs, after_repos, after_strays, bare_path, header_list,
     is_spec, item_header, item_id_of, new_item_id, with_item_header)
+from jig.items.specs import spec_key
 from jig.items.attachments import (
     attachment_links, attachments_clash, attachments_landing, attachments_of, feedback_dir, in_head,
     move_attachments, no_landing, orphan_attachments, read_staged, set_aside, staged_files)
@@ -381,7 +382,7 @@ def cmd_staging(root: Path, args) -> int:
         print(f"resolved {path.name}: {msg}" + (f", {att.name}/ to {attachments_landing(beside)}/" if att else ""))
         return 0
 
-    def follow(to: str, new: str, carried: bool = False) -> list[str]:
+    def follow(to: str, new: str, carried: "dict | None" = None) -> list[str]:
         """What waits on this file made to wait on the item at TO, whose id is NEW. A held file's
         resolve commits what this wrote, so it refuses first where that would take another edit."""
         changes, wrote = afters_to_follow([(iid, f"{STAGING}/{path.name}")], [to], [new], carried), []
@@ -400,7 +401,13 @@ def cmd_staging(root: Path, args) -> int:
                 f"{trunk_name} checkout", 1)
         if att:
             die(no_landing(path), 1)
-        extra = follow(by, item_id_of(read_text(inside(by))) or Path(by).name, carried=True) if is_spec(by) else []
+        if not is_spec(by):
+            return done(f"carried by {by}")
+        # The spec waits on what the file did, but one built or under way: a wait there stops nothing.
+        board = Board.load(root, working_tree=True)
+        busy = {spec_key(root, j["spec"]) for j in board.open_jobs().values() if j.get("spec")} \
+            | {x["spec"] for x in finished_specs(Snapshot(board.trunk), board)}
+        extra = follow(by, item_id_of(read_text(inside(by))) or Path(by).name, carried={} if by in busy else head)
         return done(f"carried by {by}", extra=extra)
 
     def with_links(text: str, to: str) -> str:
