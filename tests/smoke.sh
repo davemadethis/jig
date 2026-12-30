@@ -9077,6 +9077,88 @@ msg="versioning: no rule text, header or skill tells the hubnode a Breaking line
 expect_pass sh -c "! grep -rn -e 'means \`--major\`' -e 'is a major release' -e 'released as a major' -e 'so it is a major' -e 'Semantic Versioning' -e 'follow SemVer' '$P/jig/process/rules' '$P/../skills' && ! grep -q 'Semantic Versioning' CHANGELOG.md"
 }
 
+# ---------------------------------------------------------------- the tune-up advice
+sec_tuneup() {
+TN="$T/tn"; pcnew "$TN" && mkdir -p src && printf 'x = 1\n' > src/a.py && git add -A && git commit -qm init
+$J init --visibility private >/dev/null && git add -A && git commit -qm board
+tnplain() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
+# tnsay <text>: rig, status and survey each print one tune-up line, and it holds the text.
+tnsay() { for c in rig status survey; do o=$($J $c 2>&1) || return 1
+  [ "$(echo "$o" | grep -c 'Tune-up suggested')" = 1 ] && echo "$o" | grep 'Tune-up suggested' | grep -qF -- "$1" || return 1; done; }
+tnquiet() { for c in rig status survey; do o=$($J $c 2>&1) || return 1; ! echo "$o" | grep -q 'Tune-up' || return 1; done; }
+# tnjson: the advice rig and survey carry in --json, the same in both.
+tnjson() { a=$($J rig --json | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["tuneup_advisory"]))')
+  b=$($J survey --json | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["tuneup_advisory"]))'); [ "$a" = "$b" ] && echo "$a"; }
+tnday() { python3 -c "from datetime import date, timedelta; print(date.today() + timedelta(days=$1))"; }
+tnsnooze() { cfgset tuneup_snooze_until "$1"; git add -A; $J rules --staged; }
+msg="tuneup: a repo with no trigger, jig's own long rulesets in it, prints no line, and --json says null"
+expect_pass sh -c "test \"\$0\" = null && test \$(cat .jig/process/rules/rules-docs.md | wc -l) -gt 200" "$(tnjson)"
+expect_pass tnquiet
+
+msg="tuneup: at its limit, none of the length signals fires"
+python3 -c "open('src/long.py', 'w').write('y = 1\n' * 2000); open('.jig/process/rules/mine.md', 'w').write('x\n' * 200); open('AGENTS.md', 'w').write('# A\n\n' + 'rule\n' * 40 + '| a |\n')"; tnplain limits
+expect_pass tnquiet
+msg="tuneup: AGENTS.md, the repo's own ruleset, a long source file and a docs file with no home, one line in each command"
+python3 -c "open('src/long.py', 'a').write('y = 1\n'); open('.jig/process/rules/mine.md', 'a').write('x\n'); open('AGENTS.md', 'a').write('rule\n')"
+mkdir -p docs/misc && printf 'loose words\n' > docs/misc/loose.txt.md; tnplain over
+expect_pass tnsay "Tune-up suggested: 4 triggers (AGENTS.md has 41 rule lines; ruleset over 200 lines: mine.md; file over 2000 lines: src/long.py; page with no home: docs/misc/loose.txt.md). Set tuneup_snooze_until in .jig/process/config.json to snooze."
+msg="tuneup: rig and survey --json carry the triggers, with nothing to wait for"
+expect_pass sh -c "echo \"\$0\" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert len(d[\"triggers\"]) == 4 and d[\"wait\"] is False, d'" "$(tnjson)"
+
+msg="tuneup: the pre-commit and pre-push hooks never work the advice out"
+tnhook() { python3 -c "import sys; sys.path.insert(0, '.jig'); import jig
+def no(*a): raise AssertionError('worked out')
+jig.tuneup_advisory = no
+sys.argv = ['jig', 'hook', *sys.argv[1:]]; sys.exit(jig.main())" "$@"; }
+printf 'x = 2\n' > src/a.py; git add -A
+tnhooks() { tnhook pre-commit && echo "refs/heads/main $(git rev-parse HEAD) refs/heads/main 0000000000000000000000000000000000000000" | tnhook pre-push origin "$T/nowhere"; }
+expect_pass tnhooks; undo
+
+msg="tuneup: a cap marker with a reason quiets the ruleset, one with none doesn't"
+sed -i.bak '2s/.*/<!-- rules-cap: one table, read whole -->/' .jig/process/rules/mine.md && rm .jig/process/rules/mine.md.bak; a=$($J status)
+sed -i.bak '2s/.*/<!-- rules-cap: -->/' .jig/process/rules/mine.md && rm .jig/process/rules/mine.md.bak; b=$($J status); undo
+expect_pass sh -c "echo \"\$0\" | grep -q '3 triggers' && ! echo \"\$0\" | grep -q mine.md && echo \"\$1\" | grep -q 'mine.md'" "$a" "$b"
+msg="tuneup: a long file whose header says it is built doesn't count"
+{ echo '# Built from the modules under src/'; cat src/long.py; } > src/x && mv src/x src/long.py; a=$($J status); undo
+expect_pass sh -c "echo \"\$0\" | grep -q '3 triggers' && ! echo \"\$0\" | grep -q long.py" "$a"
+
+msg="tuneup: a snooze through today or 60 days on is committed, and silences every command"
+tnsnoozed() { tnsnooze "\"$(tnday 0)\"" && tnplain today && tnquiet && [ "$(tnjson)" = null ] && tnsnooze "\"$(tnday 60)\"" && tnplain sixty && tnquiet; }
+expect_pass tnsnoozed
+msg="tuneup: the hook refuses a snooze 61 days on, a malformed date and a value that is no date, naming the key"
+tnbad=; for v in "\"$(tnday 61)\"" '"2026-02-30"' '"soon"' '"20270101"' true null; do
+  o=$(tnsnooze "$v" 2>&1) && tnbad="$tnbad $v"; echo "$o" | grep -q 'tuneup_snooze_until' || tnbad="$tnbad $v:unnamed"; undo; done
+expect_pass test -z "$tnbad"; [ -z "$tnbad" ] || echo "$tnbad"
+msg="tuneup: an expired snooze is no refusal, and the line is back"
+tnexpired() { tnsnooze "\"$(tnday -1)\"" && tnplain expired && tnsay "4 triggers"; }
+expect_pass tnexpired
+
+msg="tuneup: with three open jobs on one file, the line says so and waits until no job is open; an append file never counts"
+for j in ja jb; do $J open $j --shares src/a.py CHANGELOG.md >/dev/null 2>&1; tnplain "open $j"; done; two=$($J status)
+$J open jc --shares 'src/*.py' CHANGELOG.md >/dev/null 2>&1; tnplain "open jc"
+expect_pass tnsay "Tune-up suggested once no job is open: 5 triggers ("
+expect_pass sh -c "echo \"\$0\" | grep -q '4 triggers' && echo \"\$1\" | grep -q '; 3 open jobs on src/' && echo \"\$2\" | grep -q '\"wait\": true'" "$two" "$($J status)" "$(tnjson)"
+msg="tuneup: on a job's branch no command prints it"
+expect_pass sh -c "cd .git/jig/worktrees/ja && for c in rig status survey; do o=\$($J \$c 2>&1) || exit 1; ! echo \"\$o\" | grep -q Tune-up || exit 1; done"
+
+# A quiet repo of its own, so its one trigger is the age of trunk's last commit.
+pcnew "$T/tnold" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board && $J rig >/dev/null
+tnage() { d="$(python3 -c "import time; print(int(time.time()) - $1 * 86400 - 60)") +0000"; GIT_AUTHOR_DATE="$d" GIT_COMMITTER_DATE="$d" git -c core.hooksPath=/dev/null commit -q --allow-empty -m "age $1"; }
+msg="tuneup: 45 days since trunk's last commit is quiet, 46 is a trigger"
+tnage 45; expect_pass tnquiet
+tnage 46; expect_pass tnsay "Tune-up suggested: 1 trigger (46 days since a commit on main). Set"
+
+msg="tuneup: the helper alone takes under 200 ms over 600 files, the best of five runs"
+cd "$TN"; mkdir -p src/many docs/many; for n in $(seq 300); do printf 'z = 1\n%.0s' $(seq 60) > src/many/m$n.py; printf '# P\n\nwords\n' > docs/many/p$n.md; done; tnplain many
+o=$(python3 -c "import sys, time; sys.path.insert(0, '.jig'); import jig; from pathlib import Path
+b, best = jig.Board.load(Path.cwd()), 9
+for _ in range(5):
+    t = time.perf_counter(); got = jig.tuneup_advisory(Path.cwd(), b); best = min(best, time.perf_counter() - t)
+assert got and best < 0.2, best
+print(round(best * 1000), 'ms')" 2>&1); rc=$?
+expect_pass test $rc = 0; [ $rc = 0 ] || echo "$o"
+}
+
 # ---------------------------------------------------------------- jig links: what ties a repo to others
 sec_links() {
 # Two repos in no family, tied by a cite, then waits, a move and shared ids.
@@ -12425,6 +12507,7 @@ grant
 structure
 homes
 agents_lines
+tuneup
 meta_docs
 glossary
 slash_names

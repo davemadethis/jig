@@ -29,6 +29,7 @@ from jig.queue.queue import cmd_queue
 from jig.systems.owners import cmd_systems
 from jig.systems.forms import load_genres
 from jig.pages.glossary import PRODUCT_KINDS, cmd_glossary_term
+from jig.pages.tuneup import tuneup_advisory, tuneup_line
 from jig.roadmap.show import ROADMAP_FILTERS, SHOW_WIDTH, cmd_roadmap
 from jig.decisions.ledgers import cmd_ideas
 from jig.decisions.reading import cmd_reading_list
@@ -76,6 +77,8 @@ def cmd_status(root: Path, args) -> int:
                                  "opened": opened(board, name)}}, indent=2))
     if line := family_line(family_record(root)):
         print(with_names(line))
+    if line := tuneup_line(tuneup_advisory(root, board)):
+        print(line)
     if not board.jobs:
         print("no jobs open")
     else:

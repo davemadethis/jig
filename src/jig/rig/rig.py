@@ -22,6 +22,7 @@ from jig.items.items import after_names, after_refs, after_repos, is_spec, item_
 from jig.items.attachments import read_staged, staged_files
 from jig.systems.owners import allow_frozen, frozen_reached
 from jig.pages.homes import note_rows
+from jig.pages.tuneup import tuneup_advisory, tuneup_line
 from jig.roadmap.plan import (
     NO_PHASE, Snapshot, ensure_roadmap, entry_path, held_scope, in_progress, item_heads,
     plan_phases, roadmap_text, scopes_holding, unconfirmed, waits_left)
@@ -522,7 +523,8 @@ def unconfirmed_waits(root: Path, board: "Board") -> list[list[str]]:
 def rig_text(state: dict) -> str:
     items = state["items"]
     n, m = state["waiting_on_you"], state["can_start"]
-    out = [line for line in (links_line(state["links"]), state.get("family_line")) if line]
+    out = [line for line in (links_line(state["links"]), state.get("family_line"),
+                             tuneup_line(state["tuneup_advisory"])) if line]
     out.append(f"{n} thing{'s' if n != 1 else ''} waiting on your answers; {m} can start now.")
     if state.get("unreachable") and not state.get("headless"):
         out.append(f"Not read: {', '.join(state['unreachable'])} can't be reached here (`jig repos`): "
@@ -674,6 +676,7 @@ def cmd_rig(root: Path, args) -> int:
     state = rig_state(root, board)
     # What ties this repo to others (rules-roadmap.md, Links): reported, never refused here.
     state["links"] = links_report(root, board)
+    state["tuneup_advisory"] = tuneup_advisory(root, board)
     # A token is read here with its repo beside it: this machine's reader only, never written. The
     # JSON keeps its values as they are, and names the tokens apart.
     names = token_names()

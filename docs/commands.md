@@ -109,6 +109,25 @@ Two belong to no one part:
 - `python3 .jig/jig.py status`, on a job's branch, prints that job's entry above the board. It lists the jobs, their states, and how far behind trunk each is, then every other worktree in jig's folder: what it is for, or nobody's, and what it holds.
 - `python3 .jig/jig.py repos` lists, or adds to, where your repos live, with what each one is (meta, para or ortho; `?` with `(unreadable here)` for a checkout that can't be read) and its token, a line per [family](glossary.md#family) giving its name, head and members, and where `/jig:introduce` keeps introductions. The families are read from the repos' own configs. [Family](family.md#naming-another-repo) says when text uses the name and when the token.
 
+## The tune-up line
+
+`rig`, `status` and `survey` print one line, `Tune-up suggested: …`, when the repo has drifted enough
+to be worth a cleanup. It names each of these that holds:
+
+- The [always-loaded file](pages.md#the-always-loaded-file) has more than 40 rule lines.
+- A ruleset of the repo's own, not one jig ships, is over 200 lines. A second line
+  `<!-- rules-cap: <reason> -->` in it says why it stays long, and stops it counting.
+- A source file is over 2,000 lines, and its first lines don't say it is built.
+- A page under `docs/` has no [home](pages.md#homes), and no exception in the config's `findings`.
+- Three or more open jobs may change one file, other than one jobs only add lines to.
+- Trunk's last commit is more than 45 days old.
+
+While a job is open the line says to wait until none is. It changes no exit code, a job's branch
+never shows it, and no hook works it out. To quiet it, set `tuneup_snooze_until` in
+`.jig/process/config.json` to the last day it should stay quiet, `YYYY-MM-DD`. The commit hook refuses
+a day more than 60 days ahead. `rig --json` and `survey --json` carry the advice as
+`tuneup_advisory`: its `triggers`, and `wait`, true while a job is open. It is null when there is none.
+
 ## Inventory
 
 Every command, action word, flag and skill jig has, with the release it first shipped in (`next` is the release in progress) and who runs it. `python3 .jig/jig.py <command> --help` prints the same flags.
