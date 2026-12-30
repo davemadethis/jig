@@ -23,6 +23,8 @@ jig ships `rules-code.md`, `rules-tests.md` and `rules-formats.md` beside `rules
 ## Done when
 - [ ] `plugin/templates/jig/process/rules/rules-code.md`, `rules-tests.md` and `rules-formats.md` land from the staged docs, each rule one line of five parts (id, tier, the rule with `Why:`, holder, when), and reach a repo through `jig init` and `jig update`'s refresh.
 - [ ] A rule keeps tier 1 or 2 only where its holder exists when this job merges: C3 and C4 (`empty-check`), T6 (`jig next`'s test list, `tests-by-module`), T15 (`check-records`), FM4 and FM5 (`one-header-reader`'s check), C12 (the hook's secret check, if the gate finds one in `jig.py`; else tier 3), and a tool-held rule (C2, C6, C9, C10, T14) in a repo whose check runs the tool. Every other rule is tier 3 at review, and the handoff note lists each rule whose tier changed from the staged text, with the holder it waits for.
+- [ ] They land as written but for three places: what a tier means is a pointer to the one ruleset that states it (`skills-point-only`); FM4 and FM5 name only the headers jig checks (specs, staged files, inbox messages); and the exposure paragraph points to `rules-release.md` (Hazards and exposure).
+- [ ] The worker and reviewer skills each have one line that says to read these rulesets: code and tests for a code change, formats when a change adds a file or a format.
 - [ ] `rules-code.md`'s "A repo has no rules of its own" sends a repo's promises (principles, hard rules, invariants, dependencies) to the home `promises` gives them, and keeps its other lines.
 - [ ] `rules-code.md` has this rule, unnumbered, in the five-part shape: a value with a rule for how it is written is a type whose only ways out apply the rule, and turning it into text any other way fails at once (a name type whose string form raises; its exits are the rule's writer and a plain form that takes a written reason). Why: a value passed as a bare string can be written by hand anywhere, and each such place is found one review at a time. Holder: the type checker, tier 2, in a repo whose check runs one; review, tier 3, elsewhere. When: a change that adds such a value or a writer of it. Source: the owner, 2026-12-16, "Keep change 3".
 - [ ] `rules-tests.md` has this rule, unnumbered, in the five-part shape: a test of a rule starts from the case the rule forbids, and checks everything its run wrote for a canary rather than the one output it expects: unique values for what the rule guards, the forbidden setting by default, and a scan of what was written at the end of each test file. Why: a test that checks the path it knows passes while a writer it didn't think of leaks. Holder: the repo's test harness, tier 2, where it scans; review, tier 3, elsewhere. When: a test of a rule about what a value may say, and where. Source: the owner, 2026-12-16, "Keep change 4".
@@ -30,13 +32,14 @@ jig ships `rules-code.md`, `rules-tests.md` and `rules-formats.md` beside `rules
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the `init` and `update` smoke sections pass while building.
 
 ## Out of scope
-- Building the holders this job doesn't have: the budget check and its three budgets, the prune pass's check, the hazards and exposure refusals in `jig release`, a marker system with an unused-marker check, C1's survey listing, T1's sample of broken tests, the format check for FM1, FM2 and FM8, and FM6's commands. Each is a cut candidate on the 1.0.0 roadmap, for the owner: each adds code to a release meant to shed it.
+- Building the holders this job doesn't have: the budget check and its three budgets, the prune pass's check, a marker system with an unused-marker check, C1's survey listing, T1's sample of broken tests, the format check for FM1, FM2 and FM8, and FM6's commands. Each is a cut candidate on the 1.0.0 roadmap, for the owner: each adds code to a release meant to shed it.
 - Checking another repo's `depends` against its imports (C15): `jig-modules` holds jig's own map; other repos' maps are held by review.
 - Migrating any repo's files to `rules-formats.md`: it is for repos made after this release (the stager's reading, below).
 
 ## Touches
 - `plugin/templates/jig/process/rules/rules-code.md`, `rules-tests.md`, `rules-formats.md` (new)
 - `plugin/templates/jig/jig.py` (the rules list `jig init` and `jig update` copy, if it names them)
+- `plugin/skills/worker/SKILL.md`, `reviewer/SKILL.md` (one line each)
 - `tests/smoke.sh` (`init`, `update`), `marketing/FEATURES.md`
 
 ## Alternatives considered
@@ -52,6 +55,8 @@ jig ships `rules-code.md`, `rules-tests.md` and `rules-formats.md` beside `rules
 - The owner, 2026-12-17, on the two rules above: "add the rules for 3 and 4 by content, unnumbered, and tell the hubnode the text is missing".
 - Seen 2026-12-17: the rulesets text this spec lands from is three staged docs this spec's scope holds: the code rules, C1–C19 (01MA29QP5AA0BYG2AA45CXKRDA); the test rules, T1–T16 (01MA29QP5BEEGZ9A4RYDTSBPVB); and the format rules, FM1–FM9 (01MA29QP5A5BKBV4JNH0DF2Y2H). Until that day they were untracked in the trunk checkout alone, which no worktree could read.
 - Interpreted: FM6 (a field a gate verifies is written by a command) and FM8 (vendor files' hashes in JSON) are tier 3 with no command built, since each command grows `jig.py`.
+- The owner, 2026-12-29, on three places where the rulesets repeat a rule or name a check jig doesn't have: "land the three rulesets with the three small exceptions".
+- Corrected on the owner's word, 2026-12-29, "make all the spec corrections once the split has merged": `jig release` already holds the hazard refusals, so the rulesets point to them; and the two skills, so a session reads the rulesets.
 
 ## Roles
 drafter: tier 2, effort 2

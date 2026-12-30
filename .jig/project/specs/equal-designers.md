@@ -92,15 +92,16 @@ Found with `git grep -niE "sketch|designer|checkpoint" -- plugin docs tests READ
 - `plugin/skills/relay/SKILL.md`: step 3 (`handoff.md`)
 - `plugin/templates/jig/process/rules/rules-inbox.md`: Designers (the sketcher paragraph goes; Secondary stays)
 - `plugin/templates/jig/process/rules/rules-staging.md`: The second reader (`record/`, a sketcher's `record.md`)
-- `docs/commands.md`: the lead, Across chats (three bullets), The checker (`JIG_PATHS`, `jig sketcher`), and the three Inventory tables
+- `docs/commands.md`: the lead, Across chats (three bullets), and the three Inventory tables
 - `docs/glossary.md`: Designer, and Sketcher, which becomes Sketch
-- `docs/metarepos.md`: Design sessions, or the designers system's own page if `jig-modules` gives it one
+- `docs/designers.md`: the whole page
+- `docs/registry.md`: Folders kept somewhere else (`JIG_PATHS`)
 - `README.md`: Designers and sketchers, whose link to the Sketcher entry would break
 - `.jig/product/systems.json`: the designers system lists `plugin/skills/sketch/**` in place of `sketcher`, and `plugin/skills/checkpoint/**`, which no system lists today
 - `tests/`: the `designer` and `stored_paths` cases
 - `CHANGELOG.md`; `marketing/FEATURES.md`, by the hubnode
 
-Read and unchanged: `plugin/skills/hubnode/SKILL.md` and `plugin/skills/repos/SKILL.md` (precedence and pointer lines only), `plugin/skills/send/SKILL.md`, `docs/interoperability.md` (the pointer keys). "Checkpoint" in the grant skill, `rules-workflow.md` and `docs/workflows.md` is a grant's trunk commit, another thing.
+Read and unchanged: `plugin/skills/hubnode/SKILL.md` and `plugin/skills/repos/SKILL.md` (precedence and pointer lines only), `plugin/skills/send/SKILL.md`, `docs/interoperability.md` (the pointer keys). "Checkpoint" in the grant skill, `rules-workflow.md` and `docs/grants.md` is a grant's trunk commit, another thing.
 
 ## Alternatives considered
 - Merge the two commands into one: rejected by the owner, 2026-12-27, "no I think they should be `/designer` for the role and `/sketch` for the action to record a sketch". [seen]

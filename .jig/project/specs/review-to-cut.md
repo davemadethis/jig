@@ -15,24 +15,25 @@ Build after `tests-by-module`
 Build after `skills-point-only`
 Build after `check-records`
 Build after `handoff-review-flow`
+Build after `one-way`
 
 ## Intent
 
-The owner wants jig halved. Second trim cut what ties repos together and left seven parts of jig unexamined. Once those parts are modules of their own, trace each one, sort what it holds, and put to the owner what could be cut, moved to a skill or merged, each as a decision he answers. This job changes no code. It ends in a report and, for each cut he approves, a staged spec.
+The owner wants jig halved. Second trim cut what ties repos together and left seven parts of jig unexamined. Now that jig is systems, find each part in the map (`.jig/product/systems.json`), where one may be several systems, trace it, sort what it holds, and put to the owner what could be cut, moved to a skill or merged, each as a decision he answers. This job changes no code. It ends in a report and, for each cut he approves, a staged spec.
 
 ## Givens
 
-Sizes are lines of `jig.py` counted on 2026-12-23, before second trim. Recount each at the start.
+The seven parts are named by the old layout, and their old sizes are gone from this table: count each at the start, in the systems that hold it now.
 
-| Part | Size | What is known |
-|---|---|---|
-| Survey | 2,308 | Traced once on 2026-12-23: about 1,050 lines only report; about 800 report and enforce (page forms, doc homes, page levels, the findings record), called by the commit hook, gate and handoff; about 460 enforce or act and are never printed by survey, mostly glossary code. About 380 could move to the survey skill. About 109 smoke cases in 17 sections match survey's exact wording |
-| Review and handoff | 1,343 | Not traced. Seen on 2026-12-24: it holds the gate (its largest function), the handoff command and its fold-in, recording a review, the reading list, the systems listing and lookups of what a page or term claims. Several unbuilt specs add to it |
-| Items | 1,019 | Not traced. Seen on 2026-12-24: the staging command is its largest function at about 300 lines; it also holds the staging check, splitting and joining items, ids and headers, and turning a staged file into a spec |
-| Update's hand-step lists for records and ledgers | 713 | Listed as a candidate; depends on every repo having done its hand steps |
-| Rig | 620 | Listed as a candidate; it only reports |
-| The skills | 4,211 across 30 | Listed as a candidate; the hubnode's and the decision card's are the largest |
-| Little-used commands | not sized | Listed as candidates: `hook`, `ideas`, `glossary`, `share`, `reserve`. Two more that were candidates, `pause` and `done-elsewhere`, go with `stubnodes-go.md` |
+| Part | What is known |
+|---|---|
+| Survey | Traced once on 2026-12-23, before second trim: about 1,050 lines only report; about 800 report and enforce (page forms, doc homes, page levels, the findings record), called by the commit hook, gate and handoff; about 460 enforce or act and are never printed by survey, mostly glossary code. About 380 could move to the survey skill. About 109 smoke cases in 17 sections match survey's exact wording |
+| Review and handoff | Not traced. Seen on 2026-12-24: it holds the gate (its largest function), the handoff command and its fold-in, recording a review, the reading list, the systems listing and lookups of what a page or term claims. Several unbuilt specs add to it |
+| Items | Not traced. Seen on 2026-12-24: the staging command is its largest function at about 300 lines; it also holds the staging check, splitting and joining items, ids and headers, and turning a staged file into a spec |
+| Update's hand-step lists for records and ledgers | Listed as a candidate; depends on every repo having done its hand steps |
+| Rig | Listed as a candidate; it only reports |
+| The skills | Listed as a candidate; the hubnode's and the decision card's are the largest |
+| Little-used commands | Listed as candidates: `hook`, `ideas`, `glossary` |
 
 - `[seen]` The owner, 2026-12-23, on survey: "we'd have to discuss survey's parts". On the rest: "what else can be cut??"
 - `[seen]` The owner, 2026-12-23, when two commands were first listed as candidates because he never types them: "Why would we remove those commands? The hubnodes use them not me." So a command is little-used only if no skill, rule or session uses it either.
@@ -60,6 +61,7 @@ Filled in by the trim session (the session that wrote second trim's specs):
 - `Interpreted:` Each cut he approves becomes one staged spec for jig, with his words quoted, read by a second reader before it is staged. A candidate he turns down is recorded in the report with his reason and not raised again.
 - `Interpreted:` The role is the investigator's, since the work is reading code and reporting. Where the host allows, it traces the parts in parallel and checks each trace against the code before any of it reaches the owner.
 - `Interpreted:` The skills are traced differently: for each, which of its lines restate a rule that a ruleset already states. `skills-point-only` will have removed most of those; this lists what is left.
+- Corrected on the owner's word, 2026-12-29, "make all the spec corrections once the split has merged": the parts are found again in the systems map and sized at the start; `share` and `reserve` are off the list, since the hubnode uses them; and it builds last, after `one-way`.
 
 ## Done when
 
@@ -84,7 +86,7 @@ Filled in by the trim session (the session that wrote second trim's specs):
 
 ## Alternatives considered
 
-- Trace the parts now, before the modules exist: rejected by the owner, who scheduled it "for AFTER modules/refactor". Each part is easier to trace as its own file with its imports stated. Reason is [seen].
+- Trace the parts now, before the modules exist: rejected by the owner, who scheduled it "for AFTER modules/refactor". Each part is easier to trace as its own files with their imports stated. Reason is [seen].
 - One spec per part: rejected because the seven share one method and one question to the owner, and a cut in one part often frees a helper in another. Reason is [assumed].
 
 ## Roles

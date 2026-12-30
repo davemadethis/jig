@@ -55,7 +55,7 @@ Catch high-frequency test flakes and repo-pollution bugs mechanically by adding 
 
 - `jig`'s gate and `lint` modules (`plugin/templates/jig/jig.py` or post-`jig-modules` source modules)
 - `plugin/templates/jig/process/rules/rules-tests.md`
-- `marketing/FEATURES.md`, `docs/jobs.md`
+- `marketing/FEATURES.md`, `docs/reviews.md`
 - `tests/` (gate hermeticity and flake-guard smoke cases)
 
 ## Alternatives considered

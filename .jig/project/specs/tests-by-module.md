@@ -7,7 +7,7 @@ destination: .jig/project/specs/tests-by-module.md
 source: the owner, jig hubnode session, 2026-11-30 (staged as tests-by-module.md)
 joined-from: 01MA2X4AHB6YRPXA5B118D814D
 ---
-# tests-by-module: jig's tests split by module, run on stock setups
+# tests-by-module: jig's tests split by system, run on stock setups
 
 Source: the owner, jig hubnode session, 2026-11-30 (staged as tests-by-module.md)
 
@@ -22,13 +22,13 @@ Source: the owner, 2026-12-24 (staged as tests-by-module-after-second-trim.md, `
 Build after `jig-modules`
 
 ## Intent
-jig's tests are one file per module. A change runs its modules' tests, and each test starts from a stock setup copied in, not rebuilt every time.
+jig's tests are one file per system. A change runs its systems' tests, and each test starts from a stock setup copied in, not rebuilt every time.
 
 ## Done when
-- [ ] `tests/smoke.sh` is split into one test file per module of `jig-modules`, `cites` and `links` included, each listed under its system's tests in jig's `systems.json`. They still run through `jig queue`, `--list` names them, and a module's test file runs alone. Each case moves to its module's file and onto a stock setup, and no case changes what it asserts.
+- [ ] `tests/smoke.sh` is split into one test file per system that has code (27 of the 29 in the map), each listed under its system's tests in jig's `systems.json`. They still run through `jig queue`, `--list` names them, and a system's test file runs alone. Each case moves to its system's file and onto a stock setup, and no case changes what it asserts.
 - [ ] No one list names the sections of more than one test file: each file lists its own, one a line, and `--list` reads them all.
-- [ ] `jig next` names the test files for a job's diff from the systems map: the changed modules' tests, then those of modules that import them.
-- [ ] The worker skill says: before handing off, run the test files `jig next` names, not a set picked by eye. One sentence, in the place `check-records` gives the worker's two levels of check.
+- [ ] `jig next` names the test files for a job's diff from the systems map: the changed systems' tests, then those of the systems that depend on them directly.
+- [ ] The worker skill already says to run the tests `jig next` names for the change. That sentence still holds, and this job adds none.
 - [ ] Common setups are stock setups, kept under `.git/jig/setups/`:
   - an initialized repo;
   - a docs-only head and two members that name it (`family-declaration`);
@@ -42,18 +42,17 @@ jig's tests are one file per module. A change runs its modules' tests, and each 
 - [ ] The complete suite's time is reported before and after, from `jig checked`'s seconds. It drops.
 - [ ] A test never hard-codes a value `jig.py` defines (the layout stamp, a version, a counter's next number): it reads the value from the code. A check in `check.sh` refuses a test line that compares against a literal equal to one of `jig.py`'s named constants, naming the constant. Every test file passes it (smoke).
 - [ ] `marketing/FEATURES.md` has a row for stock setups, before the code.
-- [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched test files pass while building. The complete suite runs at this job's own gate.
+- [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched test files pass while building. The gate runs the tests the change touches, and the complete suite runs once per batch.
 
 ## Out of scope
 - Another repo's tests: `standards-rulesets`, a spec in this repo's specs folder, sets their standard in `rules-tests.md`.
 - Rewriting the tests: a separate job after this one, the staged `tests-rewrite.md`.
-- The skills' rewrite: job 5, `skills-point-only`, which may run in parallel with this one, since the two touch different systems.
+- The skills' rewrite: job 5, `skills-point-only`, right after this one.
 
 ## Touches
-- `tests/` (split by module; stock setups)
+- `tests/` (split by system; stock setups)
 - `plugin/templates/jig/jig.py` (`jig next`'s test list), through its module
 - `.jig/process/scripts/check.sh` (the constants lint)
-- `plugin/skills/worker/SKILL.md` (the one sentence)
 - jig's `systems.json` (each system's tests)
 - `AGENTS.md` (Commands: smoke)
 - `marketing/FEATURES.md`
@@ -68,7 +67,8 @@ jig's tests are one file per module. A change runs its modules' tests, and each 
 - The owner, 2026-12-24: "tests-by-module was supposed to split tests up by module not rewrite them, I thin it would be safer to split and organize them first, then rewrite them in a separate job". This job splits and moves; it rewrites no case.
 - Interpreted: a fourth stock setup, two unrelated repos where one cites a file in the other, since cites, waits and the links report all need two repos and would each rebuild one.
 - Interpreted: the staged `rules-code-and-tests.md` was one of three the owner dropped on 2026-12-24 ("drop all three"), as answered by `standards-rulesets`, which sets the standard for another repo's tests.
-- Interpreted: the proportional-checks report's issue 3 (tests that guard a whole schema) is answered by the import-following list: a module every other one imports puts every test file on the list. A repo's own schema tests are that repo's map, under `rules-tests.md`.
+- Interpreted: the proportional-checks report's issue 3 (tests that guard a whole schema) is answered by the list that follows `depends`: a system every other one depends on puts every test file on the list. A repo's own schema tests are that repo's map, under `rules-tests.md`.
+- Corrected on the owner's word, 2026-12-29, "make all the spec corrections once the split has merged": a test file per system, since a system now holds several modules; no skill sentence; the suite once per batch.
 
 ## Roles
 drafter: tier 2, effort 2

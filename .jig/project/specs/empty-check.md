@@ -32,12 +32,12 @@ A check script that runs no check is shown as empty wherever jig shows a check's
 **From no-silent-skip:**
 - [ ] The template's `check.sh` has one helper that fails when a named tool is absent and prints how to install it. Every example step in the template uses it.
 - [ ] `jig survey` lists each line of a repo's `check.sh` that goes on when a tool is absent, unless the line carries the marker `# optional: <reason>` (smoke: a stock check with a silent skip, one with the marker, one with the helper).
-- [ ] A marked step that did not run is in that run's record (`check-records`) as not run, with its reason. `jig status` doesn't show that run as a complete check, and a release doesn't accept it (smoke).
+- [ ] A marked step that did not run is in that run's record as not run, with its reason: today's `.git/jig/checked.log`, which `check-records`, built after this, carries over. `jig status` doesn't show that run as a complete check, and a release doesn't accept it (smoke).
 
 **Both:**
 - [ ] The handoff note gives, without naming repos, how many registered repos have an empty check (expected four) and a flagged line (expected two), and the lines this job adds to and removes from jig's source and rulesets.
 - [ ] `marketing/FEATURES.md` has a row for each, before the code.
-- [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched test files pass while building. The complete suite runs at this job's own gate.
+- [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched test files pass while building. The gate runs the tests the change touches, and the complete suite runs once per batch.
 
 ## Out of scope
 - What a repo's check should hold: the code and test rulesets, `standards-rulesets`.
@@ -47,9 +47,12 @@ A check script that runs no check is shown as empty wherever jig shows a check's
 
 ## Touches
 - `plugin/templates/jig/process/scripts/check.sh`
-- `plugin/templates/jig/jig.py` (survey; wherever a check's result is read; the check record `check-records` builds; the config reader)
+- `plugin/templates/jig/jig.py` (survey; wherever a check's result is read; the record `jig checked` writes; the config reader)
+- `plugin/scripts/check.sh` (the stop hook)
+- `plugin/templates/jig/process/rules/rules-workflow.md`, `rules-release.md`
+- `plugin/skills/init/SKILL.md`, `update/SKILL.md`
 - `tests/smoke.sh`
-- `docs/hooks.md` (the page that describes `check.sh`), `marketing/FEATURES.md`
+- `docs/hooks.md` (the page that describes `check.sh`), `docs/commands.md`, `marketing/FEATURES.md`
 
 ## Alternatives considered
 - Make the unedited template exit 2: rejected by the stager, since a repo with nothing to check would write a fake check to pass it. [assumed]
@@ -60,8 +63,9 @@ A check script that runs no check is shown as empty wherever jig shows a check's
 - Interpreted: the "nothing to check" declaration lives in `.jig/process/config.json`, as the stager suggested, so its reason is in git.
 - Interpreted: the marker is `# optional: <reason>` on the step's line; the code ruleset sets no marker syntax.
 - Interpreted: a pattern plus the helper is good enough to find a silent skip, as the stager read; a skip no pattern sees is still caught when the step's tool is used through the helper.
-- Interpreted: the "serious edit" the owner suggested on 2026-12-05 is `trim`; these land at the end of the build, as the owner placed them, after `check-records`, whose record they add to.
+- Interpreted: the "serious edit" the owner suggested on 2026-12-05 is `trim`; these land in the build, before `check-records`, as the roadmap orders them, and add to the record `jig checked` writes today.
 - Interpreted: the two staged specs are one job: both change the template check, survey and the check record, and the owner placed them together.
+- Corrected on the owner's word, 2026-12-29, "make all the spec corrections once the split has merged": it lands before `check-records`, the files it was missing, and the suite once per batch.
 
 ## Roles
 drafter: tier 2, effort 2
