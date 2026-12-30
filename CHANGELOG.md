@@ -25,9 +25,15 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Fixed
 
+- `jig repos add` with a listed repo's path in another case, on a disk that ignores case, keeps the entry's designer folder and aliases. It had dropped both, or, under a second name, left two entries for one checkout.
 - A long command that took every core on an idle machine no longer stops the runs that arrive after it. `jig queue` starts each at once with its whole minimum of tokens, over the budget until that command ends, by at most one minimum for each other run. A command that starts while another run waits for a token is told its minimum, not every free core, and `jig queue` lists a running run's time from its start, without its wait in the line.
 - A draft that goes against a decision in force is caught before it is staged or merged. The second reader is given the repo's decision records, and its metarepo's, and names each clash with the record and both sentences. You settle it: the draft changes, or a new decision record with your reason is staged beside it, which the draft waits on.
 - `/jig:rig` keeps a stored judgment until something it was made from changes: a staged file's or a report's, its own text; a No phase entry's, its file and the roadmap; the next step's, those and the open jobs. Any change to the board, such as a job sharing a path, had voided every one. The first run after the update judges everything once.
+- The firmware check's F9 counts a shared global whose type is written as a call, such as `_Atomic(uint32_t) g;`, and one with a lower-case macro after its name, such as `g section_ram(4);`. It no longer counts a prototype with an upper-case or `__` name. F4 names an allocator the compiler renamed, such as `malloc.part.0`. A file may go over its limit that didn't before.
+- A docs-only repo whose version tags were made by hand can push and release. Before the first release `jig release` makes, trunk's commits are judged from the remote's copy of trunk, as your clone last saw it; a direct page commit not yet pushed is still refused.
+- A docs-only repo that sets `data.schema` for its family is no longer taken to hold a database: no survey line about `jig schema check`, no `rules-data.md`, and no restore asked for before its exposure rises.
+- `jig designer` refuses, and makes nothing, where `JIG_PATHS` names the designer's own folder and its mount is missing. It had made an empty folder at the mount's place.
+- A failed `jig schema setup` or `jig schema check` prints no part of the database password, however the URL is malformed. A quote mark, a bad percent escape or a line break in the password had let the rest of it show in the database's reason.
 
 ## v0.24.0 - 2026-12-28
 

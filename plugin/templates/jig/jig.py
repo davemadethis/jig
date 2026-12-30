@@ -1332,9 +1332,14 @@ def own_name(root: Path) -> str:
     return root.name
 
 
+def has_database(conf: dict) -> bool:
+    """Whether a repo has a database under the data ruleset: its config sets `data`, and it isn't
+    docs-only, since a docs-only head sets `data.schema` for its members alone."""
+    return isinstance(conf.get("data"), dict) and not docs_only(conf)
+
+
 def data_repo(root: Path) -> bool:
-    """A repo with a database under the data ruleset: its config sets `data`."""
-    return isinstance(config_here(root).get("data"), dict)
+    return has_database(config_here(root))
 
 
 def firmware_repo(root: Path) -> bool:
@@ -1653,6 +1658,14 @@ def stored_path(here: Path) -> str:
 def checkout_of(e: dict) -> Path:
     """An entry's checkout, where this host keeps it."""
     return host_path(e["path"])
+
+
+def is_checkout(e: dict, folder: Path) -> bool:
+    """Whether FOLDER, resolved, is an entry's checkout. resolve() keeps the case that was typed, so
+    on a disk that ignores case only the disk can say that two spellings are one folder."""
+    here = checkout_of(e)
+    return here.resolve() == folder or (
+        os.path.exists(here) and os.path.exists(folder) and os.path.samefile(here, folder))
 
 
 def shown_path(stored: str) -> str:
@@ -13197,6 +13210,32 @@ PG_NAMED = re.compile(r'["“”„«»「『][^"“”„«»「」『』]*["�
                       r"|(?<![\w.:%/-])(?!pg_hba\.conf\b)[\w.:%/-]*(?:\d|\w[.:][\w:])[\w.:%/-]*", re.A)
 
 
+PG_MARKS = '"“”„«»「」『』'
+
+
+def hide_quoted(text: str, url: str) -> str:
+    """TEXT with each quoted piece of URL hidden, its quote marks too. The piece may hold quote marks
+    and line breaks of its own, so it runs to the last mark that still leaves a piece."""
+    raw = os.fsencode(url)
+    # Read as `text=True` read the message: undecodable bytes replaced, each line break a newline.
+    urls = [re.sub("\r\n?", "\n", b.decode("utf-8", "replace")) for b in (raw, urllib.parse.unquote_to_bytes(raw))]
+
+    def ours(start: int, end: int) -> bool:
+        said = text[start + 1:end]
+        if text[start] + text[end] == "«»":  # French pads them with a space
+            said = said.removeprefix(" ").removesuffix(" ")
+        said = re.sub(r"/\.s\.PGSQL\.\d+\Z", "", said)  # the server's own ending to a socket's folder
+        # libpq quotes a URL's hosts, or its ports, as one list, gathered from between other parts.
+        return bool(said.strip(",")) and any(all(part in u for part in said.split(",")) for u in urls)
+    marks = [i for i, c in enumerate(text) if c in PG_MARKS]
+    out, at = "", 0
+    for start in marks:
+        end = next((e for e in reversed(marks) if e > start and ours(start, e)), None) if start >= at else None
+        if end is not None:
+            out, at = out + text[at:start] + "<hidden>", end + 1
+    return out + text[at:]
+
+
 def pg_reason(stderr: str, url: str, var: str) -> str:
     """What psql or pg_dump printed, holding neither the URL in `$VAR`, a host nor an address. Every
     line, since the reason can stand on any of them."""
@@ -13204,16 +13243,26 @@ def pg_reason(stderr: str, url: str, var: str) -> str:
     # libpq refuses is one urlsplit raises on.
     hosts = re.findall(r'(?:@|//(?![^/]*@)|,|\bhost(?:addr)?=)([^\s@/,:?&\[\]"]+)', url)
     known = re.compile(rf"(?<!\w)(?:{'|'.join(map(re.escape, hosts)) or '(?!)'})(?!\w)", re.I)
+    # Before the split into lines: a line break in the password would part what the tool quotes.
     lines = [known.sub("<hidden>", PG_NAMED.sub("<hidden>", s.strip().replace(url, f"${var}")))
-             for s in (stderr or "").splitlines() if s.strip()]
+             for s in hide_quoted(stderr or "", url).splitlines() if s.strip()]
     return "; ".join(lines) or "it printed nothing"
+
+
+def pg_env() -> dict:
+    """The environment psql and pg_dump run in: their own messages in English, since another language
+    may print a host, or a password read as one, with no quote marks to find it by."""
+    env = {**os.environ, "LC_MESSAGES": "C"}
+    if everything := env.pop("LC_ALL", ""):  # it would win over LC_MESSAGES
+        env["LC_CTYPE"] = everything
+    return env
 
 
 def run_psql(url: str, sql: str, schema: str) -> subprocess.CompletedProcess:
     """SQL run on the database at URL, on standard input so `:'s'` and `:"s"` quote SCHEMA."""
     return subprocess.run(["psql", "--no-password", "-X", "-q", "-A", "-t", "-F", "|", "-v", "ON_ERROR_STOP=1",
                            "-v", f"s={schema}", url], input=sql, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
+                          encoding="utf-8", errors="replace", env=pg_env())
 
 
 def schema_setup(root: Path, data: dict, existing: bool) -> int:
@@ -13291,7 +13340,7 @@ def cmd_schema(root: Path, args) -> int:
                   "`data.url_env`). Nothing was read, so nothing passes")
             return 1
         r = subprocess.run(["pg_dump", "--schema-only", "--no-password", url], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace", env=pg_env())
         if r.returncode != 0 or not r.stdout.strip():
             print(f"jig schema check: pg_dump could not read the database at `${var}`: "
                   f"{pg_reason(r.stderr, os.environ.get(var, ''), var)}. Nothing was read, so nothing passes")
@@ -13541,7 +13590,8 @@ def cmd_designer(args) -> int:
         die(f"refused: {stored} is {designer_label(n, p)}'s folder"
             + (f" and {designer_label(name, product)}'s too; each designer has its own: "
                f"{shared_folder_way_out(name, product, (n, p))}" if shared else "; each designer has its own"), 2)
-    if not args.folder and not os.path.isdir(folder.parent):
+    paired = Path(stored).expanduser().as_posix() in (s for s, _ in path_map())
+    if not args.folder and not os.path.isdir(folder if paired else folder.parent):
         # Made fresh, it would be an empty folder on this host in place of the owner's.
         die(f"refused: nothing is made: {unreadable(stored)}", 2)
     made = []
@@ -17869,11 +17919,12 @@ def meta_problems(trunk: str, rev: str = "", tag: str = "") -> list[str]:
     """What makes a metarepo's history unreleasable: a commit on trunk that is no merge (M4).
     Shared by release and pre-push, because a fast-forward runs no hook. REV is the commit to
     judge as trunk, when it isn't trunk's ref: what a push sends to it, or as TAG. The history judged
-    starts at the last release `jig release` made: a version tag made by hand judged nothing. A TAG
+    starts at the last release `jig release` made: a version tag made by hand judged nothing. Before
+    the first, it starts at the remote's copy of trunk: refusing what is published undoes nothing. A TAG
     being sent is judged from the release before it, never on its own word."""
     out: list[str] = []
     made = releases_made()
-    last = next((t for t in made if t != tag), "")
+    last = next((t for t in made if t != tag), "") or remote_copy(trunk)
     own = git("rev-parse", f"{tag}^{{commit}}") if tag in made else ""
     rng = f"{last}..{rev or trunk}" if last else rev or trunk
     for line in git("rev-list", "--first-parent", "--parents", rng).splitlines():
@@ -17886,6 +17937,14 @@ def meta_problems(trunk: str, rev: str = "", tag: str = "") -> list[str]:
             out.append(f"M4 {commit[:12]} is on {tag or trunk} without a merge ({git('log', '-1', '--format=%s', commit)}): "
                        f"it changes {', '.join(files)}")
     return out
+
+
+def remote_copy(trunk: str) -> str:
+    """The commit the remote's TRUNK was at when this clone last saw it, "" where it has none. The
+    remote is the one a plain push goes to: the one TRUNK tracks, else origin, else the first."""
+    remotes = git("remote").splitlines()
+    remote = git("config", f"branch.{trunk}.remote") or ("origin" if "origin" in remotes else "".join(remotes[:1]))
+    return git("rev-parse", "-q", "--verify", f"refs/remotes/{remote}/{trunk}") if remote else ""
 
 
 def reviewed_log(path: str) -> bool:
@@ -18048,9 +18107,8 @@ def hazard_gates(root: Path, cfg: dict, was: dict, last: str | None, notes: list
     if searched and (why := privacy_gate(root, notes)):
         out.append((", ".join(searched), f"{', '.join(searched)}: {rises}, and {why}"))
     # D24 (rules-data.md): a backup never restored is a hope.
-    data = cfg.get("data")
-    restored = (data.get("restored") or "") if isinstance(data, dict) else ""
-    if isinstance(data, dict) and (hazards or public) and not (restored and restored > since):
+    restored = cfg["data"].get("restored") or "" if has_database(cfg) else ""
+    if has_database(cfg) and (hazards or public) and not (restored and restored > since):
         out.append(("D24", f"D24 {rises}, and `data.restored` "
                     + (f"is {restored}, not after {last} ({since})" if restored else "is not set")
                     + f": restore the database from its backup once, then set `data.restored` to that day in {CONFIG} "
@@ -19050,7 +19108,7 @@ def cmd_survey(root: Path, args) -> int:
     # rules-data.md: a repo with a database runs `jig schema check` in its quick check, or no stop
     # holds the rules it checks (D1 to D8, D10, D13 to D15, D18). The template carries the step commented, as it carries the build lines.
     chk = root / DIR / "process" / "scripts" / "check.sh"
-    report["schema_check_missing"] = isinstance(board.get("data"), dict) and not (
+    report["schema_check_missing"] = has_database(board) and not (
         chk.is_file() and any(re.search(r"\bschema check\b", l) and not l.lstrip().startswith("#")
                               for l in read_text(chk, errors="replace").splitlines()))
     # rules-firmware.md: the same for its check, which holds nothing until check.sh runs it.
@@ -20678,17 +20736,17 @@ def cmd_repos(root: Path, args) -> int:
             path = host_path(args.kind).resolve() if args.kind else here
             name = args.name or (sorted(repo_identity(path)) or [path.name])[0]
         kept: dict = {}
-        for old in [n for n, e in repos.items() if checkout_of(e).resolve() == path and n != name]:
+        for old in [n for n, e in repos.items() if n != name and is_checkout(e, path)]:
             kept.update(repos.pop(old))             # one entry per checkout; re-adding replaces
         # add <path> must not take a name that lists another checkout; add <name> <path>
         # re-points it on purpose
-        if not args.path and name in repos and checkout_of(repos[name]).resolve() != path:
+        if not args.path and name in repos and not is_checkout(repos[name], path):
             die(f"{name} already names {repos[name]['path']}: pick another --name, or rename that one", 2)
         refuse_taken(repos, name, name)
         refuse_own_names(repos, path, name)
         # Its aliases and designer folder stay with the checkout: a name re-pointed from another
         # checkout brings none of that one's.
-        own = repos.get(name) if name in repos and checkout_of(repos[name]).resolve() == path else {}
+        own = repos.get(name) if name in repos and is_checkout(repos[name], path) else {}
         # Written with "/" on every OS: the list is the person's, read and copied between machines.
         repos[name] = {**kept, **(own or {}), "path": stored_path(path)}
         save_repos(repos)

@@ -34,7 +34,8 @@ In a plain repo, until `release.sh` has steps and `config.json` names its artifa
 refuses and points to `/jig:release`, which asks what the repo builds and ships. A metarepo and
 a pararepo release with defaults: steps and artifacts are optional (any that are given still run
 and must match), and jig's own checks run before the tag. A metarepo's is that every commit
-on trunk since the last release came by a merge (`rules-docs.md`, A docs-only repo).
+on trunk since the last release `jig release` made, or, before the first, since the remote's copy
+of trunk, came by a merge (`rules-docs.md`, A docs-only repo).
 
 In every repo the release refuses while a row of `.jig/product/cites.json` is changed, missing,
 behind or not reached, naming each (`rules-docs.md`, Cites).
@@ -51,7 +52,7 @@ A release whose exposure is above the last release's (the owner's alone, before 
 until each hazard's gate passes:
 
 - **Private data, credentials, and any release to the public:** the privacy search (`rules-workflow.md`, What a push may hold) finds nothing in trunk's whole history or the release's notes. It looks for the owner's details, session ids and other repos' names, not for keys or passwords, so credentials also take a sign-off. The refusal gives each find's place and kind, never its text; a search that fails, has no `identity.json` or `repos.json` to go by, or runs in a shallow clone refuses too.
-- **A database** (`data` is set), with any hazard or for the public: D24 (`rules-data.md`).
+- **A repo with a database** (it sets `data` and isn't docs-only), with any hazard or for the public: D24 (`rules-data.md`).
 - **Every hazard but private data:** the day the owner signed it off as handled, on or after the last release, in `hazard_signoffs`: `{"money": "2026-01-31"}`.
 
 `--force`, on the owner's word, gets past these hazard gates, never the missing assessment or a cites

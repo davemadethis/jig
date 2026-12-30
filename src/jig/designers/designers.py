@@ -10,7 +10,7 @@ from jig.base.paths import INBOX, STAGING
 from jig.base.git import die
 from jig.base.files import read_text, shell_word, write_text
 from jig.registry.registry import (
-    checkout_of, host_path, load_repos, name_key, print_path_map, repo_matches, save_repos,
+    checkout_of, host_path, load_repos, name_key, path_map, print_path_map, repo_matches, save_repos,
     shown_path, stored_path, unknown_repo, unreadable, warn_near_duplicates)
 from jig.family.family import FamilyRecord, family_record, kind_of, listed_config
 from jig.family.names import entry_of
@@ -224,7 +224,8 @@ def cmd_designer(args) -> int:
         die(f"refused: {stored} is {designer_label(n, p)}'s folder"
             + (f" and {designer_label(name, product)}'s too; each designer has its own: "
                f"{shared_folder_way_out(name, product, (n, p))}" if shared else "; each designer has its own"), 2)
-    if not args.folder and not os.path.isdir(folder.parent):
+    paired = Path(stored).expanduser().as_posix() in (s for s, _ in path_map())
+    if not args.folder and not os.path.isdir(folder if paired else folder.parent):
         # Made fresh, it would be an empty folder on this host in place of the owner's.
         die(f"refused: nothing is made: {unreadable(stored)}", 2)
     made = []

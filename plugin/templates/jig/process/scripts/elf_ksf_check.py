@@ -33,13 +33,19 @@ TOKEN = re.compile(r"//[^\n]*|/\*.*?\*/|\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])
 # The reason sits on the marker's own line: the next line is code.
 F9_MARK = re.compile(r"\bjig F9:[ \t]*\w")
 # An attribute's parentheses are not a function's.
-PARENS = r"\s*\((?!\s*\*)(?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)"
+GROUP = r"\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)"
+PARENS = r"\s*(?!\(\s*\*)" + GROUP
 ATTRIBUTE = re.compile(r"\b(?:__attribute__|_Alignas|alignas|__declspec|__aligned|__ALIGNED|__section|__SECTION)" + PARENS)
-# In a variable's declaration, any macro call: by its name's form, or by standing first.
-MACRO_CALL = re.compile(rf"\b(?:[A-Z][A-Z0-9_]*|__\w+){PARENS}|^\s*(?:\w+{PARENS}\s*)+(?=\w)")
+CALL = re.compile(rf"\b(\w+)({PARENS})")
+MACRO_NAME = re.compile(r"[A-Z][A-Z0-9_]*|__\w+")
+# A call that is a declaration's type: by its name, by the `(*` after it, or by standing first.
+TYPE_CALL = re.compile(rf"\b(?:_Atomic|_*typeof(?:_unqual)?_*){PARENS}|\b\w+{PARENS}(?=\s*\(\s*\*)")
+FIRST_CALL = re.compile(rf"^(\s*(?:(?:const|volatile)\s+)*)(?:\w+{PARENS}\s*)+(?=[\w*])")
 MACRO_LINES = re.compile(rf"\s*(?:\w+{PARENS}\s*)+")
 TAGGED = re.compile(rf"\b(?:struct|union|enum)\b\s*(?:\w+{PARENS}\s*)*\w*\s*$")
 TYPE_WORDS = ("const", "volatile", "void", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "bool")
+# What only a parameter list holds: nothing, a type's name, two words in a row, or a `*` that multiplies no number.
+PARAMETERS = re.compile(rf"\(\s*\)|\b(?:{'|'.join(TYPE_WORDS)}|\w+_t)\b|\b[A-Za-z_]\w*\s+[A-Za-z_]|\*(?!\s*[\d(])")
 # The combinations of one file's conditionals the check follows at once.
 READINGS = 256
 
@@ -48,16 +54,30 @@ class Unreadable(Exception):
     pass
 
 
+def is_prototype(name: str, args: str) -> bool:
+    """Whether NAME's parentheses ARGS, in a declaration with no value, hold parameters, not a macro's arguments."""
+    args = re.sub(r"\b(?:sizeof|_*[Aa]lignof_*)\s*\([^()]*\)", "0", args)
+    if PARAMETERS.search(args):
+        return True
+    # Only numbers and strings are a macro's; for any other word the text doesn't say, so the name's case does.
+    return bool(re.search(r"\b[A-Za-z_]", args)) and not MACRO_NAME.fullmatch(name)
+
+
 def shared_globals(statement: str) -> int:
     """How many non-constant variables other files can reach STATEMENT, a file-scope one with
     each brace's contents dropped, defines."""
-    s = re.sub(r"\[[^\]]*\]", "", MACRO_CALL.sub(" ", ATTRIBUTE.sub(" ", statement)))
-    if re.match(r"\s*(?:typedef|extern)\b", s) or re.search(r"\bstatic\b", s):
+    s = re.sub(r"\[[^\]]*\]", "", ATTRIBUTE.sub(" ", statement))
+    if re.search(r"\b(?:static|extern|typedef)\b", s):
         return 0
+    s = FIRST_CALL.sub(r"\1 TYPE ", TYPE_CALL.sub(" TYPE ", s))
+    s = re.sub(r"\)" + PARENS, ")", s)  # a function pointer's own parameters
+    if "=" not in re.sub(GROUP, "", s) and any(is_prototype(*c) for c in CALL.findall(s)):
+        return 0
+    s = CALL.sub(" ", s)
     s = re.sub(r"\b(?:struct|union|enum)\b\s*(?:\w+\s*)?(?:\{\})?", " TYPE ", s)
     head = s.split("=")[0]
     if "(" in head and not re.match(r"[^(]*\(\s*\*", head):
-        return 0  # a prototype or a macro call; `(*` first is a function pointer, a variable
+        return 0  # a prototype, its name in parentheses; `(*` first is a function pointer, a variable
     while "(" in s:
         shorter = re.sub(r"\(\s*\*\s*(const\b)?[^()]*\)|\([^()]*\)", lambda m: f" * {m[1] or ''} fn " if "*" in m[0] else " ", s)
         if shorter == s:
@@ -65,8 +85,8 @@ def shared_globals(statement: str) -> int:
         s = shorter
     declarators = [d.split("=")[0] for d in s.split(",")]
     words = [w for w in re.findall(r"[A-Za-z_]\w*", declarators[0]) if w not in ("const", "volatile")]
-    if len(words) < 2 or all(w in TYPE_WORDS for w in words):
-        return 0  # a type alone: `struct x {...};`, or a prototype whose name went as a macro's
+    if len(words) < 2 or all(w in (*TYPE_WORDS, "TYPE") for w in words):
+        return 0  # a type alone, `struct x {...};`, or a macro call alone
     base_const = bool(re.search(r"\bconst\b", declarators[0].split("*")[0]))
     # What `*` points to may be const while the pointer is not.
     return sum(not (re.search(r"\bconst\b", d.rsplit("*", 1)[1]) if "*" in d else base_const) for d in declarators)
@@ -274,7 +294,8 @@ def check_symbols(elf: str, allow: dict, unchecked: list) -> list:
         raise Unreadable(f"{nm} did not run ({e.strerror}): set NM to the toolchain's nm") from None
     if run.returncode:
         raise Unreadable(f"{nm} can't read {elf}: {run.stderr.strip()}")
-    symbols = sorted({line.split()[-1] for line in run.stdout.splitlines() if len(line.split()) > 1})
+    # The compiler names a copy it made of a function `malloc.part.0`.
+    symbols = sorted({line.split()[-1].split(".")[0] for line in run.stdout.splitlines() if len(line.split()) > 1})
     if not symbols:
         raise Unreadable(f"{nm} lists no symbol in {elf}: check the image before it is stripped")
     banned = {HEAP: "F4: the heap can grow"}

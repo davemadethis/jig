@@ -1354,6 +1354,31 @@ msg="meta: a push of a tag made by hand on it is refused, a version's or not, on
 git tag v0.3.0 && o1=$(git push -q origin v0.3.0 2>&1); r1=$?; git tag v0.4.0; git push -q origin main 2>/dev/null; r3=$?; git push -q origin v0.3.0 v0.4.0 2>/dev/null; r4=$?; git tag -d v0.3.0 v0.4.0 >/dev/null; git commit -q --allow-empty -m "release v0.5.0" 2>/dev/null; git tag v0.5.0
 git push -q origin v0.5.0 2>/dev/null; r5=$?; git push -q origin main 2>/dev/null; r6=$?; git tag -d v0.5.0 >/dev/null; git tag -a -m v0.5.0 v0.5.0; git push -q origin v0.5.0 2>/dev/null; r7=$?; git tag -d v0.5.0 >/dev/null; git tag byhand; o2=$(git push -q origin byhand 2>&1); r2=$?
 expect_pass sh -c "test $r1 != 0 && test $r2 != 0 && for r in $r3 $r4 $r5 $r6 $r7; do test \$r != 0 || exit 1; done && echo \"\$0\" | grep -q 'M4 .* is on v0.3.0 without a merge' && echo \"\$1\" | grep -q 'M4 .* is on byhand'" "$o1" "$o2"
+
+# A metarepo `jig release` never released, its one version tag made by hand.
+MH="$T/meta-hand"; pcnew "$MH" && git add -A && git commit -qm init && tometa hand >/dev/null && git add -A && git commit -qm "meta-init"
+direct() { printf "\n$1\n" >> docs/glossary.md && ulog "- $1" && git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
+merged() { git switch -q -c "$1" && printf "\n$1\n" >> docs/glossary.md && ulog "- $1" && git add -A && git commit -qm "$1" && git switch -q main && git merge -q --no-ff --no-edit "$1"; }
+git init -q --bare "$T/hand-remote.git" && git remote add origin "$T/hand-remote.git"
+direct early
+msg="meta M4: before the first release, with no trunk on the remote, a direct commit is refused from the start of history"
+out=$(git push origin main 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'M4 .* is on main without a merge (early)'" "$out"
+git tag v0.1.0 && git -c core.hooksPath=/dev/null push -q origin main v0.1.0 && merged m1
+msg="meta M4: before the first release, a direct commit the remote's trunk holds doesn't refuse a push after a merge"
+out=$(git push origin main 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && test \"\$(git ls-remote origin main | cut -f1)\" = \"\$(git rev-parse main)\"" "$out"; [ "$rc" = 0 ] || echo "$out"
+msg="meta M4: and one not yet pushed is refused by the push, the release and the push of a hand-made tag on it"
+direct late; o1=$(git push origin main 2>&1); r1=$?; o2=$(mrel); r2=$?; git tag v0.1.1; o3=$(git push origin v0.1.1 2>&1); r3=$?; o4=$(git push origin main 2>&1); r4=$?; o5=$(mrel); r5=$?
+expect_pass sh -c "for r in $r1 $r2 $r3 $r4 $r5; do test \$r != 0 || exit 1; done; for o in \"\$0\" \"\$@\"; do echo \"\$o\" | grep 'M4 ' | grep -q '(late)' && ! echo \"\$o\" | grep -q '(early)' || exit 1; done" "$o1" "$o2" "$o3" "$o4" "$o5"
+git tag -d v0.1.1 >/dev/null; git reset -q --hard origin/main
+msg="meta M4: with a second remote listed first and trunk tracking none, origin's copy is read"
+git init -q --bare "$T/hand-other.git" && git remote add a-other "$T/hand-other.git" && merged m2
+expect_pass git push -q -u origin main
+msg="meta M4: the remote trunk tracks is read before origin, and the release passes"
+git remote rename origin hub >/dev/null 2>&1; git remote add origin "$T/hand-other.git" && merged m3
+out=$(mrel); rc=$?
+expect_pass sh -c "test $rc = 0 && git tag | grep -qx v0.2.0" "$out"; [ "$rc" = 0 ] || echo "$out"
 }
 
 # ---------------------------------------------------------------- staging
@@ -2459,6 +2484,22 @@ expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'ap already names app'
 msg="repos alias: add <name> <path> re-pointing a name takes none of the old checkout's aliases"
 $J repos alias third th >/dev/null && $J repos add third "$T/al-fourth" >/dev/null
 expect_pass python3 -c "import json; e = json.load(open('$JIG_CONFIG'))['third']; assert e['path'].endswith('al-fourth') and 'aliases' not in e, e"
+# One folder under two spellings: only a disk that ignores case has the second.
+mkdir -p "$T/al-case" && (cd "$T/al-case" && git init -q -b main)
+if [ -d "$T/AL-CASE" ]; then
+  cased() { python3 -c "import json, sys; r = json.load(open('$JIG_CONFIG')); found = {n: e for n, e in r.items() if e['path'].lower().endswith('/al-case')}; assert list(found) == [sys.argv[1]] and found[sys.argv[1]]['path'].endswith(sys.argv[2]) and found[sys.argv[1]].get('designer') == '$T/al-designer' and found[sys.argv[1]].get('aliases') == ['cs'], found" "$1" "$2"; }
+  $J repos add cased "$T/al-case" >/dev/null && $J repos alias cased cs >/dev/null
+  python3 -c "import json; f='$JIG_CONFIG'; r=json.load(open(f)); r['cased']['designer'] = '$T/al-designer'; json.dump(r, open(f,'w'))"
+  msg="repos add: the same name with the path in another case keeps the designer folder and aliases"
+  $J repos add cased "$T/AL-CASE" >/dev/null
+  expect_pass cased cased AL-CASE
+  msg="repos add: another name with the path in another case leaves one entry, with both keys"
+  $J repos add recased "$T/al-case" >/dev/null
+  expect_pass cased recased al-case
+  $J repos remove recased >/dev/null
+else
+  echo "  not run: repos add with the path in another case (this disk tells case apart)"
+fi
 msg="repos which: an alias in upper case prints the repo's path"
 # samefile: on Windows the path jig prints, resolved, spells the folder in long form, $T in short.
 expect_pass python3 -c "import os, sys; assert os.path.samefile(sys.argv[1], sys.argv[2]), sys.argv[1:]" "$($J repos which AP)" "$T/al-app"
@@ -10242,6 +10283,14 @@ expect_pass sh -c "test $r1$r2 = 00 && for o in \"\$0\" \"\$1\"; do echo \"\$o\"
 msg="sketcher: m --product gadget --name ideas makes sketches/ideas/record.md in gadget's folder"
 $PJ sketcher m --product gadget --name ideas >/dev/null
 expect_pass test -f "$T/_designers/m-gadget/sketches/ideas/record.md"
+
+msg="designer: a folder a JIG_PATHS pair names itself, its mount missing, is refused as a missing parent is, and nothing is made"
+mkdir -p "$T/mounts" && python3 -c "import json,sys; f=sys.argv[1]; d=json.load(open(f)); d['x']['designer']=sys.argv[2]; json.dump(d, open(f,'w'), indent=2)" "$JIG_CONFIG" "$T/away/x"
+cp "$JIG_CONFIG" "$T/rg-before.json"; out=$(JIG_PATHS="$T/away/x=$T/mounts/x" $PJ designer x 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"nothing is made: .*/away/x can't be read here (looked in .*/mounts/x)\" && test -z \"\$(ls -A '$T/mounts')\" && test ! -e '$T/away' && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
+msg="designer: with the mount there, it makes its parts in it"
+mkdir "$T/mounts/x"; JIG_PATHS="$T/away/x=$T/mounts/x" $PJ designer x >/dev/null 2>&1
+expect_pass sh -c "test -d '$T/mounts/x/record' && test ! -e '$T/away'"
 }
 
 sec_queue() {
@@ -11583,6 +11632,25 @@ msg="schema setup: a URL that doesn't parse, or names its hosts beside the first
 out=$(DEVURL='postgres://app:p[w@devhost/x'; PGFAIL="psql: error: no route to devhost" psetup && echo passed
   DEVURL='postgres://app:pw@onehost,devhost/x?host=thirdhost'; PGFAIL="psql: error: no route to (devhost) or thirdhost" psetup && echo passed)
 expect_pass sh -c "test \$(echo \"\$0\" | grep -c 'no route to') = 2 && ! echo \"\$0\" | grep -qE 'passed|devhost|thirdhost|Traceback'" "$out"
+msg="schema setup: a password holding a quote mark, a bad percent escape or a line break is printed in no part, in French either"
+pwfail() { DEVURL="postgresql://app:$1@127.0.0.1:1/x"; PGFAIL="psql: $2" psetup && echo passed; }
+out=$(token='error: invalid percent-encoded token:'; port='for connection option "port"'
+  pwfail 'S3a"TAILx%zz' "$token \"S3a\"TAILx%zz\""
+  pwfail 'Se"TAIL%zz,BQ:TT/x' "$token \"Se\"TAIL%zz,TT\""
+  pwfail 'S3a"TAILx%zz' 'erreur : jeton encodé en pourcentage invalide : « S3a"TAILx%zz »'
+  for pw in 'abc"TAILx' 'Se
+cret'; do pwfail "$pw/x" "error: invalid integer value \"$pw\" $port"; done
+  for pw in 'Secret/"' 'Secret/"S' 'SECRET/%22'; do pwfail "$pw" "error: invalid integer value \"${pw%%/*}\" $port"; done)
+expect_pass sh -c "test \$(echo \"\$0\" | grep -cE 'could not reach .*(token|invalide|integer value)') = 8 && ! echo \"\$0\" | grep -qiE 'passed|S3a|TAIL|abc|cret|%zz|%22|TT'" "$out"
+msg="schema setup: a sign-in refused with %22 in the password prints the server's reason"
+out=$(pwfail 'Se%22cret' 'error: connection to server at "127.0.0.1", port 1 failed: FATAL:  password authentication failed for user "app"')
+expect_pass sh -c "echo \"\$0\" | grep -q 'connection to server at <hidden>, port <hidden> failed: FATAL:  password authentication failed for user <hidden>' && ! echo \"\$0\" | grep -qE 'passed|cret'" "$out"
+msg="schema setup, schema check: psql and pg_dump are told to speak English and keep the person's encoding, LC_ALL set or not"
+mkdir -p "$T/pgenv" && printf '#!/bin/sh\necho "all=${LC_ALL-unset} ctype=$LC_CTYPE messages=$LC_MESSAGES" >&2; exit 2\n' > "$T/pgenv/psql" && cp "$T/pgenv/psql" "$T/pgenv/pg_dump" && chmod +x "$T/pgenv/"*
+out=$(for do in setup check; do
+  env -u LC_ALL LC_CTYPE=en_US.UTF-8 LC_MESSAGES=ka_GE.UTF-8 DATABASE_URL="$DEVURL" PATH="$TU/pgenv:$PATH" $J schema $do
+  env LC_ALL=en_US.UTF-8 LC_CTYPE=C LC_MESSAGES=ka_GE.UTF-8 DATABASE_URL="$DEVURL" PATH="$TU/pgenv:$PATH" $J schema $do; done 2>&1)
+expect_pass sh -c "test \$(echo \"\$0\" | grep -c 'all=unset ctype=<hidden> messages=C') = 4" "$out"
 msg="schema setup: an unmarked schema holding tables is refused, and --existing marks it"
 printf '3|\n' > "$T/pgstate"; out=$(psetup); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q -- '--existing' && test ! -e '$T/pgstate.log' && test ! -e '$REC'" "$out"
@@ -11734,6 +11802,17 @@ dset "c['data'] = {'schema': 'shop'}" "own schema"; out=$($J rules --staged 2>&1
 expect_pass sh -c "echo \"\$0\" | grep -q '.data.schema. is \"shop\", and dmeta.s on its trunk is \"acme\"'" "$out"
 msg="data: in a pararepo its metarepo's schema name commits"
 expect_pass dset "c['data'] = {'schema': 'acme'}" "family schema"
+
+# A docs-only head that sets the schema for its members holds no database.
+cd "$DM"
+msg="data: a docs-only head that sets data.schema gets no survey line and no rules-data.md"
+o1=$($J survey 2>&1); r1=$?; o2=$($UP 2>&1); r2=$?; $UP --apply >/dev/null 2>&1; r3=$?
+expect_pass sh -c "test $r1$r2$r3 = 000 && ! echo \"\$0\" | grep -q 'schema check' && ! echo \"\$1\" | grep -q rules-data.md && test ! -e .jig/process/rules/rules-data.md" "$o1" "$o2"; [ "$r1$r2$r3" = 000 ] || echo "$r1 $r2 $r3"
+undo
+msg="D24: that head's exposure rises with no restore asked for, its other hazards still gated"
+dset "c['hazards'] = ['money']; c['exposure'] = 'invited people'" "TOOL: exposure"
+out=$($JREL --feature 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'money: exposure rises' && ! echo \"\$0\" | grep -q D24" "$out"
 }
 
 
@@ -12425,6 +12504,48 @@ src("macro_lines", "".join(f"#if A{i}\nHANDLER(IRQ{i})\n#endif\n" for i in range
 open("sections/b.hxx", "w").close(); open("sections/c.inc", "w").close()
 src("split", "int f(int x) {\n#ifdef A\nif (x) {\n#endif\nx++;\n#if defined(A)\n}\n#endif\nreturn x;\n}\n" * 3)
 open("fits.toml", "w").write("flash = 1200\nram = 500\n")
+elf("clones.elf", False); open("clones.elf.nm", "w").write(ok + "".join(f"08000100 00000010 t {n}\n" for n in
+    ("malloc.part.0", "pvPortMalloc.constprop.0")))
+# One statement a file, in a folder named for how many globals each defines.
+for name, statements in {"types1": """_Atomic(uint32_t) g;
+typeof(int) g;
+__typeof(int) g;
+volatile _Atomic(uint32_t) g;
+typeof(int) (*h)(void);
+CB(int) (*h)(void);
+volatile CB(int) (*h)(void);
+const _Atomic(uint32_t) (*h)(void);
+const typeof(int) (*h)(void);
+const CB(int) (*h)(void);
+CB(int) *g;
+CB(4) *g = 0;
+LIST_OF(foo) **g;
+const CB(int) *g;
+CB(int) *(*h)(void);
+LOG(app) struct s { int i; } g;""", "types2": "_Atomic(uint32_t) a, b;\nCB(int) *a, *b;", "types0": """const _Atomic(uint32_t) g;
+const typeof(int) g;
+const CB(int) g;
+CB(int) *const g;
+CB(int) *f(void);
+HANDLER(x) extern int g;
+HANDLER(x) static int g;
+LOG_MODULE_REGISTER(app) typedef struct { int i; } foo_t;
+LOG(app) struct s { int i; };""", "macros1": """uint32_t g section_ram(4);
+uint32_t g section_ram(".ram");
+uint32_t g section_ram(4) = 3;
+uint32_t g SECTION_RAM(4 * 2);
+uint8_t g ALIGN_TO(_Alignof(uint32_t));
+uint32_t g SECTION_RAM(x);""", "params0": """WEAK uint32_t CRC1(uint8_t *p);
+WEAK uint32_t crc1(uint8_t *p);
+__weak void __init1(void);
+void INIT1();
+int CRC2(uint8_t);
+void CRC3(struct s *p);
+void CRC4(word n);
+void SET_CB(void (*cb)(int));
+int crc5(word);"""}.items():
+    os.mkdir(name)
+    for i, s in enumerate(statements.split("\n")): open(f"{name}/{i:02}.c", "w").write(s + "\n")
 PY
 msg="firmware check: clean sources and an image inside its budget pass, 32 and 64 bit"
 expect_pass sh -c "$CK --elf ok.elf --budget fits.json src && $CK --elf ok64.elf --budget fits.json src"
@@ -12452,6 +12573,15 @@ msg="firmware check: a global with __aligned(4) or __ALIGNED(4) counts as one"
 out=$($CK aligned 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '5 x 2 shared globals'" "$out"
 msg="firmware check: a global behind any section macro counts, a prototype doesn't, and .hxx and .inc files are named as not checked"
 out=$($CK sections 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '5 x 2 shared globals' && echo \"\$0\" | grep -q 'not checked: F9 on 2 header'" "$out"
+counts() { test "$($CK --max-ksf 4 $1 2>&1 | grep -c "5 x $2 shared globals")" = "$(ls $1 | wc -l | tr -d ' ')"; }
+msg="firmware check: a global counts whatever call its type is written as, and none that is const, static, extern or a typedef"
+$CK --max-ksf 4 types0 >/dev/null 2>&1; r0=$?; counts types1 1; r1=$?; counts types2 2; r2=$?
+expect_pass test "$r0$r1$r2" = 000
+msg="firmware check: a macro call after a global's name leaves it counted, and a prototype isn't one, each whatever its case"
+$CK --max-ksf 4 params0 >/dev/null 2>&1; r0=$?; counts macros1 1; r1=$?
+expect_pass test "$r0$r1" = 00
+msg="firmware check: an allocator the compiler renamed is named as the plain one"
+out=$($CK --elf clones.elf 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'F4 on clones.elf: malloc, pvPortMalloc may allocate'" "$out"
 msg="firmware check: with _sbrk allowed, every other allocator is still named, until the budget allows it"
 out=$($CK --elf heaps.elf --budget allow.json 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'not checked: F4 on heaps.elf: _tx_byte_allocate, k_heap_alloc, pvPortMalloc may allocate'" "$out"

@@ -17,7 +17,7 @@ from jig.board.board import Board, KIND_NAMES, STATES, VISIBILITIES, config_here
 from jig.board.map import SYSTEMS
 from jig.registry.names import name_in, repo_token, token_key
 from jig.registry.registry import (
-    board_follows, checkout_of, host_path, load_repos, path_map, print_path_map, refuse_own_names,
+    board_follows, checkout_of, host_path, is_checkout, load_repos, path_map, print_path_map, refuse_own_names,
     refuse_taken, repo_identity, repo_names, repo_path, repos_alias, repos_file, repos_which,
     save_repos, shown_path, stored_path, unknown_repo, warn_near_duplicates)
 from jig.family.family import (
@@ -129,17 +129,17 @@ def cmd_repos(root: Path, args) -> int:
             path = host_path(args.kind).resolve() if args.kind else here
             name = args.name or (sorted(repo_identity(path)) or [path.name])[0]
         kept: dict = {}
-        for old in [n for n, e in repos.items() if checkout_of(e).resolve() == path and n != name]:
+        for old in [n for n, e in repos.items() if n != name and is_checkout(e, path)]:
             kept.update(repos.pop(old))             # one entry per checkout; re-adding replaces
         # add <path> must not take a name that lists another checkout; add <name> <path>
         # re-points it on purpose
-        if not args.path and name in repos and checkout_of(repos[name]).resolve() != path:
+        if not args.path and name in repos and not is_checkout(repos[name], path):
             die(f"{name} already names {repos[name]['path']}: pick another --name, or rename that one", 2)
         refuse_taken(repos, name, name)
         refuse_own_names(repos, path, name)
         # Its aliases and designer folder stay with the checkout: a name re-pointed from another
         # checkout brings none of that one's.
-        own = repos.get(name) if name in repos and checkout_of(repos[name]).resolve() == path else {}
+        own = repos.get(name) if name in repos and is_checkout(repos[name], path) else {}
         # Written with "/" on every OS: the list is the person's, read and copied between machines.
         repos[name] = {**kept, **(own or {}), "path": stored_path(path)}
         save_repos(repos)
