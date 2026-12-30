@@ -40,7 +40,7 @@ Reproduced with a throwaway repos list at ac2d73eb, on a disk that ignores case.
 - `CHANGELOG.md` (Unreleased, Fixed)
 
 ## Alternatives considered
-- Compare the paths in lower case: rejected because on a disk that tells case apart, two checkouts would become one entry. This reason is [assumed].
+- Compare the paths in lower case: rejected because on a disk that tells case apart, two checkouts would become one entry. This reason is [seen].
 - Keep the keys whenever the name matches: rejected because a name pointed at another checkout would bring the old one's designer folder, which the smoke case above forbids. This reason is [seen].
 
 ## Decisions
