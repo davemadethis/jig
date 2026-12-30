@@ -1,7 +1,7 @@
 {
   "bug-waits-end-early": {
     "spec": ".jig/project/specs/bug-waits-end-early.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
