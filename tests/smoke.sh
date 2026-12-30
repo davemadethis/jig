@@ -11808,15 +11808,20 @@ expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'on its trunk, main'" 
 msg="export_targets: a file the target ignores is never replaced: the export names it and writes nothing"
 printf 'src/z.txt\n' >> "$PR/vault/.git/info/exclude"; printf 'mine\n' > "$PR/vault/src/z.txt"; printf 'z\n' > a/src/z.txt; ptag v0.14.0; out=$($J export twin-a 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"holds src/z.txt, which it doesn't track\" && test \"\$(cat '$PR/vault/src/z.txt')\" = mine" "$out"
+msg="export_targets: an ignored file where the export needs a folder, or in a folder where it needs a file, is named, and nothing is removed"
+rm "$PR/vault/src/z.txt"; printf 'src/w\n' >> "$PR/vault/.git/info/exclude"; printf 'mine\n' > "$PR/vault/src/w"; mkdir a/src/w; printf 'q\n' > a/src/w/q.txt; ptag v0.14.1; out=$($J export twin-a 2>&1); rc=$?
+rm "$PR/vault/src/w"; mkdir "$PR/vault/src/w"; printf 'mine\n' > "$PR/vault/src/w/m.txt"; rm -r a/src/w; printf 'q\n' > a/src/w; ptag v0.14.2; out2=$($J export twin-a 2>&1); rc2=$?; left=$(cat "$PR/vault/src/w/m.txt"; git -C "$PR/vault" status --porcelain)
+expect_pass sh -c "test $rc$rc2 = 22 && echo \"\$0\" | grep -q 'holds src/w, which' && echo \"\$1\" | grep -q 'holds src/w/m.txt, which' && test \"\$2\" = mine" "$out" "$out2" "$left"
 msg="export_targets: a name changed only in case leaves one file in the target"
-rm "$PR/vault/src/z.txt"; git mv a/src/z.txt a/src/Z.txt; ptag v0.15.0; $J export twin-a >/dev/null 2>&1; git mv a/src/Z.txt a/src/z.txt; ptag v0.16.0; $J export twin-a >/dev/null 2>&1
+rm -r "$PR/vault/src/w"; git rm -qf a/src/w; git mv a/src/z.txt a/src/Z.txt; ptag v0.15.0; $J export twin-a >/dev/null 2>&1; git mv a/src/Z.txt a/src/z.txt; ptag v0.16.0; $J export twin-a >/dev/null 2>&1
 expect_pass sh -c "git -C '$PR/vault' ls-tree -r --name-only v0.15.0 | grep -qx src/Z.txt && test \"\$(git -C '$PR/vault' ls-tree -r --name-only v0.16.0 | grep -i 'src/z')\" = src/z.txt && $J export --check twin-a v0.16.0"
-msg="export_targets: a refusal from a private target's own hook, beside jig's or with no jig there, at the commit or the tag, leaves it as it was"
+msg="export_targets: a refusal from a private target's own hook, beside jig's, with no jig there or in a tracked folder, at the commit or the tag, leaves it as it was"
 stays() { h=$(git -C "$1" rev-parse HEAD); out=$($J export twin-a 2>&1); rc=$?; test $rc = 2 && echo "$out" | grep -q "$2" && test "$(git -C "$1" rev-parse HEAD)" = "$h" && test -z "$(git -C "$1" status --porcelain)$(git -C "$1" tag -l "$3")" || echo "$1 $3: $out"; }
 printf 'z\n' >> a/src/x.txt; ptag v0.17.0; printf '#!/bin/sh\necho no-local >&2; exit 1\n' > "$PR/vault/.git/hooks/pre-commit.local"; s1=$(stays "$PR/vault" no-local v0.17.0); rm "$PR/vault/.git/hooks/pre-commit.local"
 keep "d['twin-a'].update(target='vault-kin', visibility='private')"; ptag v0.18.0; k="$PR/vault-kin/.git/hooks"; mkdir -p "$k"; printf '#!/bin/sh\necho no-kin >&2; exit 1\n' > "$k/pre-commit"; chmod +x "$k/pre-commit"; s2=$(stays "$PR/vault-kin" no-kin v0.18.0); rm "$k/pre-commit"
 printf '#!/bin/sh\nif [ "$1" = prepared ] && grep -q refs/tags/; then echo no-tag >&2; exit 1; fi\n' > "$k/reference-transaction"; chmod +x "$k/reference-transaction"; s3=$(stays "$PR/vault-kin" no-tag v0.18.0); rm "$k/reference-transaction"
-expect_pass test -z "$s1$s2$s3"; [ -z "$s1$s2$s3" ] || printf '%s\n' "$s1" "$s2" "$s3"
+(cd "$PR/vault-kin" && mkdir .githooks && printf '#!/bin/sh\necho no-kept >&2; exit 1\n' > .githooks/pre-commit && chmod +x .githooks/pre-commit && git add -A && git commit -qm hooks && git config core.hooksPath .githooks); s4=$(stays "$PR/vault-kin" no-kept v0.18.0)
+expect_pass test -z "$s1$s2$s3$s4"; [ -z "$s1$s2$s3$s4" ] || printf '%s\n' "$s1" "$s2" "$s3" "$s4"
 keep "$TOV"; ptag v0.19.0
 msg="export_targets: the entry is refused once its private target turns public"
 sed -i.bak 's/"private"/"public"/' "$PR/vault/.jig/process/config.json" && rm "$PR/vault/.jig/process/config.json.bak" && git -C "$PR/vault" -c core.hooksPath=/dev/null commit -qam open

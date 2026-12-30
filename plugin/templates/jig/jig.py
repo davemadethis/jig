@@ -36,7 +36,7 @@ import warnings
 import zipfile
 from collections import Counter
 from datetime import date, timedelta
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 
@@ -15998,10 +15998,15 @@ def tracked_at(loc: Path) -> list[str]:
 
 
 def untracked_under(loc: Path, files: dict) -> list[str]:
-    """Each of FILES the checkout LOC holds and doesn't track: git ignores it there, so its status is silent.
-    Case is ignored, since a disk may."""
+    """What the checkout LOC holds and doesn't track where FILES would go, at a path, above it or, where
+    it is a folder, in it: git ignores it there, so its status is silent. Case is ignored, since a disk may."""
     known = {f.casefold() for f in tracked_at(loc)}
-    return [f for f in sorted(files) if f.casefold() not in known and ((loc / f).is_file() or (loc / f).is_symlink())]
+    held = lambda p: p.casefold() not in known and ((loc / p).is_file() or (loc / p).is_symlink())
+    out = {p for f in files for p in (f, *(up.as_posix() for up in PurePosixPath(f).parents)) if held(p)}
+    for f in files:
+        if (loc / f).is_dir() and not (loc / f).is_symlink():
+            out |= {p for x in (loc / f).rglob("*") if held(p := x.relative_to(loc).as_posix())}
+    return sorted(out)
 
 
 def replace_tree(loc: Path, files: dict, e: Entry) -> list[str]:
@@ -16020,8 +16025,12 @@ def replace_tree(loc: Path, files: dict, e: Entry) -> list[str]:
 
 def hooks_but_jigs(loc: Path, to: Path) -> None:
     """Fill the folder TO with a hook for each the checkout LOC runs, but jig's own: a wrapper that
-    runs it where it is, and in place of one jig wrote, the repo's own that jig's would run first."""
+    runs it where it is, and in place of one jig wrote, the repo's own that jig's would run first. Hooks
+    kept among the checkout's files run from a copy, since the export takes the files away."""
     hooks = Path(git("rev-parse", "--path-format=absolute", "--git-path", "hooks", cwd=str(loc)))
+    kept = git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=str(loc))
+    if hooks.is_dir() and hooks.resolve().is_relative_to(loc.resolve()) and not hooks.resolve().is_relative_to(Path(kept).resolve()):
+        hooks = Path(shutil.copytree(hooks, to / "kept", ignore_dangling_symlinks=True))
     for h in sorted(hooks.iterdir()) if hooks.is_dir() else []:
         if not h.is_file() or h.name.endswith((".sample", ".local")) or not os.access(h, os.X_OK):
             continue
@@ -16056,7 +16065,7 @@ def export_write(root: Path, board: "Board", t: Target, tag: str | None) -> int:
     if e and e.visibility == "private" and git("branch", "--show-current", cwd=str(loc)) != Board.trunk_name(loc):
         problems.append(f"{loc} isn't on its trunk, {Board.trunk_name(loc)}: the export commits there")
     if hidden := untracked_under(loc, files):
-        problems.append(f"{loc} holds {hidden[0]}, which it doesn't track and the export would replace: move it away")
+        problems.append(f"{loc} holds {hidden[0]}, which it doesn't track, where the export writes: move it away")
     if git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", cwd=str(loc)):
         problems.append(f"{loc} already has {tag}: `jig export --check {shell_word(t.name)} {tag}` compares it")
     if problems:
@@ -16091,15 +16100,11 @@ def export_write(root: Path, board: "Board", t: Target, tag: str | None) -> int:
         return 2
     record_pass(files, e, git("rev-parse", f"{tag}^{{commit}}"))
     head = git("rev-parse", "-q", "--verify", "HEAD", cwd=str(loc))
-    gone = replace_tree(loc, files, e)
     who = {"GIT_AUTHOR_NAME": ident["name"], "GIT_AUTHOR_EMAIL": ident["email"],
            "GIT_COMMITTER_NAME": ident["name"], "GIT_COMMITTER_EMAIL": ident["email"]}
     env = plain_env(**who)
     # Unsigned: a signature made with the owner's own key can carry their real address.
     unsigned = ["-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false"]
-    # Staged by name: with the target's .gitignore replaced, `git add -A` could take in files it hid.
-    # What goes is taken out first, or a name changed only in case would stay beside the new one.
-    index = {"--force-remove": gone, "--add": sorted(files)}
     with tempfile.TemporaryDirectory(prefix="jig-hooks-") as tmp:
         hooks = []
         if e.visibility == "private":
@@ -16107,6 +16112,9 @@ def export_write(root: Path, board: "Board", t: Target, tag: str | None) -> int:
             # not change to suit them, so they alone are skipped (rules-export.md, A private target).
             hooks_but_jigs(loc, Path(tmp))
             hooks = ["-c", f"core.hooksPath={Path(tmp).as_posix()}"]
+        # Staged by name: with the target's .gitignore replaced, `git add -A` could take in files it hid.
+        # What goes is taken out first, or a name changed only in case would stay beside the new one.
+        index = {"--force-remove": replace_tree(loc, files, e), "--add": sorted(files)}
         for cmd in (["git", "update-index", "--force-remove", "-z", "--stdin"],
                     ["git", "update-index", "--add", "--replace", "-z", "--stdin"],
                     ["git", *unsigned, *hooks, "commit", "-q", "--allow-empty", "-m", f"release {tag}"],
