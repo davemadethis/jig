@@ -7132,7 +7132,7 @@ Touches: docs/features/y.md
 When y runs, it runs alone.' && git add -A && git -c core.hooksPath=/dev/null commit -qm "meta-init"
 for r in pa pb; do
   mkdir -p "$T/$r/.jig/product" && cd "$T/$r" && git init -q -b main && git config user.email t@t && git config user.name t
-  mkdir -p .jig/process && printf '{"name": "%s", "head": "house", "visibility": "private"}\n' $r > .jig/process/config.json
+  mkdir -p .jig/process && printf '{"name": "%s", "flavor": "jig", "version": 19, "trunk": "main", "head": "house", "visibility": "private"}\n' $r > .jig/process/config.json
   ulog "### D-0001 $r on x
 Accepted (owner, 2026-11-02).
 Touches: house/docs/features/x.md, house/docs/features/y.md
@@ -10375,8 +10375,8 @@ export JIG_CONFIG="$T/designer-repos.json"
 mkdir -p "$T/rg" && cd "$T/rg"
 for r in app other x; do mkdir -p "$T/rg-$r/.jig/project/staging" "$T/rg-$r/.jig/project/inbox"; done
 mkdir -p "$T/rg-m/.jig/process" "$T/rg-p1/.jig/project/staging" "$T/rg-p1/.jig/process" "$T/rg-p2/.jig/process"
-echo '{"name": "m", "docs_only": true, "family": "mfam", "visibility": "private"}' > "$T/rg-m/.jig/process/config.json"
-for r in p1 p2; do echo "{\"name\": \"$r\", \"head\": \"m\", \"visibility\": \"private\"}" > "$T/rg-$r/.jig/process/config.json"; done
+echo '{"name": "m", "flavor": "jig", "version": 19, "trunk": "main", "docs_only": true, "family": "mfam", "visibility": "private"}' > "$T/rg-m/.jig/process/config.json"
+for r in p1 p2; do echo "{\"name\": \"$r\", \"flavor\": \"jig\", \"version\": 19, \"trunk\": \"main\", \"head\": \"m\", \"visibility\": \"private\"}" > "$T/rg-$r/.jig/process/config.json"; done
 # The family record reads each repo's trunk: m, p1 and p2 commit their configs.
 for r in m p1 p2; do git -C "$T/rg-$r" init -q -b main && git -C "$T/rg-$r" add .jig/process/config.json \
   && git -C "$T/rg-$r" -c user.email=t@t -c user.name=t -c core.hooksPath=/dev/null commit -qm config; done
@@ -11213,7 +11213,7 @@ PSID="local_01234567-89ab-cdef-0123-456789abcdef"
 mkdir -p "$PV" && pcnew "$PV/vexaro" && git config user.name "$PGH" && git config user.email "$PNR"
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && printf 'one\n' > doc.md && git add -A && git -c core.hooksPath=/dev/null commit -qm board
 # vexaro heads vexfam, which zorvil-app is of; quartz-lamp heads another family, and zorvil has none.
-while read -r r k v; do mkdir -p "$PV/$r/.jig/process" && echo "{\"name\": \"$r\"${k:+, \"$k\": \"$v\"}}" > "$PV/$r/.jig/process/config.json"
+while read -r r k v; do mkdir -p "$PV/$r/.jig/process" && echo "{\"name\": \"$r\", \"flavor\": \"jig\", \"version\": 19, \"trunk\": \"main\"${k:+, \"$k\": \"$v\"}}" > "$PV/$r/.jig/process/config.json"
   git init -q -b main "$PV/$r" && git -C "$PV/$r" add -A && git -C "$PV/$r" -c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null commit -qm config; done <<'EOF'
 quartz-lamp family quarfam
 zorvil
@@ -11337,14 +11337,14 @@ done
 msg="privacy: passes: the tool's name, the GitHub name, a bare UUID, Annex, ann, this repo's own name, a token"
 addc "jig by $PGH <$PNR>, 01234567-89ab-cdef-0123-456789abcdef, Annex, ann, vexaro, $QT"; expect_pass hook_ok; back
 msg="privacy: the tool's word passes; the jig repo, outside this family, is refused by its folder name and its folder"
-mkdir -p "$PV/jigdev/.jig/process" && echo '{"name": "jig"}' > "$PV/jigdev/.jig/process/config.json" && $J repos add jigdev "$PV/jigdev" >/dev/null 2>&1
+mkdir -p "$PV/jigdev/.jig/process" && echo '{"name": "jig", "flavor": "jig", "version": 19, "trunk": "main"}' > "$PV/jigdev/.jig/process/config.json" && $J repos add jigdev "$PV/jigdev" >/dev/null 2>&1
 addc "jig, .jig/jig.py, /jig:hubnode"; hook_ok; a=$?; back; addc "jigdev"; hook_ok; b=$?; back
 addc "see $($J repos which jigdev)/.jig/project/specs/x.md"; out=$(hookrun); c=$?; back
 expect_pass sh -c "test $a$b$c = 011 && echo \"\$0\" | grep -q '→ $(tok jigdev)/.jig/project/specs/x.md'" "$out"
 msg="privacy: a worktree's own folder under .git is no pointer"
 addc ".git/jig/worktrees/x/.jig/project/specs/y.md"; expect_pass hook_ok; back
 msg="privacy: a repo in a folder of this one's name is another repo"
-mkdir -p "$PV/cl/vexaro/.jig/process" && echo '{"name": "kemtrix"}' > "$PV/cl/vexaro/.jig/process/config.json" && $J repos add kemtrix "$PV/cl/vexaro" >/dev/null 2>&1
+mkdir -p "$PV/cl/vexaro/.jig/process" && echo '{"name": "kemtrix", "flavor": "jig", "version": 19, "trunk": "main"}' > "$PV/cl/vexaro/.jig/process/config.json" && $J repos add kemtrix "$PV/cl/vexaro" >/dev/null 2>&1
 addc "see kemtrix"; expect_refuse hook_ok; back
 msg="privacy: text marked -diff or binary, and UTF-16, is searched; real binary isn't"
 printf '*.lock -diff\n*.txt binary\n' > .gitattributes; printf 'quartz-lamp\n' > a.lock; git add -A; git -c core.hooksPath=/dev/null commit -qm a; hook_ok; a=$?; back
@@ -11925,7 +11925,7 @@ expect_pass test -z "$a$b"
  printf '# Its spec\n' > .jig/project/specs/x.md; printf 'Its own words.\n' > AGENTS.md; printf 'gone\n' > old/deep/gone.txt; printf 'hidden.txt\n' > .gitignore
  git add -A; git -c core.hooksPath=/dev/null commit -qm own; printf '#!/bin/sh\necho ran >> "%s"\n' "$T/ran" > .git/hooks/pre-commit.local; chmod +x .git/hooks/pre-commit.local; printf 'local\n' > hidden.txt) >/dev/null 2>&1
 mkdir -p "$PR/vault-kin"
-(cd "$PR/vault-kin" && git init -q -b main && git config user.name "$PGH" && git config user.email "$PNR" && mkdir -p .jig/process && printf '{"name": "vault-kin", "visibility": "private", "head": "vault", "trunk": "main"}\n' > .jig/process/config.json && git add -A && git commit -qm own)
+(cd "$PR/vault-kin" && git init -q -b main && git config user.name "$PGH" && git config user.email "$PNR" && mkdir -p .jig/process && printf '{"name": "vault-kin", "flavor": "jig", "version": 19, "trunk": "main", "visibility": "private", "head": "vault"}\n' > .jig/process/config.json && git add -A && git commit -qm own)
 $J repos add vault "$PR/vault" >/dev/null; $J repos add vault-kin "$PR/vault-kin" >/dev/null
 own() { git -C "$PR/vault" ls-tree -r HEAD | grep -E "	(\.jig/|AGENTS\.md)"; }
 TOV="d['twin-a'].update(target='vault', visibility='private')"
