@@ -18,19 +18,6 @@
     ],
     "reserved": {}
   },
-  "bug-firmware-check-misses": {
-    "spec": ".jig/project/specs/bug-firmware-check-misses.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "plugin/templates/jig/process/scripts/elf_ksf_check.py"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "bug-password-in-message": {
     "spec": ".jig/project/specs/bug-password-in-message.md",
     "state": "claimed",

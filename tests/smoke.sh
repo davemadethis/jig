@@ -12357,6 +12357,48 @@ src("macro_lines", "".join(f"#if A{i}\nHANDLER(IRQ{i})\n#endif\n" for i in range
 open("sections/b.hxx", "w").close(); open("sections/c.inc", "w").close()
 src("split", "int f(int x) {\n#ifdef A\nif (x) {\n#endif\nx++;\n#if defined(A)\n}\n#endif\nreturn x;\n}\n" * 3)
 open("fits.toml", "w").write("flash = 1200\nram = 500\n")
+elf("clones.elf", False); open("clones.elf.nm", "w").write(ok + "".join(f"08000100 00000010 t {n}\n" for n in
+    ("malloc.part.0", "pvPortMalloc.constprop.0")))
+# One statement a file, in a folder named for how many globals each defines.
+for name, statements in {"types1": """_Atomic(uint32_t) g;
+typeof(int) g;
+__typeof(int) g;
+volatile _Atomic(uint32_t) g;
+typeof(int) (*h)(void);
+CB(int) (*h)(void);
+volatile CB(int) (*h)(void);
+const _Atomic(uint32_t) (*h)(void);
+const typeof(int) (*h)(void);
+const CB(int) (*h)(void);
+CB(int) *g;
+CB(4) *g = 0;
+LIST_OF(foo) **g;
+const CB(int) *g;
+CB(int) *(*h)(void);
+LOG(app) struct s { int i; } g;""", "types2": "_Atomic(uint32_t) a, b;\nCB(int) *a, *b;", "types0": """const _Atomic(uint32_t) g;
+const typeof(int) g;
+const CB(int) g;
+CB(int) *const g;
+CB(int) *f(void);
+HANDLER(x) extern int g;
+HANDLER(x) static int g;
+LOG_MODULE_REGISTER(app) typedef struct { int i; } foo_t;
+LOG(app) struct s { int i; };""", "macros1": """uint32_t g section_ram(4);
+uint32_t g section_ram(".ram");
+uint32_t g section_ram(4) = 3;
+uint32_t g SECTION_RAM(4 * 2);
+uint8_t g ALIGN_TO(_Alignof(uint32_t));
+uint32_t g SECTION_RAM(x);""", "params0": """WEAK uint32_t CRC1(uint8_t *p);
+WEAK uint32_t crc1(uint8_t *p);
+__weak void __init1(void);
+void INIT1();
+int CRC2(uint8_t);
+void CRC3(struct s *p);
+void CRC4(word n);
+void SET_CB(void (*cb)(int));
+int crc5(word);"""}.items():
+    os.mkdir(name)
+    for i, s in enumerate(statements.split("\n")): open(f"{name}/{i:02}.c", "w").write(s + "\n")
 PY
 msg="firmware check: clean sources and an image inside its budget pass, 32 and 64 bit"
 expect_pass sh -c "$CK --elf ok.elf --budget fits.json src && $CK --elf ok64.elf --budget fits.json src"
@@ -12384,6 +12426,15 @@ msg="firmware check: a global with __aligned(4) or __ALIGNED(4) counts as one"
 out=$($CK aligned 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '5 x 2 shared globals'" "$out"
 msg="firmware check: a global behind any section macro counts, a prototype doesn't, and .hxx and .inc files are named as not checked"
 out=$($CK sections 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '5 x 2 shared globals' && echo \"\$0\" | grep -q 'not checked: F9 on 2 header'" "$out"
+counts() { test "$($CK --max-ksf 4 $1 2>&1 | grep -c "5 x $2 shared globals")" = "$(ls $1 | wc -l | tr -d ' ')"; }
+msg="firmware check: a global counts whatever call its type is written as, and none that is const, static, extern or a typedef"
+$CK --max-ksf 4 types0 >/dev/null 2>&1; r0=$?; counts types1 1; r1=$?; counts types2 2; r2=$?
+expect_pass test "$r0$r1$r2" = 000
+msg="firmware check: a macro call after a global's name leaves it counted, and a prototype isn't one, each whatever its case"
+$CK --max-ksf 4 params0 >/dev/null 2>&1; r0=$?; counts macros1 1; r1=$?
+expect_pass test "$r0$r1" = 00
+msg="firmware check: an allocator the compiler renamed is named as the plain one"
+out=$($CK --elf clones.elf 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'F4 on clones.elf: malloc, pvPortMalloc may allocate'" "$out"
 msg="firmware check: with _sbrk allowed, every other allocator is still named, until the budget allows it"
 out=$($CK --elf heaps.elf --budget allow.json 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'not checked: F4 on heaps.elf: _tx_byte_allocate, k_heap_alloc, pvPortMalloc may allocate'" "$out"
