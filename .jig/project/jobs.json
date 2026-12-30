@@ -37,26 +37,5 @@
       "src/jig/hooks/install.py"
     ],
     "reserved": {}
-  },
-  "interop-feedback-contract": {
-    "spec": ".jig/project/specs/interop-feedback-contract.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "docs/commands.md",
-      "plugin/templates/jig/jig.py",
-      "docs/interoperability.md",
-      "plugin/skills/feedback/SKILL.md",
-      "plugin/templates/jig/process/rules/rules-staging.md",
-      "src/jig/staging/staging.py",
-      "src/jig/items/attachments.py",
-      "plugin/skills/stage/SKILL.md",
-      "plugin/skills/fix/SKILL.md"
-    ],
-    "reserved": {},
-    "check": "batch"
   }
 }

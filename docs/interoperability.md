@@ -90,6 +90,53 @@ target's staging folder directly only when no launcher can be reached. Every sta
 privacy scan, which says where it found something and never repeats what it found, and then the
 target's own check.
 
+## Feedback
+
+A bug in a flavor's own tool, meaning its launcher, rules, hooks or skills, is reported to the repo that
+owns the tool, and fixed there. Two slash skills do it:
+
+- `/<flavor>:feedback` runs only when the owner asks. A session that finds such a bug says what broke
+  and never starts the skill itself. The skill investigates the tool, stages one report, and leaves the
+  repo it ran in as it was, `git status` included.
+- `/<flavor>:fix` runs on trunk in the repo that owns the tool, and nowhere else. It checks each claim
+  against the tool there, and asks whether the fix would help another repo that uses the feature as the
+  flavor's rules describe it. Each report ends as a spec or a drop with its reason shown, or stays
+  staged with a note of what is missing to reproduce it. The reporting repo is never edited: it gets
+  the fix by its own `update`.
+
+A report is a staged file named `feedback-<date>-<slug>.md`. Its name holds no repo, person or session,
+since a spec's `Source:` line quotes it. Where a flavor's own privacy rule allows a repo's name there,
+no reader depends on it. Its header holds:
+
+| Key | Value |
+|---|---|
+| `kind` | `feedback` |
+| `change` | `new` |
+| `target` | the repo that owns the tool |
+| `destination` | a fix in that repo |
+| `source` | the date, and that a repo on the flavor sent it |
+| `from` | the reporting repo: its name inside the target's family, its privacy token outside it |
+| `<flavor>_version` | the first 12 hex digits of `git hash-object` on the tool's launcher, such as `jig_version` |
+
+A reporting repo is in the target's family when both name the same `head`, or when its `head` is the
+target. `staging check` refuses a report that lacks `from`, `target` or a `<flavor>_version`, naming
+the key, and judges the rest as it does any staged file.
+
+The target is the repo registered under the name or alias of the flavor the reporting repo runs: `jig`,
+`cjig` or `fjig`. `--target <reponame>` names another in its place. The report goes into the target's
+staging folder, or to the target's own staging command where it has one.
+
+When the target isn't registered, or has no staging folder, the report waits in `feedback/` beside
+`repos.json`, never in a temp folder. A missing staging folder is reported and not created. `staging`
+in any repo lists what waits there, and `/<flavor>:fix` takes from it the reports whose `target` is its
+repo.
+
+`/<flavor>:feedback` also works in a repo of another flavor. It finds the repo's dotfolder and reports on
+that flavor's tool, unless `--target` says otherwise.
+
+A flavor may also ship `feedback` as a command. It takes the report on standard input, with
+`--slug <slug>`, `--target <reponame>` and `--body-file -`, and does what the skill does.
+
 ## Cites
 
 A repo that relies on text in another repo says so in `<dir>/product/cites.json`, a list with one row
@@ -264,6 +311,11 @@ jig meets the contract except for these points.
   privacy scan runs at commit and at push. It refuses text only where anyone can read the repo's
   remote, and it prints the text it found. The hook refuses an orphan folder on trunk, for the files
   git tracks. `hold` and `unhold` are action words of `jig roadmap`.
+- **Feedback.** jig has no `feedback` command. `/jig:feedback` writes into the target's staging folder
+  itself, never through the target's staging command, so neither a privacy scan nor the target's
+  check runs. `jig staging check` refuses a report whose target isn't
+  registered, as it does any staged file, so a report waiting in `feedback/` for that reason is listed
+  but doesn't pass it.
 - **Cites.** `jig cites stamp <cite>` writes a row's `hash` and `at`. It also writes `guarded`, the blob
   id of each file under the row's `guards`, and jig refuses a row with any other key. `behind` counts
   release tags only. A heading that is in the file more than once is `missing`. In a cited repo of

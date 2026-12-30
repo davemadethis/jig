@@ -72,7 +72,7 @@ The [inventory](#inventory) at the end lists every command, action word, flag an
 ## Release and feedback
 
 - `/jig:release` builds and tags a version, the way this repo ships. The first time, it writes the release script with you. **Owner-only.**
-- `/jig:feedback` reports a bug in jig itself. It looks into the cause the way `/jig:investigator` does, and stages the report in the jig repo without patching your copy. **Owner-only.**
+- `/jig:feedback` reports a bug in jig itself. It looks into the cause the way `/jig:investigator` does, and stages the report in the jig repo without patching your copy. In a repo on another flavor of jig, it reports on that flavor's tool instead. `--target <repo>` sends the report to the repo you name. **Owner-only.**
 - `/jig:fix`, in the jig repo, turns staged feedback into specs.
 
 ## The checker
@@ -346,7 +346,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `/jig:designer` | 0.17.0 | owner only | Make this session a designer - the design session outside a repo, of any kind, that keeps the owner's record of the repo's product or of one thing designed in it, and reaches the repo only by staging and the inbox |
 | `/jig:drafter` | 0.18.0 | owner, or the model when the task calls for it | The drafter - turn a task request into a spec before anything is built, or merge several specs or reports that build one thing into one spec; also writes a survey's plan and a redocument's remap |
 | `/jig:esp-idf` | next | owner, or the model when the task calls for it | Base ESP-IDF conventions for ESP32-family boards - GPIO, build, flash, PSRAM |
-| `/jig:feedback` | 0.3.0 | owner only | Report a bug in the jig tool itself (.jig/jig.py, its rulesets in .jig/process/rules/, its hooks, or a skill) for the plugin owner |
+| `/jig:feedback` | 0.3.0 | owner only | Report a bug in the jig tool itself (.jig/jig.py, its rulesets in .jig/process/rules/, its hooks, or a skill), or in the tool of another flavor of jig, for the owner of its repo |
 | `/jig:fix` | 0.5.0 | owner, or the model when the task calls for it | In the jig repo, start the Feedback workflow on the reports other repos staged - group them by root cause, sort each group (an obvious flaw goes straight into a spec, the rest to the investigator against jig's own code), and turn each into a spec, a drop with its reason shown, or a note of what's missing |
 | `/jig:grant` | next | owner only | The owner lends their word to one node for a bound - a duration, a time, a wave or a scope - over the repos named, never for push, release or publish |
 | `/jig:hardware` | 0.3.0 | owner, or the model when the task calls for it | Spec a board from a hardware definition the owner supplies, as its own page under docs/, in a folder named for the board once it holds files, check it against the code, and list the skills that fit it |
