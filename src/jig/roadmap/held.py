@@ -73,7 +73,7 @@ def entries_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[
     # An item this commit deletes ends by its message, which the commit-msg hook reads.
     leaving = leaving_held(board)
     # Judged by the config this commit leaves, so the commit that makes a head docs-only may hold its members' items.
-    meta = docs_only(config_of(in_index(CONFIG)) if CONFIG in paths else board.data)
+    meta = docs_only(config_of(in_index(CONFIG, True)) if CONFIG in paths else board.data)
     for e, hs in sorted(owner.items()):
         # A spec may be held by several scopes, once in each; a staged doc, one nascent piece of
         # work, has one place in the plan.
