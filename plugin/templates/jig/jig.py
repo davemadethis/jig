@@ -20052,8 +20052,9 @@ def spec_scopes(text: str) -> list[str]:
 
 def glossary_out_of_form(root: Path) -> list[str]:
     """The problems ROOT's glossary has in the one form: reported, never re-formed, since its
-    rebuild is the owner's."""
-    if not (root / GLOSSARY).is_file():
+    rebuild is the owner's. Not judged while the config holds a removed family key: which form is the
+    repo's, a metarepo's or not, is settled by the commit that takes the key out."""
+    if not (root / GLOSSARY).is_file() or unmoved_family(config_here(root)):
         return []
     return [p for _, p in glossary_problems(read_raw(root / GLOSSARY), is_meta(root))]
 
