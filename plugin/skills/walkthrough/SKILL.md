@@ -1,6 +1,7 @@
 ---
 name: walkthrough
 description: Turn the steps a session just handed the owner into a walkthrough - one step at a time, with two buttons, "Done, next step" and "It didn't work" - and revise the steps left when one fails. Use only when the owner calls /jig:walkthrough; never start one unasked.
+disable-model-invocation: true
 ---
 
 The steps are the owner's to do. This skill shows them one at a time, waits after each, and
@@ -37,7 +38,8 @@ reply is unclear, ask which answer it is, and stay on the step.
 ## The answers
 
 - **Done, next step:** show the next step in the same turn. It means this step is done and
-  nothing more: it is never the owner's word for a merge, push, release, publish or config change.
+  nothing more: it is never the owner's word for a merge, push, release, publish, drop or config
+  change.
 - **It didn't work:** ask what happened, in plain text with no buttons, and wait for the owner's
   own words. If the reply already says, don't ask again. From the answer, revise the steps that are
   left, say in one line what changed, and go on from the first of them: the same step again, a

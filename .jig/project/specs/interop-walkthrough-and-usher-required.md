@@ -58,6 +58,8 @@ Read at ac2d73eb.
 - Interpreted: the paragraph states what jig's own skill does, so that flavors match it. The owner's words settle only that it is slash-only.
 - Interpreted: the owner's words name `disable-model-invocation: true`, one host's header key. Flavors on other hosts read the page, so it states the behavior, and jig's own skill carries the key.
 - Interpreted: "conforming their repos to a template repo" covers taking only some of the template, as jig's own `usher` does module by module.
+- Interpreted: the lead of `docs/commands.md` lists what the owner-only skills do, so it gains "walks you through steps": the skill does none of the things it named.
+- Interpreted: "`repos.json` and repo configs left untouched" is about writing `usher.json`. jig's own `usher` sets `data.schema` in a repo's config on the owner's yes, for a data module, so the page says it of that write only.
 - Update `docs/interoperability.md` directly since `interoperability-contract-doc.md` is already merged on `main`.
 
 ## Roles
