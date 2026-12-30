@@ -1652,6 +1652,14 @@ def checkout_of(e: dict) -> Path:
     return host_path(e["path"])
 
 
+def is_checkout(e: dict, folder: Path) -> bool:
+    """Whether FOLDER, resolved, is an entry's checkout. resolve() keeps the case that was typed, so
+    on a disk that ignores case only the disk can say that two spellings are one folder."""
+    here = checkout_of(e)
+    return here.resolve() == folder or (
+        os.path.exists(here) and os.path.exists(folder) and os.path.samefile(here, folder))
+
+
 def shown_path(stored: str) -> str:
     """A stored path as jig prints it: with where it was found here, when that is somewhere else."""
     here = host_path(stored)
@@ -20598,17 +20606,17 @@ def cmd_repos(root: Path, args) -> int:
             path = host_path(args.kind).resolve() if args.kind else here
             name = args.name or (sorted(repo_identity(path)) or [path.name])[0]
         kept: dict = {}
-        for old in [n for n, e in repos.items() if checkout_of(e).resolve() == path and n != name]:
+        for old in [n for n, e in repos.items() if n != name and is_checkout(e, path)]:
             kept.update(repos.pop(old))             # one entry per checkout; re-adding replaces
         # add <path> must not take a name that lists another checkout; add <name> <path>
         # re-points it on purpose
-        if not args.path and name in repos and checkout_of(repos[name]).resolve() != path:
+        if not args.path and name in repos and not is_checkout(repos[name], path):
             die(f"{name} already names {repos[name]['path']}: pick another --name, or rename that one", 2)
         refuse_taken(repos, name, name)
         refuse_own_names(repos, path, name)
         # Its aliases and designer folder stay with the checkout: a name re-pointed from another
         # checkout brings none of that one's.
-        own = repos.get(name) if name in repos and checkout_of(repos[name]).resolve() == path else {}
+        own = repos.get(name) if name in repos and is_checkout(repos[name], path) else {}
         # Written with "/" on every OS: the list is the person's, read and copied between machines.
         repos[name] = {**kept, **(own or {}), "path": stored_path(path)}
         save_repos(repos)

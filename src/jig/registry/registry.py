@@ -67,6 +67,14 @@ def checkout_of(e: dict) -> Path:
     return host_path(e["path"])
 
 
+def is_checkout(e: dict, folder: Path) -> bool:
+    """Whether FOLDER, resolved, is an entry's checkout. resolve() keeps the case that was typed, so
+    on a disk that ignores case only the disk can say that two spellings are one folder."""
+    here = checkout_of(e)
+    return here.resolve() == folder or (
+        os.path.exists(here) and os.path.exists(folder) and os.path.samefile(here, folder))
+
+
 def shown_path(stored: str) -> str:
     """A stored path as jig prints it: with where it was found here, when that is somewhere else."""
     here = host_path(stored)
