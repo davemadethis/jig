@@ -1,7 +1,7 @@
 {
   "unified-exports": {
     "spec": ".jig/project/specs/unified-exports.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -36,7 +36,8 @@
       "plugin/scripts/session-start.sh",
       "src/jig/hooks/install.py"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "interop-growth-contract": {
     "spec": ".jig/project/specs/interop-growth-contract.md",
