@@ -4092,7 +4092,7 @@ mkdir -p docs/systems && printf '# Old\n\nAn old page.\n' > docs/systems/old.md
 board "b['docmap']['docs/systems/old.md'] = ['src/g/g.rs']" && git add -A && git -c core.hooksPath=/dev/null commit -qm "old folder"
 msg="flat: a page in a folder no page owns is listed once, as misplaced, and never as a seam"
 out=$($J survey 2>&1)
-expect_pass sh -c "test \$(echo \"\$0\" | grep -c 'docs/systems/old.md') = 1 && python3 -c \"
+expect_pass sh -c "test \$(echo \"\$0\" | grep -v '^Tune-up' | grep -c 'docs/systems/old.md') = 1 && python3 -c \"
 import json, subprocess
 r = json.loads(subprocess.check_output(['python3', '.jig/jig.py', 'survey', '--json']))
 h = {e['path']: e for e in r['homeless']}
@@ -4367,7 +4367,7 @@ git reset -q --hard HEAD~1 >/dev/null
 msg="homes: rig lists a note under Waiting on you with what it waits on, and counts it"
 mkdir -p .jig/project/notes && printf '# Flash the board\n\nWaits on: the owner, with the board\n\n1. Plug it in.\n' > .jig/project/notes/flash.md
 out=$($J rig 2>&1)
-expect_pass sh -c "echo \"\$0\" | sed -n '/^Waiting on you:/,/^\$/p' | grep -q '  note    .jig/project/notes/flash.md  waits on the owner, with the board: Flash the board' && echo \"\$0\" | head -1 | grep -q '^1 thing waiting'" "$out"
+expect_pass sh -c "echo \"\$0\" | sed -n '/^Waiting on you:/,/^\$/p' | grep -q '  note    .jig/project/notes/flash.md  waits on the owner, with the board: Flash the board' && echo \"\$0\" | grep -v '^Tune-up' | head -1 | grep -q '^1 thing waiting'" "$out"
 msg="homes: with the note deleted it is gone from rig"
 rm .jig/project/notes/flash.md; expect_pass sh -c "! $J rig 2>&1 | grep -q flash.md"
 msg="homes: survey lists a document not yet committed"
@@ -8710,7 +8710,7 @@ before=$(cat .jig/project/roadmap.json .jig/project/staging/s2.md | shasum)
 
 msg="rig: the ready spec can start, both staged files, the roadmap's next step and the No phase entry's placement wait on the owner, No phase last, the open job runs"
 out=$($J rig 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | head -1 | grep -qx '4 things waiting on your answers; 1 can start now.' \
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -v '^Tune-up' | head -1 | grep -qx '4 things waiting on your answers; 1 can start now.' \
   && echo \"\$0\" | sed -n '/^Waiting on you:/,/^\$/p' | grep -q \"next    No phase/offline (No phase): start it now: make it a spec (.jig staging resolve offline.md.); or place it on the roadmap to start later: .jig roadmap hold <phase>/<scope> $OFF., the scope it plainly fits\" \
   && echo \"\$0\" | sed -n '/^Waiting on you:/,/^\$/p' | tail -n +2 | grep -v '^\$' | tail -1 | grep -q \"No phase/offline\" \
   && ! echo \"\$0\" | grep -q 'staged  .jig/project/staging/offline.md' \
@@ -8826,7 +8826,7 @@ msg="rig: a dependency cycle counts once as a question, with its line under Wait
 n0=$($J rig --json | python3 -c "import json,sys; print(json.load(sys.stdin)['waiting_on_you'])")
 rspec p1 'q/x.txt' && rspec p2 'q/x.txt' && rspec k1 'k/1.txt' 'Build after `k2`.' && rspec k2 'k/2.txt' 'Build after `k1`.'
 c7() { out=$($J rig); n=$($J rig --json | python3 -c "import json,sys; print(json.load(sys.stdin)['waiting_on_you'])")
-  test "$n" = $((n0 + 1)) && echo "$out" | head -1 | grep -q "^$n thing.* waiting on your answers;" \
+  test "$n" = $((n0 + 1)) && echo "$out" | grep -v '^Tune-up' | head -1 | grep -q "^$n thing.* waiting on your answers;" \
     && ! echo "$out" | grep -q 'one job for\|keep some apart' \
     && test "$(echo "$out" | sed -n '/^Waiting on you:/,/^$/p' | grep -c '^  cycle   .jig/project/specs/k1.md, .jig/project/specs/k2.md: ')" = 1; }
 expect_pass c7
@@ -9504,7 +9504,7 @@ expect_pass rj "assert i['.jig/project/staging/fb.md']['state'] == 'new'"
 printf '{"call": "concluded", "about": "no repro: needs the board config"}' | $J rig --store-put .jig/project/staging/fb.md >/dev/null
 msg="rig feedback: a report /jig:fix ended with still staged is concluded: it leaves Running and waits on the owner, counted"
 expect_pass sh -c "$J rig | sed -n '/^Waiting on you:/,/^\$/p' | grep -q '  feedback .jig/project/staging/fb.md  /jig:fix concluded: no repro: needs the board config' \
-  && ! $J rig | sed -n '/^Running:/,/^\$/p' | grep -q fb.md && $J rig | head -1 | grep -q '^1 thing waiting on your answers'"
+  && ! $J rig | sed -n '/^Running:/,/^\$/p' | grep -q fb.md && $J rig | grep -v '^Tune-up' | head -1 | grep -q '^1 thing waiting on your answers'"
 printf '{"call": "fixing", "about": "group 1", "context": "fix-1"}' | $J rig --store-put .jig/project/staging/fb.md >/dev/null
 bspec fbs docs/other.md "Source: chat fb.md ($(sid fb))"
 msg="rig feedback: once a waiting spec carries its mark it is taken, waits on that spec, leaves Running and isn't counted"
