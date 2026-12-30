@@ -38,7 +38,7 @@
   },
   "tuneup-advisory-trigger": {
     "spec": ".jig/project/specs/tuneup-advisory-trigger.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -60,7 +60,8 @@
       "plugin/skills/rig/SKILL.md",
       "plugin/skills/hubnode/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "feedback-2026-12-30": {
     "spec": "",
