@@ -178,7 +178,8 @@ prints:
               "findings": [{"file": "…", "line": 1, "rule": "…"}]}]}
 ```
 
-`line` is 0 for a finding about a whole file. `rule` names the kind of finding and never repeats the
+`line` is 0 for a finding about a whole file. `file` is empty for a finding about no file.
+A check that can't run at all exits non-zero and may print no JSON. `rule` names the kind of finding and never repeats the
 text found. A tool that judges a repo's exports
 reads this result, and no file of the flavor's export code.
 
