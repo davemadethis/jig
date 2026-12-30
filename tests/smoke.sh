@@ -11792,7 +11792,7 @@ expect_pass test -z "$a$b"
  printf '# Its spec\n' > .jig/project/specs/x.md; printf 'Its own words.\n' > AGENTS.md; printf 'gone\n' > old/deep/gone.txt; printf 'hidden.txt\n' > .gitignore
  git add -A; git -c core.hooksPath=/dev/null commit -qm own; printf '#!/bin/sh\necho ran >> "%s"\n' "$T/ran" > .git/hooks/pre-commit.local; chmod +x .git/hooks/pre-commit.local; printf 'local\n' > hidden.txt) >/dev/null 2>&1
 mkdir -p "$PR/vault-kin"
-(cd "$PR/vault-kin" && git init -q -b main && git config user.name "$PGH" && git config user.email "$PNR" && mkdir -p .jig/process && printf '{"visibility": "private", "head": "vault", "trunk": "main"}\n' > .jig/process/config.json && git add -A && git commit -qm own)
+(cd "$PR/vault-kin" && git init -q -b main && git config user.name "$PGH" && git config user.email "$PNR" && mkdir -p .jig/process && printf '{"name": "vault-kin", "visibility": "private", "head": "vault", "trunk": "main"}\n' > .jig/process/config.json && git add -A && git commit -qm own)
 $J repos add vault "$PR/vault" >/dev/null; $J repos add vault-kin "$PR/vault-kin" >/dev/null
 own() { git -C "$PR/vault" ls-tree -r HEAD | grep -E "	(\.jig/|AGENTS\.md)"; }
 TOV="d['twin-a'].update(target='vault', visibility='private')"
@@ -11816,7 +11816,7 @@ stays() { h=$(git -C "$1" rev-parse HEAD); out=$($J export twin-a 2>&1); rc=$?; 
 printf 'z\n' >> a/src/x.txt; ptag v0.17.0; printf '#!/bin/sh\necho no-local >&2; exit 1\n' > "$PR/vault/.git/hooks/pre-commit.local"; s1=$(stays "$PR/vault" no-local v0.17.0); rm "$PR/vault/.git/hooks/pre-commit.local"
 keep "d['twin-a'].update(target='vault-kin', visibility='private')"; ptag v0.18.0; k="$PR/vault-kin/.git/hooks"; mkdir -p "$k"; printf '#!/bin/sh\necho no-kin >&2; exit 1\n' > "$k/pre-commit"; chmod +x "$k/pre-commit"; s2=$(stays "$PR/vault-kin" no-kin v0.18.0); rm "$k/pre-commit"
 printf '#!/bin/sh\nif [ "$1" = prepared ] && grep -q refs/tags/; then echo no-tag >&2; exit 1; fi\n' > "$k/reference-transaction"; chmod +x "$k/reference-transaction"; s3=$(stays "$PR/vault-kin" no-tag v0.18.0); rm "$k/reference-transaction"
-expect_pass test -z "$s1$s2$s3"
+expect_pass test -z "$s1$s2$s3"; [ -z "$s1$s2$s3" ] || printf '%s\n' "$s1" "$s2" "$s3"
 keep "$TOV"; ptag v0.19.0
 msg="export_targets: the entry is refused once its private target turns public"
 sed -i.bak 's/"private"/"public"/' "$PR/vault/.jig/process/config.json" && rm "$PR/vault/.jig/process/config.json.bak" && git -C "$PR/vault" -c core.hooksPath=/dev/null commit -qam open
