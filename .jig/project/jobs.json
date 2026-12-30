@@ -20,7 +20,7 @@
   },
   "bug-firmware-check-misses": {
     "spec": ".jig/project/specs/bug-firmware-check-misses.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
