@@ -1,7 +1,7 @@
 {
   "three-folder-boundary": {
     "spec": ".jig/project/specs/three-folder-boundary.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -26,6 +26,7 @@
       "plugin/templates/jig/process/rules/rules-jobs.md",
       "plugin/skills/repos/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
