@@ -56,6 +56,9 @@ Every hand step jig prints for an update can be followed as printed: no hook ref
 
 ## Decisions
 - Interpreted: "the small fixes" is the roadmap's scope of reported fixes, and "the split" is `jig-modules`.
+- Interpreted: the smoke plants the state just after the update's own commit: this release's `jig.py`, an old config key and a roadmap with `holds`. Committing the update under the older hook is [seen] in the Givens, and no older `jig.py` enters the tests.
+- Interpreted: a pararepo's run reads the head's roadmap through its config's `head`, since it reads as an orthorepo until the head's config says `docs_only: true`.
+- Interpreted: a repo already on 0.24.0 that still holds a removed key gets no case of its own: every commit there is refused, the update's too, and the refusal names the right first step.
 
 ## Roles
 <!-- `python3 .jig/jig.py roles`'s output when this spec was written, as printed. The
