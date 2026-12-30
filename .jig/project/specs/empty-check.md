@@ -25,16 +25,17 @@ jig starts a check only in a repo that has one to run. A repo with nothing to ch
 
 ## Done when
 **From empty-check:**
-- [ ] `jig init` writes no `check.sh`. The template moves to `.jig/process/templates/check.sh`, and `/jig:init` writes the repo's `check.sh` from it once the code shows a command to put there. Where it shows none, no `check.sh` is written and nothing is asked (smoke; the skill's text reviewed).
+- [ ] `jig init` writes no `check.sh`. The template moves to `.jig/process/templates/check.sh`, and `/jig:init` writes the repo's `check.sh` from it once the code shows a command to put there. Where it shows none, no `check.sh` is written and nothing is asked. The quick part it writes always has a command: the build, a lint, or the language's own syntax check (smoke; the skill's text reviewed).
 - [ ] `jig update` removes a `check.sh` that has no line, comments and blank lines aside, beyond those of a template jig ships or shipped. Its dry run lists that under Removed, with how to add one. Any other `check.sh` is the repo's and stays (smoke, one case each).
 - [ ] In a repo with no `check.sh`, a job goes from open to release with no check started, asked for or refused: the stop hook, `jig next`, `jig gate`, `jig mark gated`, `jig merge` and `jig release` each go on. `jig gate`, `jig status` and `jig release` say "no check: this repo has none", and nothing is recorded as passed (smoke, the whole run).
+- [ ] With no `check.sh`, `jig survey` doesn't list it as missing, and the `AGENTS.md` template has no `check:` line until `/jig:init` writes the script. When `jig update` removes one, it names the `AGENTS.md` line to take out (smoke).
 - [ ] When a system names `tests` and the repo has no `check.sh`, `jig next` and `jig survey` say which systems' tests nothing runs, and how to add the command. It is a line to read, and stops nothing (smoke).
 - [ ] A `check.sh` with commands in its quick part alone is a whole check: `--full` runs both parts, and the quick part ran (smoke).
 
 **From no-silent-skip:**
 - [ ] The template's `check.sh` has one helper that fails when a named tool is absent and prints how to install it. Every example step in the template uses it. Its optional form takes a reason, lets the step be skipped, and writes the step and the reason to the file `jig queue` names in `JIG_SKIPPED`.
 - [ ] `jig survey` lists each line of a repo's `check.sh` that goes on when a tool is absent, unless it uses the helper (smoke: a stock check with a silent skip, one with each form of the helper).
-- [ ] An optional step that did not run is in that run's record as not run, with its reason, read from `JIG_SKIPPED`: today's `.git/jig/checked.log`, which `check-records`, built after this, carries over. `jig status` doesn't show that run as a complete check, and a release doesn't accept it (smoke).
+- [ ] An optional step that did not run is in that run's record as not run, with its reason, read from the `JIG_SKIPPED` file of the newest finished `jig queue` run in this checkout: today's `.git/jig/checked.log`, which `check-records`, built after this, carries over. `jig status` doesn't show that run as a complete check, and a release doesn't accept it (smoke).
 
 **Both:**
 - [ ] The handoff note gives, without naming repos, how many registered repos have an empty check (expected four) and a flagged line (expected two), and the lines this job adds to and removes from jig's source and rulesets.
@@ -52,7 +53,7 @@ jig starts a check only in a repo that has one to run. A repo with nothing to ch
 - `plugin/templates/jig/jig.py` (init, update, survey; `jig next`, the gate, merge, release and status, wherever they name or read a check; the record `jig checked` writes)
 - `plugin/scripts/check.sh` (the stop hook), and where `jig init` and `jig update` write a repo's scripts
 - `plugin/templates/jig/process/rules/rules-workflow.md`, `rules-release.md`
-- `plugin/skills/init/SKILL.md`, `update/SKILL.md`
+- `plugin/skills/init/SKILL.md`, `update/SKILL.md`, `worker/SKILL.md`, and `plugin/templates/AGENTS.md`
 - `tests/` (the systems' test files)
 - `docs/hooks.md` (the page that describes `check.sh`), `docs/commands.md`, `marketing/FEATURES.md`
 
@@ -66,6 +67,7 @@ jig starts a check only in a repo that has one to run. A repo with nothing to ch
 ## Decisions
 - Interpreted: an optional step is one that uses the helper's optional form, not one with a comment beside it: a comment tells jig nothing when the step is skipped.
 - Interpreted: a pattern plus the helper is good enough to find a silent skip, as the stager read; a skip no pattern sees is still caught when the step's tool is used through the helper.
+- Interpreted: a repo with nothing to check is one with no `check.sh`.
 - Interpreted: a script a person writes that runs nothing is theirs. jig only stops putting one there and removes the ones it put.
 - Interpreted: the "serious edit" the owner suggested on 2026-12-05 is `trim`; this lands before `check-records` and adds to the record `jig checked` writes today.
 - Interpreted: the two staged specs are one job: both change the template check, survey and the check record, and the owner placed them together.
