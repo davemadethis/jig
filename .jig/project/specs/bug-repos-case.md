@@ -45,7 +45,7 @@ Reproduced with a throwaway repos list at ac2d73eb, on a disk that ignores case.
 
 ## Decisions
 - Interpreted: "a repo already listed" is the same checkout. A name pointed at a different folder starts clean, as today.
-- Interpreted: the new path is stored as typed, since the Intent says the path is updated.
+- Interpreted: the new path is stored as typed, since the Intent says the path is updated, and adding the repo again from its real folder is the only way to repair a wrong spelling.
 
 ## Roles
 drafter: tier 2, effort 2
