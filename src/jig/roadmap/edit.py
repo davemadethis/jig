@@ -9,7 +9,7 @@ from jig.base.paths import CONFIG, GLOSSARY, ROADMAP, RULES_DIR, SPECS, STAGING
 from jig.base.git import (
     at_rev, die, git, in_index, is_main_worktree, main_root, merging_commits, read_raw)
 from jig.base.files import read_text, strs, write_text
-from jig.board.board import Board, config_of, trunk_show
+from jig.board.board import Board, config_of, docs_only, trunk_show
 from jig.registry.registry import repo_path
 from jig.family.family import load_para, meta_checkout, para_of
 from jig.items.items import id_items, is_item, item_id_of
@@ -277,6 +277,12 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
     on_trunk = branch == trunk
     old = at_rev(trunk, ROADMAP)
     fam = family(main_root(), trunk)
+    conf = config_of(in_index(CONFIG, staged)) if on_trunk and CONFIG in paths else {}
+    if docs_only(conf) and fam.kind != "meta":
+        # The commit that makes a repo docs-only is judged by the config it leaves, as entries_rules
+        # judges it. Read for this commit alone: every other reader of `family` means trunk's.
+        fam = Family(main_root(), trunk, conf)
+        fam.owners = term_owners(in_index(GLOSSARY, staged))
     out: list[str] = []
     adds = on_trunk and bool(in_index(ROADMAP, staged))
     if fam.reads_meta and adds and fam.meta_loc is not None:

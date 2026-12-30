@@ -7007,9 +7007,11 @@ class Family:
     """A metarepo and its pararepos planning from one roadmap, the metarepo's, read live from
     its checkout's trunk and never at a release (R6: "read it live"). A repo with no metarepo, or
     whose metarepo holds no roadmap, plans from its own, and so does a pararepo until its leftover
-    one is moved in (leftover_roadmap). Built once per command; every roadmap reader takes it, so no site reads the roadmap its own way."""
+    one is moved in (leftover_roadmap). Built once per command; every roadmap reader takes it, so no site reads the roadmap its own way.
+    CONF, where given, is the repo's config in place of its trunk's."""
 
-    def __init__(self, root: Path, trunk: str):
+    def __init__(self, root: Path, trunk: str, conf: dict | None = None):
+        conf = config_at(trunk, root) if conf is None else conf
         self.root, self.trunk = root, trunk
         self.kind, self.meta_loc, self.meta_name = "own", None, ""
         self.text = roadmap_text(Snapshot(trunk, cwd=root))
@@ -7020,11 +7022,11 @@ class Family:
         self.others: list[tuple[str, Snapshot]] = []   # the other reachable repos' trunks
         self.unreachable: list[str] = []
         self.rec = FamilyRecord("")    # the family this roadmap is read in: every other repo is found there
-        meta, para = load_meta(trunk, root), planned_by(root, trunk)
+        meta, para = meta_of(conf), planned_by(root, trunk)
         if meta is not None:
             self.kind, self.meta_loc = "meta", root
             self.owners = term_owners(self.glossary or "", None if root == main_root() else meta_names(root))
-            rec = self.rec = family_record(root, config_at(trunk, root))
+            rec = self.rec = family_record(root, conf)
         elif para is not None:
             self.kind, self.meta_name = "para", para.get("metarepo", "")
             self.meta_loc = meta_checkout(root, para)
@@ -7036,7 +7038,7 @@ class Family:
             self.glossary = trunk_show(self.meta_loc, GLOSSARY) or None
             self.owners = term_owners(self.glossary or "", meta_names(self.meta_loc, self.meta_name))
             self.others.append((self.meta_name, Snapshot(Board.trunk_name(self.meta_loc), cwd=self.meta_loc)))
-            rec = self.rec = family_record(root, config_at(trunk, root))
+            rec = self.rec = family_record(root, conf)
         else:
             return
         for name in rec.members:
@@ -8248,6 +8250,12 @@ def roadmap_rules(board: "Board", branch: str, staged: bool, paths: list[str],
     on_trunk = branch == trunk
     old = at_rev(trunk, ROADMAP)
     fam = family(main_root(), trunk)
+    conf = config_of(in_index(CONFIG, staged)) if on_trunk and CONFIG in paths else {}
+    if docs_only(conf) and fam.kind != "meta":
+        # The commit that makes a repo docs-only is judged by the config it leaves, as entries_rules
+        # judges it. Read for this commit alone: every other reader of `family` means trunk's.
+        fam = Family(main_root(), trunk, conf)
+        fam.owners = term_owners(in_index(GLOSSARY, staged))
     out: list[str] = []
     adds = on_trunk and bool(in_index(ROADMAP, staged))
     if fam.reads_meta and adds and fam.meta_loc is not None:
