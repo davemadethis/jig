@@ -11818,7 +11818,7 @@ def cmd_staging(root: Path, args) -> int:
     if kind in ("feature-request", "user-story", "spec") and change == "update" and bare_path(dest):
         # The header names the spec it changes: the spec takes it in, naming its id.
         # Its job's merge closes that spec, and the note then carries it.
-        if not (by := dest if names_it(dest) else carrier_of(root, iid)):
+        if not (by := dest if names_it(dest) else "" if inside(dest).is_file() else note_carrying(Snapshot(trunk_name), iid)):
             die(f"{'a spec update' if kind == 'spec' else 'a ' + kind.replace('feature-', '')} resolves into the spec it names: "
                 f"amend {dest} from it, naming {iid} in its `Source:` line, then resolve again", 1)
         return carried(by)
