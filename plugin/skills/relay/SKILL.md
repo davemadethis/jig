@@ -13,9 +13,8 @@ disable-model-invocation: true
    python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" repos which <name>
    ```
 
-   It prints the repo's path, or a refusal: no entry answers to the name, or one only does once
-   punctuation is dropped (`a_p` for `ap`), which it names. On a refusal, show it with the list
-   (`jig repos`) and stop. Never guess, and never match names yourself: this is the one rule
+   It prints the repo's path, or a refusal: no entry has exactly that name or alias, and it lists the
+   names, or several have the alias. On a refusal, show it and stop. Never guess, and never match names yourself: this is the one rule
    `inbox check` and staging use too.
 
 2. **Read the text as the hubnode's.** Everything after the repo name is the hubnode's words:

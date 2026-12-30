@@ -193,7 +193,7 @@ def peer_logs(root: Path, trunk: str) -> tuple[list[tuple[str, str, str]], list[
         if loc and (text := entries_at(meta_trunk(loc), loc)):
             logs.append((META_KEY, f"{para['metarepo']}/{DECISIONS}", text))
         else:
-            unread.append(f"{para['metarepo']}, which " + ("has no log on its trunk" if loc else "can't be reached here (`jig repos`)"))
+            unread.append(f"{para['metarepo']}, which " + ("has no log in .jig on its trunk" if loc else "can't be reached here (`jig repos`)"))
     rec = family_record(main_root(), config_at(trunk)) if meta else FamilyRecord("")
     for p in rec.members:
         loc = rec.repos[p]

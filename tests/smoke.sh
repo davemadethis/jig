@@ -2646,7 +2646,12 @@ expect_pass sh -c "echo \"\$0\" | grep -qx 'family zed: head zed-docs, members z
 msg="repos: the hook compares a member's data.schema with the one its head of another flavor sets"
 cfgset head '"zed-docs"' && cfgset data '{"schema": "shop"}' && git add -A; out=$($J rules --staged 2>&1); git reset -q --hard
 expect_pass sh -c "echo \"\$0\" | grep -q '.data.schema. is \"shop\", and zed-docs.s on its trunk is \"zed_1\"'" "$out"; [ "$fail" = 0 ] || echo "$out"
-for r in brint-fw zed-docs zed-app; do $J repos remove $r >/dev/null; done
+msg="repos: a repo on another flavor keeps its old names as aliases through two renames, its config untouched, and add refuses one that calls itself another's name"
+was=$(cat "$T/three/zed-app/.cjig/process/config.json" "$T/three/zed-app/.fjig/process/config.json" 2>/dev/null); $J repos rename zed-app zed-one >/dev/null; $J repos rename zed-one zed-two >/dev/null
+a="$($J repos which zed-app) $($J repos which zed-one)"; now=$(cat "$T/three/zed-app/.cjig/process/config.json" "$T/three/zed-app/.fjig/process/config.json" 2>/dev/null)
+conf_repo zed-copy .fjig main '{"name": "zed-docs", "flavor": "fjig", "version": 1, "trunk": "main"}' 2>/dev/null; $J repos remove zed-copy >/dev/null 2>&1; out=$($J repos add "$T/three/zed-copy" --name zed-copy 2>&1); rc=$?
+expect_pass sh -c "test '$a' = '$T/three/zed-app $T/three/zed-app' && test '$was' = '$now' && test $rc = 2 && echo \"\$0\" | grep -q 'calls itself zed-docs, which already names zed-docs'" "$out"; [ "$fail" = 0 ] || echo "$a$out"
+for r in brint-fw zed-docs zed-two; do $J repos remove $r >/dev/null; done
 msg="repos: with the head off this machine, jig rig and jig status say so and name it, and a member keeps no roadmap of its own"
 $J repos remove brint-docs >/dev/null; out=$($J rig 2>&1); out2=$($J status 2>&1)
 expect_pass sh -c "for w in \"\$0\" \"\$1\"; do echo \"\$w\" | grep -q '^Family: its head, brint-docs, isn.t on this machine' || exit 1; done; test ! -e .jig/project/roadmap.json" "$out" "$out2"; [ "$fail" = 0 ] || echo "$out"
@@ -11269,6 +11274,13 @@ for r in norvik-fw ostrel-fw pelmar-fw; do $J repos remove $r >/dev/null; done
 msg="privacy: another family's name is refused with its token"
 out=$(printf 'quarfam\n' >> doc.md; git add -A; git commit -qm k 2>&1); a=$?; git reset -q --hard "$BASE"
 expect_pass sh -c "test $a = 1 && echo \"\$0\" | grep -q 'quarfam → $(tok quarfam)'" "$out"
+msg="privacy: another family's name is still refused with that repo on a branch without its config, with a second flavor's folder beside it, and with two on its trunk"
+Q="$PV/quartz-lamp"; qg() { git -C "$Q" -c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null "$@"; }
+qsee() { out="$out$(printf 'see %s\n' $1 >> doc.md; git add -A; git commit -qm k 2>&1)"; a=$a$?; git reset -q --hard "$BASE"; }; a=""; out=""
+qg checkout -q -b bare && qg rm -rq .jig && qg commit -qm bare; qsee quarfam; qg checkout -q main
+mkdir -p "$Q/.fjig/process" && echo '{"name": "quartz-own", "flavor": "fjig", "version": 1, "trunk": "main", "family": "otherfam"}' > "$Q/.fjig/process/config.json"; qsee quarfam; qsee quartz-own
+qg add -A && qg commit -qm two; qsee quarfam; qsee otherfam; qg reset -q --hard HEAD~1
+expect_pass sh -c "test $a = 11111 && test \$(echo \"\$0\" | grep -c 'quarfam → $(tok quarfam)') = 3 && echo \"\$0\" | grep -q 'otherfam → $(tok otherfam)'" "$out"; [ "$fail" = 0 ] || echo "$a$out"
 msg="privacy: an item id's repo prefix is refused like the repo's name"
 out=$(printf 'quartz-lamp-00042\n' >> doc.md; git add -A; git commit -qm k 2>&1); git reset -q --hard "$BASE"
 expect_pass sh -c "echo \"\$0\" | grep -q 'quartz-lamp → $QT'" "$out"

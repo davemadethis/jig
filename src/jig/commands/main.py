@@ -181,7 +181,7 @@ def cmd_repos(root: Path, args) -> int:
         repos[new] = repos.pop(old)
         save_repos(repos)
         print(f"{old} is now {new} → {repos[new]['path']}")
-        board_follows(repos, new)
+        board_follows(repos, new, old)
         warn_near_duplicates(repos, new)
         return 0
     if args.action == "remove":

@@ -41,7 +41,8 @@ and a checkout whose config gives it one; `jig repos which
 <name>` prints the repo a typed name finds, or the refusal. A listed name is the repo's name:
 `add` and `rename` write it into the checkout's board `name`, when
 that checkout is on its trunk, staged for the owner to commit, and keep the old name as an alias,
-so text citing it still finds the repo; off trunk they write
+so text citing it still finds the repo; in a repo on another flavor they write nothing and keep both
+the old name and its config's as aliases; off trunk they write
 nothing and say so. An alias never touches the board, and
 `jig repos remove <name>` deletes an entry, by its name or an alias, changing nothing in the
 checkout. `jig inbox check <file>…` checks a

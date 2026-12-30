@@ -1239,14 +1239,10 @@ class Board:
 
     @staticmethod
     def trunk_name(root: Path) -> str:
-        """The trunk the config of the repo checked out at ROOT names, whichever flavor's it is."""
-        p = root / (dotfolder(root)[0] or DIR) / "process" / "config.json"
-        if p.exists():
-            try:
-                return json.loads(read_text(p)).get("trunk", "main")
-            except Exception:
-                pass
-        return "main"
+        """The trunk the config of the repo checked out at ROOT names, whichever flavor's it is; the
+        first in FLAVORS where the checkout holds two."""
+        found = (root / f".{f}" / "process" / "config.json" for f in FLAVORS)
+        return next((config_of(read_text(p, errors="replace")).get("trunk", "main") for p in found if p.is_file()), "main")
 
     def save(self) -> None:
         """Only the jobs: nothing the hubnode does day to day changes the config."""
@@ -1786,13 +1782,10 @@ def save_repos(repos: dict) -> None:
 
 
 def repo_identity(path: Path) -> set[str]:
-    """The names a checkout answers to by itself: its board's name."""
-    names = set()
-    f = path / CONFIG
-    try:
-        return {json.loads(read_text(f)).get("name", "")} - {""} if f.exists() else set()
-    except ValueError:
-        return set()
+    """The names a checkout gives itself, in whichever flavor's config it holds: both where it holds two."""
+    found = (path / f".{f}" / "process" / "config.json" for f in FLAVORS)
+    names = (config_of(read_text(f, errors="replace")).get("name") for f in found if f.is_file())
+    return {n for n in names if isinstance(n, str) and n}
 
 
 def declared(loc: Path) -> tuple[dict, list[str]]:
@@ -1853,12 +1846,21 @@ def warn_near_duplicates(repos: dict, only: str | None = None) -> None:
               f"  rename one (`jig repos rename {shell_word(owner[b])} <new>`) if both are meant")
 
 
-def board_follows(repos: dict, name: str) -> None:
+def board_follows(repos: dict, name: str, was: str = "") -> None:
     """A repo's listed name is its name, so the name it gives itself follows: the board's `name`.
     It is edited on trunk only and its commit is the owner's, so this writes and stages it on
     trunk and leaves it alone elsewhere. A name given up becomes an alias, so text that still
-    cites it (a pararepo's config `head`, a staged target) keeps finding the repo."""
+    cites it (a pararepo's config `head`, a staged target) keeps finding the repo. Another flavor's
+    config is that flavor's to edit, so there the name it gives itself and the one it was listed by
+    (WAS) only become aliases."""
     path = checkout_of(repos[name])
+    if not (path / CONFIG).exists() and (own := repo_identity(path)):
+        if aliases := (repo_names(repos[name]) | own | {was}) - {"", name}:
+            repos[name]["aliases"] = sorted(aliases)
+            save_repos(repos)
+        if own - {name}:
+            print(f"{path}'s own config still says {', '.join(sorted(own - {name}))}, now an alias: change `name` there")
+        return
     if not (path / CONFIG).exists() or not git("rev-parse", "--git-dir", cwd=str(path)):
         return
     data = {}
@@ -1977,7 +1979,7 @@ def repo_trunk(loc: Path) -> str:
     def has(ref: str) -> bool:
         return bool(git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}", cwd=str(loc)))
     origin = git("symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD", cwd=str(loc))
-    t = (Board.trunk_name(loc) if dotfolder(loc)[0]
+    t = (Board.trunk_name(loc) if any(dotfolder(loc))
          else origin.removeprefix("origin/") if origin
          else next((b for b in ("main", "master") if has(f"refs/heads/{b}")), None)
          or git("symbolic-ref", "--short", "-q", "HEAD", cwd=str(loc)) or "main")
@@ -1988,11 +1990,22 @@ def repo_trunk(loc: Path) -> str:
     return t
 
 
+@functools.cache
+def trunk_configs(loc: Path) -> list[dict]:
+    """Each flavor's config on the trunk of the repo checked out at LOC. Trunk's files say which there
+    are, never the working tree's: a checkout on another branch, or holding a folder trunk doesn't,
+    is still the repo its trunk says. Where the trunk its checkout names holds none, the one its
+    origin or its branches show."""
+    paths = [f".{f}/process/config.json" for f in FLAVORS]
+    at = lambda rev: [config_of(t) for t in texts_at(rev, paths, loc).values() if t]
+    return at(Board.trunk_name(loc)) or at(repo_trunk(loc))
+
+
 def trunk_config(loc: Path) -> dict:
     """What the repo checked out at LOC says of itself on its trunk, whichever flavor it runs; {} for
-    one with no dotfolder, or with two."""
-    folder = dotfolder(loc)[0]
-    return config_of(trunk_show(loc, f"{folder}/process/config.json") or "") if folder else {}
+    one with no config there, or with two."""
+    found = trunk_configs(loc)
+    return found[0] if len(found) == 1 else {}
 
 
 @functools.cache
@@ -2142,7 +2155,7 @@ def head_key(conf: dict, own: str) -> str:
     """What names a repo's family on this machine: its head's `jig repos` name, or the name its
     config gives a head not listed here; its OWN where it has no head."""
     head = links_of(conf).head
-    return own if not head else entry_of(head) or head.casefold()
+    return own if not head else entry_of(head) or head
 
 
 @functools.cache
@@ -2188,9 +2201,10 @@ def load_meta(trunk: str, cwd: "str | Path | None" = None) -> dict | None:
     return meta_of(config_at(trunk, cwd))
 
 
-def family_names_here() -> dict[str, str]:
-    """{`jig repos` name of a family's head: the family's name}, as each head's trunk config says."""
-    return {n: f for n in load_repos() if (f := links_of(listed_config(n) or {}).family)}
+def family_names_here() -> set[str]:
+    """The name of every family a listed repo's trunk names, each config's where it holds two: a
+    name this leaves out is one the privacy search lets through."""
+    return {f for n in load_repos() if (loc := family_loc(n)) for c in trunk_configs(loc) if (f := links_of(c).family)}
 
 
 def same_family(a: str | None, b: str | None) -> bool:
@@ -2243,7 +2257,7 @@ def with_names(text: str) -> str:
     if not key or not REPO_TOKEN.search(text):
         return text
     names = token_names()
-    names.update({repo_token(f, key): f"family {f}" for f in family_names_here().values()})
+    names.update({repo_token(f, key): f"family {f}" for f in family_names_here()})
     return REPO_TOKEN.sub(lambda m: f"{m.group()} ({names[m.group()]})" if m.group() in names else m.group(), text)
 
 
@@ -10259,7 +10273,7 @@ def peer_logs(root: Path, trunk: str) -> tuple[list[tuple[str, str, str]], list[
         if loc and (text := entries_at(meta_trunk(loc), loc)):
             logs.append((META_KEY, f"{para['metarepo']}/{DECISIONS}", text))
         else:
-            unread.append(f"{para['metarepo']}, which " + ("has no log on its trunk" if loc else "can't be reached here (`jig repos`)"))
+            unread.append(f"{para['metarepo']}, which " + ("has no log in .jig on its trunk" if loc else "can't be reached here (`jig repos`)"))
     rec = family_record(main_root(), config_at(trunk)) if meta else FamilyRecord("")
     for p in rec.members:
         loc = rec.repos[p]
@@ -12381,7 +12395,7 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
     conf = config_of(trunk_show(me, CONFIG) or "") if conf is None else conf
     mine_entry = my_entry(me)
     head = head_key(conf, mine_entry or "")
-    my_family = (links_of(conf).family or fam.get(head, "")).casefold()
+    my_family = (links_of(conf).family or links_of(listed_config(head) or {}).family or "").casefold()
     # The publics it exports to are in no family, but anyone may read them, so their names give nothing away.
     publics = {entry_of(e.target) for e in export_targets(trunk_show(me, EXPORT) or "") if e.visibility == "public"}
     mine, others = {me.name} | repo_identity(me), []
@@ -12418,7 +12432,7 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
         for lb in sorted(entry_labels(n, e), key=len, reverse=True):
             if not name_in(lb, allowed) and re.search(r"\w", lb):
                 out.append(("repo", tok, re.compile(whole(lb), re.I)))
-    for f in sorted({f for f in fam.values() if f and f.casefold() != my_family}, key=len, reverse=True):
+    for f in sorted({f for f in fam if f.casefold() != my_family}, key=len, reverse=True):
         if not name_in(f, allowed) and re.search(r"\w", f):
             out.append(("family", repo_token(f, key) or "its token", re.compile(whole(f), re.I)))
     ok = sorted((a for a in allowed if re.search(r"\w", a)), key=len, reverse=True)
@@ -21283,7 +21297,7 @@ def cmd_repos(root: Path, args) -> int:
         repos[new] = repos.pop(old)
         save_repos(repos)
         print(f"{old} is now {new} → {repos[new]['path']}")
-        board_follows(repos, new)
+        board_follows(repos, new, old)
         warn_near_duplicates(repos, new)
         return 0
     if args.action == "remove":

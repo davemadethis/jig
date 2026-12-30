@@ -126,14 +126,10 @@ class Board:
 
     @staticmethod
     def trunk_name(root: Path) -> str:
-        """The trunk the config of the repo checked out at ROOT names, whichever flavor's it is."""
-        p = root / (dotfolder(root)[0] or DIR) / "process" / "config.json"
-        if p.exists():
-            try:
-                return json.loads(read_text(p)).get("trunk", "main")
-            except Exception:
-                pass
-        return "main"
+        """The trunk the config of the repo checked out at ROOT names, whichever flavor's it is; the
+        first in FLAVORS where the checkout holds two."""
+        found = (root / f".{f}" / "process" / "config.json" for f in FLAVORS)
+        return next((config_of(read_text(p, errors="replace")).get("trunk", "main") for p in found if p.is_file()), "main")
 
     def save(self) -> None:
         """Only the jobs: nothing the hubnode does day to day changes the config."""

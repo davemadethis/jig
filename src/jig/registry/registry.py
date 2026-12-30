@@ -9,7 +9,7 @@ from pathlib import Path
 from jig.base.paths import CONFIG
 from jig.base.git import die, git
 from jig.base.files import read_text, shell_word, write_text
-from jig.board.board import Board, config_of, dotfolder, missing_keys
+from jig.board.board import Board, FLAVORS, config_of, dotfolder, missing_keys
 from jig.registry.names import REPO_TOKEN, token_names
 
 
@@ -146,13 +146,10 @@ def save_repos(repos: dict) -> None:
 
 
 def repo_identity(path: Path) -> set[str]:
-    """The names a checkout answers to by itself: its board's name."""
-    names = set()
-    f = path / CONFIG
-    try:
-        return {json.loads(read_text(f)).get("name", "")} - {""} if f.exists() else set()
-    except ValueError:
-        return set()
+    """The names a checkout gives itself, in whichever flavor's config it holds: both where it holds two."""
+    found = (path / f".{f}" / "process" / "config.json" for f in FLAVORS)
+    names = (config_of(read_text(f, errors="replace")).get("name") for f in found if f.is_file())
+    return {n for n in names if isinstance(n, str) and n}
 
 
 def declared(loc: Path) -> tuple[dict, list[str]]:
@@ -213,12 +210,21 @@ def warn_near_duplicates(repos: dict, only: str | None = None) -> None:
               f"  rename one (`jig repos rename {shell_word(owner[b])} <new>`) if both are meant")
 
 
-def board_follows(repos: dict, name: str) -> None:
+def board_follows(repos: dict, name: str, was: str = "") -> None:
     """A repo's listed name is its name, so the name it gives itself follows: the board's `name`.
     It is edited on trunk only and its commit is the owner's, so this writes and stages it on
     trunk and leaves it alone elsewhere. A name given up becomes an alias, so text that still
-    cites it (a pararepo's config `head`, a staged target) keeps finding the repo."""
+    cites it (a pararepo's config `head`, a staged target) keeps finding the repo. Another flavor's
+    config is that flavor's to edit, so there the name it gives itself and the one it was listed by
+    (WAS) only become aliases."""
     path = checkout_of(repos[name])
+    if not (path / CONFIG).exists() and (own := repo_identity(path)):
+        if aliases := (repo_names(repos[name]) | own | {was}) - {"", name}:
+            repos[name]["aliases"] = sorted(aliases)
+            save_repos(repos)
+        if own - {name}:
+            print(f"{path}'s own config still says {', '.join(sorted(own - {name}))}, now an alias: change `name` there")
+        return
     if not (path / CONFIG).exists() or not git("rev-parse", "--git-dir", cwd=str(path)):
         return
     data = {}

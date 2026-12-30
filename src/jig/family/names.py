@@ -20,7 +20,7 @@ def with_names(text: str) -> str:
     if not key or not REPO_TOKEN.search(text):
         return text
     names = token_names()
-    names.update({repo_token(f, key): f"family {f}" for f in family_names_here().values()})
+    names.update({repo_token(f, key): f"family {f}" for f in family_names_here()})
     return REPO_TOKEN.sub(lambda m: f"{m.group()} ({names[m.group()]})" if m.group() in names else m.group(), text)
 
 
