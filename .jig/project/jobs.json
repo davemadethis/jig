@@ -53,5 +53,22 @@
       "docs/board.md"
     ],
     "reserved": {}
+  },
+  "speed-wave-specs": {
+    "spec": "",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      ".jig/project/specs/empty-check.md",
+      ".jig/project/specs/check-records.md",
+      ".jig/project/specs/system-check.md",
+      ".jig/project/specs/tests-by-module.md",
+      ".jig/project/specs/layers-and-layer-lint.md",
+      ".jig/project/specs/flake-and-hermetic-guard.md",
+      ".jig/project/specs/standards-rulesets.md"
+    ],
+    "reserved": {},
+    "draft": true
   }
 }
