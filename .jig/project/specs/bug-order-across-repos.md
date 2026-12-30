@@ -5,6 +5,7 @@ target: jig
 change: new
 destination: .jig/project/specs/bug-order-across-repos.md
 source: a repo on jig / 2026-12-29
+joined-from: 01MB2VA5HYMZY9KB68V65B04SR
 ---
 # The owner is asked when another repo should build what was asked of it
 
