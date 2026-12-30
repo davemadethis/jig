@@ -1,7 +1,7 @@
 {
   "bug-waits-end-early": {
     "spec": ".jig/project/specs/bug-waits-end-early.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -16,6 +16,7 @@
       "src/jig/rig/rig.py",
       "plugin/templates/jig/process/rules/rules-staging.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
