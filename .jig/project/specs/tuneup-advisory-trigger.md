@@ -24,31 +24,32 @@ Surface actionable repository health drift once per hubnode session via a fast (
 - `[seen]` `AGENTS.md` requires a `marketing/FEATURES.md` row per feature before code lands and defines `check.sh` / `tests/smoke.sh` as `jig`'s quick and complete checks.
 
 ## Decisions
+- The owner, 2026-12-29: "Change it", to dropping two signals, counting only a repo's own rulesets, and a line that names no private tool. jig's list so differs from any flavor that keeps the first one.
+  - Dropped: a version two minors behind, since a repo records its layout number and not its jig release; and a slower complete check, since no baseline exists and recorded times follow the machine's load (3,441 to 15,818 seconds here).
+  - jig's own rulesets aren't counted: several are over the cap, and a repo can't fix them.
 
 - `Interpreted:` **Performance & Placement Budget:**
   - Must run in **`<200ms`**, **O(1)** (local metadata & file line-counts only — **zero network**, zero AST/mutation/test execution).
   - **Never** runs inside `pre-commit` hooks, `pre-push` hooks, or worker edit loops — runs only inside `jig rig`, `jig status`, and `jig survey`.
-- `Interpreted:` **Canonical Local Trigger Signals (identical across flavors):**
-  1. `.jig/` layout/version lag `>= 2` minor versions behind installed plugin/template version (when detectable locally).
-  2. Recorded `check --full` runtime exceeds `check_seconds` budget (or `> 25%` climb over recorded baseline).
-  3. `AGENTS.md > 40` lines (or template cap).
-  4. Any shipped/local ruleset under `.jig/process/rules/` exceeds `200` lines (`RULES_CAP`) without a valid cap marker.
-  5. Any hand-edited source module is past the advisory threshold of the file-length ladder (`code-and-test-holders.md` states the ladder once; compiled single-file distribution bundles are exempt).
-  6. `>= 1` unmapped `docs/` stray (`CS-17`).
-  7. `>= 3` open jobs in `.jig/project/jobs.json` contending on the same file (`owns`/`shares`).
-  8. `> 45` days dormant wake-up (last trunk commit older than 45 days; fires **only** when the owner actively opens the repo).
+- `Interpreted:` **Local Trigger Signals:**
+  1. `AGENTS.md > 40` lines (or template cap).
+  2. Any ruleset under `.jig/process/rules/` that jig didn't ship exceeds `200` lines (`RULES_CAP`) without a valid cap marker.
+  3. Any hand-edited source module is past the advisory threshold of the file-length ladder (`code-and-test-holders.md` states the ladder once; compiled single-file distribution bundles are exempt).
+  4. `>= 1` unmapped `docs/` stray (`CS-17`).
+  5. `>= 3` open jobs in `.jig/project/jobs.json` contending on the same file (`owns`/`shares`).
+  6. `> 45` days dormant wake-up (last trunk commit older than 45 days; fires **only** when the owner actively opens the repo).
 - `Interpreted:` **Anti-Nag Guardrails:**
   1. **Session-once 1-line banner:** One entry of the single opening block that `jig rig` and `jig status` print (the `links` count from `links-report.md` is another entry, the wave pointer a third), built by one helper; `jig survey` prints the same entry. Emit at most one concise advisory line per session/invocation:
-     `Tune-up suggested: <N> triggers (<short-list>) — run gauges tuneup <repo> or set tuneup_snooze_until`
+     `Tune-up suggested: <N> triggers (<short-list>). Set tuneup_snooze_until in .jig/process/config.json to snooze.`
      (in `--json` output, expose as a structured `tuneup_advisory` object without altering exit codes).
-  2. **Quiet-board gating for execution:** When `open_jobs > 0`, note that launching Waves A–D waits until `open_jobs == 0` (never nag to start a tune-up mid-wave).
+  2. **Quiet-board gating for execution:** When `open_jobs > 0`, the line adds "once no job is open" (never nag to start a tune-up mid-wave).
   3. **Dated snooze (`tuneup_snooze_until`):** Support optional `"tuneup_snooze_until": "YYYY-MM-DD"` (capped at **max `60` days** from commit date; hook refuses malformed dates or snoozes `>60d`) in `.jig/process/config.json`. While today `<= tuneup_snooze_until`, suppress the advisory banner silently.
 
 ## Done when
 
-- [ ] `jig rig`, `jig status`, and `jig survey` evaluate the 8 canonical local trigger signals in `<200ms` with zero network calls and emit at most one concise advisory line (plus `tuneup_advisory` in `--json`), never changing exit codes.
+- [ ] `jig rig`, `jig status`, and `jig survey` evaluate the 6 local trigger signals in `<200ms` with zero network calls and emit at most one concise advisory line (plus `tuneup_advisory` in `--json`, where the command has it), never changing exit codes.
 - [ ] Advisory trigger **never** runs inside `pre-commit` or `pre-push` hooks.
-- [ ] When `open_jobs > 0`, the advisory recommends waiting until `open_jobs == 0` before launching Waves A–D.
+- [ ] When `open_jobs > 0`, the advisory says to wait until no job is open.
 - [ ] `.jig/process/config.json` accepts optional `"tuneup_snooze_until": "YYYY-MM-DD"` (max `60d`), suppressing the banner until expiry and refusing invalid or `>60d` dates in the config hook.
 - [ ] `marketing/FEATURES.md` and `docs/commands.md` document the advisory trigger and `tuneup_snooze_until` (`[seen]` `AGENTS.md` rule).
 - [ ] Smoke tests cover: zero-trigger silence, multi-trigger 1-line banner, `open_jobs > 0` wait note, valid snooze suppression, expired snooze re-firing, `>60d` snooze refusal, and `<200ms` execution check.
@@ -56,14 +57,14 @@ Surface actionable repository health drift once per hubnode session via a fast (
 
 ## Out of scope
 
-- Running AST/mutation/flip gauges or generating Wave A–D specs locally (a private measurement repo owns that).
+- Running AST/mutation/flip gauges or generating a tune-up's specs locally (a private measurement repo owns that).
 - Blocking commits, handoffs, gates, or merges on a tune-up advisory.
 
 ## Touches
 
 - `jig`'s `rig`, `status`, `survey`, and config-hook modules (`plugin/templates/jig/jig.py` or post-`jig-modules` modules)
-- `plugin/templates/jig/process/rules/rules-workflow.md` (brief advisory note, staying `<=200L`)
-- `marketing/FEATURES.md`, `docs/commands.md`
+- `plugin/templates/jig/process/rules/rules-workflow.md` (brief advisory note, no net lines)
+- `marketing/FEATURES.md`, `docs/commands.md`, `docs/interoperability.md` (it says jig doesn't read `tuneup_snooze_until`)
 - `tests/` (smoke tests for tune-up advisory triggers and snooze validation)
 
 ## Alternatives considered
