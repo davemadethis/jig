@@ -54,7 +54,11 @@
       "docs/commands.md",
       "docs/interoperability.md",
       "plugin/templates/jig/process/rules/rules-workflow.md",
-      "docs/pages.md"
+      "docs/pages.md",
+      "src/jig/base/git.py",
+      "src/jig/pages/checks.py",
+      "plugin/skills/rig/SKILL.md",
+      "plugin/skills/hubnode/SKILL.md"
     ],
     "reserved": {}
   }
