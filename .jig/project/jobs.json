@@ -1,7 +1,7 @@
 {
   "interop-growth-contract": {
     "spec": ".jig/project/specs/interop-growth-contract.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -13,7 +13,8 @@
       "src/jig/cites/links.py",
       "src/jig/decisions/reading.py"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "three-folder-boundary": {
     "spec": ".jig/project/specs/three-folder-boundary.md",
