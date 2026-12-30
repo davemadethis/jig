@@ -11794,12 +11794,12 @@ own() { git -C "$PR/vault" ls-tree -r HEAD | grep -E "	(\.jig/|AGENTS\.md)"; }
 TOV="d['twin-a'].update(target='vault', visibility='private')"
 msg="export_targets: a private target is scanned from its own side: its family stays plain, any other repo refuses"
 was=$(own); printf 'see vault-kin\n' > a/src/x.txt; keep "$TOV"; git add -A; git commit -qm "to vault" >/dev/null 2>&1; r0=$?; git tag -a v0.11.0 -m v0.11.0
-out=$($J export twin-a 2>&1); rc=$?; printf 'see ember-kit\n' > a/src/x.txt; ptag v0.12.0; out2=$($J export twin-a 2>&1); rc2=$?
-expect_pass sh -c "test $r0$rc = 00 && test $rc2 = 2 && echo \"\$1\" | grep -q 'a/src/x.txt:1: ember-kit (repo)'" "$out" "$out2"; [ "$fail" = 0 ] || echo "$out"
+out=$($J export twin-a 2>&1); rc=$?; hid=$(code test -f "$PR/vault/hidden.txt"); rm -f "$PR/vault/hidden.txt"; printf 'see ember-kit\n' > a/src/x.txt; ptag v0.12.0; out2=$($J export twin-a 2>&1); rc2=$?
+expect_pass sh -c "test $r0$rc = 00 && test $rc2 = 2 && echo \"\$1\" | grep -q 'a/src/x.txt:1: ember-kit (repo)'" "$out" "$out2"
 msg="export_targets: into a private target, its .jig/ and AGENTS.md stay byte for byte, every other tracked file is replaced, the folders that empties go, and a file it ignored isn't taken in"
-expect_pass sh -c "test \"\$0\" = \"\$1\" && test \"\$2\" = '.jig/process/config.json .jig/project/jobs.json .jig/project/specs/x.md AGENTS.md README.md docs/engine.md src/x.txt ' && test ! -e '$PR/vault/old' && test -f '$PR/vault/hidden.txt'" "$was" "$(own)" "$(ptree vault v0.11.0)"
+expect_pass sh -c "test \"\$0\" = \"\$1\" && test \"\$2\" = '.jig/process/config.json .jig/project/jobs.json .jig/project/specs/x.md AGENTS.md README.md docs/engine.md src/x.txt ' && test ! -e '$PR/vault/old' && test $hid = 0" "$was" "$(own)" "$(ptree vault v0.11.0)"
 msg="export_targets: a private target off its trunk is refused"
-rm "$PR/vault/hidden.txt"; printf 'z\n' > a/src/x.txt; ptag v0.13.0; git -C "$PR/vault" switch -q -c side; out=$($J export twin-a 2>&1); rc=$?; git -C "$PR/vault" switch -q main
+printf 'z\n' > a/src/x.txt; ptag v0.13.0; git -C "$PR/vault" switch -q -c side; out=$($J export twin-a 2>&1); rc=$?; git -C "$PR/vault" switch -q main
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'on its trunk, main'" "$out"
 msg="export_targets: a private target whose hook refuses the commit is left as it was"
 printf '#!/bin/sh\nexit 1\n' > "$PR/vault/.git/hooks/pre-commit"; chmod +x "$PR/vault/.git/hooks/pre-commit"; h=$(git -C "$PR/vault" rev-parse HEAD); $J export twin-a >/dev/null 2>&1; rc=$?
@@ -11811,12 +11811,12 @@ out=$($J export twin-a 2>&1); rc=$?; printf 'z2\n' > a/src/x.txt; git add -A; ou
 expect_pass sh -c "test $rc = 2 && test $rc2 != 0 && for w in \"\$0\" \"\$1\"; do echo \"\$w\" | grep -q '.visibility. is private, and its target vault is public' || exit 1; done" "$out" "$out2"
 
 msg="export_targets: jig gate runs a changed export's standalone_check through the queue, refuses when it fails, and skips one that hasn't changed"
-keep "d['twin-a']['standalone_check'] = 'test -n \"\$JIG_QUEUE_RUN\" && test ! -f src/bad.txt'"; git add -A; git commit -qm "back to twin-a" >/dev/null 2>&1
+keep "d['twin-a']['standalone_check'] = 'test -n \"\$JIG_QUEUE_RUN\" && test ! -f src/bad.txt'; d['twin-b']['standalone_check'] = 'test -f README.md'"; git add -A; git commit -qm "back to twin-a" >/dev/null 2>&1
 $J open J1 --spec t --shares 'a/**' >/dev/null 2>&1; git add -A; git commit -qm "open J1" >/dev/null 2>&1
 jgate() { (cd .git/jig/worktrees/J1 && printf 'x\n' > "$1" && { [ -z "${2:-}" ] || git rm -q -f "$2"; } && git add -A && git commit -qm "$1" && $J reviewed && $J handoff && pcfold && git add -A && git commit -qm note) >/dev/null 2>&1; $J gate J1 2>&1; }
 out=$(jgate a/src/bad.txt); rc=$?; gone=$(test -e .git/jig/worktrees/gate-J1; echo $?)
 out2=$(jgate a/src/good.txt a/src/bad.txt); rc2=$?; out3=$($J gate J1 2>&1); rc3=$?
-expect_pass sh -c "test $rc$gone$rc2$rc3 = 1100 && echo \"\$0\" | grep -q 'twin-a doesn.t build on its own' && echo \"\$1\" | grep -q 'export twin-a: its standalone_check passed' && echo \"\$2\" | grep -q 'export twin-a: unchanged since .*not run' && echo \"\$2\" | grep -q 'export twin-b: unchanged since'" "$out" "$out2" "$out3"; [ "$fail" = 0 ] || printf '%s\n' "$out" "$out2" "$out3"
+expect_pass sh -c "test $rc$gone$rc2$rc3 = 1100 && echo \"\$0\" | grep -q 'twin-a doesn.t build on its own' && echo \"\$1\" | grep -q 'export twin-a: its standalone_check passed' && echo \"\$2\" | grep -q 'export twin-a: unchanged since .*not run' && echo \"\$2\" | grep -q 'export twin-b: unchanged since'" "$out" "$out2" "$out3"
 
 msg="export_targets: a leftover publics list stops a push, a release and an export, and an empty one stops none of them"
 git init -q --bare "$PR/shut.git"; git remote add shut "$PR/shut.git"; BACK=$(git rev-parse HEAD)
