@@ -2459,6 +2459,22 @@ expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'ap already names app'
 msg="repos alias: add <name> <path> re-pointing a name takes none of the old checkout's aliases"
 $J repos alias third th >/dev/null && $J repos add third "$T/al-fourth" >/dev/null
 expect_pass python3 -c "import json; e = json.load(open('$JIG_CONFIG'))['third']; assert e['path'].endswith('al-fourth') and 'aliases' not in e, e"
+# One folder under two spellings: only a disk that ignores case has the second.
+mkdir -p "$T/al-case" && (cd "$T/al-case" && git init -q -b main)
+if [ -d "$T/AL-CASE" ]; then
+  cased() { python3 -c "import json, sys; r = json.load(open('$JIG_CONFIG')); found = {n: e for n, e in r.items() if e['path'].lower().endswith('/al-case')}; assert list(found) == [sys.argv[1]] and found[sys.argv[1]]['path'].endswith(sys.argv[2]) and found[sys.argv[1]].get('designer') == '$T/al-designer' and found[sys.argv[1]].get('aliases') == ['cs'], found" "$1" "$2"; }
+  $J repos add cased "$T/al-case" >/dev/null && $J repos alias cased cs >/dev/null
+  python3 -c "import json; f='$JIG_CONFIG'; r=json.load(open(f)); r['cased']['designer'] = '$T/al-designer'; json.dump(r, open(f,'w'))"
+  msg="repos add: the same name with the path in another case keeps the designer folder and aliases"
+  $J repos add cased "$T/AL-CASE" >/dev/null
+  expect_pass cased cased AL-CASE
+  msg="repos add: another name with the path in another case leaves one entry, with both keys"
+  $J repos add recased "$T/al-case" >/dev/null
+  expect_pass cased recased al-case
+  $J repos remove recased >/dev/null
+else
+  echo "  not run: repos add with the path in another case (this disk tells case apart)"
+fi
 msg="repos which: an alias in upper case prints the repo's path"
 # samefile: on Windows the path jig prints, resolved, spells the folder in long form, $T in short.
 expect_pass python3 -c "import os, sys; assert os.path.samefile(sys.argv[1], sys.argv[2]), sys.argv[1:]" "$($J repos which AP)" "$T/al-app"

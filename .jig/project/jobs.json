@@ -63,21 +63,6 @@
     ],
     "reserved": {}
   },
-  "bug-repos-case": {
-    "spec": ".jig/project/specs/bug-repos-case.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "plugin/templates/jig/jig.py",
-      "src/jig/registry/registry.py",
-      "src/jig/commands/main.py"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "bug-update-one-commit": {
     "spec": ".jig/project/specs/bug-update-one-commit.md",
     "state": "claimed",
