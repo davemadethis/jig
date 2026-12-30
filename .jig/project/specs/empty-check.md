@@ -24,7 +24,7 @@ A check script that runs no check is a failed check: jig refuses it before it st
 
 ## Done when
 **From empty-check:**
-- [ ] An empty `check.sh` is one whose lines, comments and blank lines aside, are those of a template jig ships or shipped. It fails wherever jig runs one or asks for its result: the stop hook, `jig queue` when it is given `check.sh`, a gate, `jig checked`, a release. It is refused before it starts, in one line that names both fixes: add a command, or declare `nothing_to_check`. `jig status` shows it as failed (smoke, one case each).
+- [ ] An empty `check.sh` is one with no line, comments and blank lines aside, beyond those of a template jig ships or shipped. Deleting the template's own exit line leaves it empty. It fails wherever jig runs one or asks for its result: the stop hook, `jig queue` when it is given `check.sh`, a gate, `jig checked`, a release. It is refused before it starts, in one line that names both fixes: add a command, or declare `nothing_to_check`. `jig status` shows it as failed (smoke, one case each).
 - [ ] The template's `check.sh` ends its quick part with a line that exits 2 with the same words, to delete once a command runs above it, so the unedited template fails run by hand too (smoke).
 - [ ] A check with a command in its quick part and none added under `--full` is not empty: `--full` runs both parts, and the quick part ran (smoke).
 - [ ] `jig update`'s dry run names a repo's empty check, before it applies, with both fixes (smoke).

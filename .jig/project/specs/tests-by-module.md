@@ -28,7 +28,8 @@ jig's tests are one file per system. A change runs its systems' tests, and each 
 ## Done when
 - [ ] `tests/smoke.sh` is split into one test file per system with a folder in `src/jig/` (27), and one for firmware, whose cases test its skills and templates. A section that covers several systems goes whole to the one it mainly tests. Each file is listed under its system's tests in jig's `systems.json`. They still run through `jig queue`, `--list` names them, and a system's test file runs alone. Each case moves to its system's file and onto a stock setup, and no case changes what it asserts.
 - [ ] No one list names the sections of more than one test file: each file lists its own, one a line, and `--list` reads them all.
-- [ ] The list `jig next` and `jig gate` name for a job's diff (`check-records` builds it) names test files here, no longer sections of one file, so an edit to one system's tests reruns that system's part alone. The runner, the shared helpers and the stock setups stay in files no system claims, and so does the built `jig.py`, which every test runs: a change to any of them reruns every part (smoke).
+- [ ] The list `jig next` and `jig gate` name for a job's diff (`check-records` builds it) names test files here, no longer sections of one file (smoke).
+- [ ] Every test file here runs the whole built `jig.py`, so a change to any system can break any of them. `systems.json` says so once, with `"tests_run_all": true` at its top, and in such a repo every part reaches every system in `check-records`' hash. What this repo gains is the shorter list at a gate and a faster suite, not reuse across a code change (smoke: with the key, a change in a system a part doesn't depend on forces that part to run).
 - [ ] The worker skill already says to run the tests `jig next` names for the change. That sentence still holds, and this job adds none.
 - [ ] Common setups are stock setups, kept under `.git/jig/setups/`:
   - an initialized repo;
