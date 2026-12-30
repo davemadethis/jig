@@ -36,7 +36,8 @@ ruling does: a decision record, a spec, the board.
 A typed repo name, wherever jig takes one (a staged file's `target`, a message's `to`), is a
 name in `jig repos`, else an alias there, spelled exactly. Any other is refused, listing the names, and
 so is an alias of more than one entry, naming them. `jig repos alias <repo> <alias>` adds an alias, and refuses one any
-other entry already answers to in any case, as `add` and `rename` refuse such a name; `jig repos which
+other entry already answers to in any case, as `add` and `rename` refuse such a name,
+and a checkout whose config gives it one; `jig repos which
 <name>` prints the repo a typed name finds, or the refusal. A listed name is the repo's name:
 `add` and `rename` write it into the checkout's board `name`, when
 that checkout is on its trunk, staged for the owner to commit, and keep the old name as an alias,

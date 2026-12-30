@@ -58,7 +58,7 @@ Make `jig` meet the contract in `docs/interoperability.md` (from `interoperabili
 - `Interpreted:` **Shapes.** `open_jobs` lists `{job, state, spec}`, `waits` lists `{from, target, target_state}`, `cites` lists `{cite, state}`.
 - `Interpreted:` **Command surface.** Top-level `drop` leaves the contract; `open`, `reviewed`, `handoff`, `gate` and `merge` stay. `check [--full]` isn't built here.
 - `Interpreted:` **A repo's own name** (`name` in its config) finds it only where it is also its entry's name or an alias. A privacy token still finds its repo. A name that differs from its entry's only in case can be an alias, since the lookup tells them apart.
-- `Interpreted:` **The privacy search waits for the owner.** A family member on another flavor is still refused as an outside repo in a commit or a push, as before: `privacy_families` holds that, in one place. Whether it counts as family there, as it does in the family lines, is the owner's to rule on.
+- **A family is whoever names the same head, on any flavor**, in the privacy search too: a member on another flavor may be named in its family's commits and pushes, and a repo that names another head, or none, is refused as before. The owner, 2026-12-30, asked whether a repo on another flavor of jig counts as family when it names the same head repo: "yes they're a family, any model should be able to use any flavor of jig."
 - `Interpreted:` No registry key, fallback read or conversion code for an older shape is added; `jig update`'s check lists a leftover (A7 of the Second Trim).
 
 ## Done when

@@ -26,7 +26,7 @@ from jig.board.board import Board, config_of, trunk_show
 from jig.registry.names import TOOL_NAME, name_in, repo_token, token_key, token_key_file
 from jig.registry.registry import checkout_of, load_repos, repo_identity, repos_file
 from jig.family.family import (
-    export_targets, head_key, links_of, privacy_families)
+    export_targets, family_heads, family_names_here, head_key, links_of)
 from jig.family.names import entry_labels, entry_of, https_form, my_entry
 
 # What is pushed can't be taken back. Before a push, jig searches the commits the remote doesn't
@@ -79,7 +79,7 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
     text. CONF is ME's config in place of its trunk's. Who may read the text is the hooks'
     question (public_remote), not this one's."""
     me = me or main_root()
-    ident, repos, key, (heads, fam) = load_identity(), load_repos(), token_key(), privacy_families()
+    ident, repos, key, fam = load_identity(), load_repos(), token_key(), family_names_here()
     conf = config_of(trunk_show(me, CONFIG) or "") if conf is None else conf
     mine_entry = my_entry(me)
     head = head_key(conf, mine_entry or "")
@@ -88,7 +88,7 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
     publics = {entry_of(e.target) for e in export_targets(trunk_show(me, EXPORT) or "") if e.visibility == "public"}
     mine, others = {me.name} | repo_identity(me), []
     for n, e in repos.items():
-        if head in (n, heads[n]) or n in publics:
+        if head in (n, family_heads()[n]) or n in publics:
             mine |= entry_labels(n, e)
         else:
             others.append((n, e))

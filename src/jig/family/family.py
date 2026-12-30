@@ -8,13 +8,13 @@ import subprocess
 from pathlib import Path
 from typing import NamedTuple
 
-from jig.base.paths import CONFIG, DIR, ROADMAP, RULES_DIR
+from jig.base.paths import CONFIG, ROADMAP, RULES_DIR
 from jig.base.git import git, main_root
 from jig.board.board import (
     Board, MOVED_EXPORT_KEYS, REMOVED_FAMILY_KEYS, VISIBILITIES, config_at, config_of, docs_only, dotfolder, trunk_show,
     visibility_step)
 from jig.registry.names import name_in
-from jig.registry.registry import checkout_of, load_repos, repo_path
+from jig.registry.registry import load_repos, repo_path
 from jig.family.names import entry_of, my_entry
 
 
@@ -250,23 +250,13 @@ def family_names_here() -> dict[str, str]:
     return {n: f for n in load_repos() if (f := links_of(listed_config(n) or {}).family)}
 
 
-@functools.cache
-def privacy_families() -> tuple[dict[str, str], dict[str, str]]:
-    """family_heads and family_names_here as every privacy search and writer takes them: a repo on
-    another flavor of jig is in no family there, so its name is refused outside it like any other's."""
-    ours = {n for n, e in load_repos().items() if dotfolder(checkout_of(e))[0] == DIR}
-    return ({n: h if n in ours else n for n, h in family_heads().items()},
-            {n: f for n, f in family_names_here().items() if n in ours})
-
-
 def same_family(a: str | None, b: str | None) -> bool:
     """The one question every privacy search and writer asks: whether repos A and B, by any name
     or token, are one repo or have one head. A repo with no family has only itself."""
     ea, eb = entry_of(a), entry_of(b)
     if ea is None or eb is None:
         return bool(a and b and name_in(a, {b}))
-    heads, _ = privacy_families()
-    return ea == eb or heads[ea] == heads[eb]
+    return ea == eb or family_heads()[ea] == family_heads()[eb]
 
 
 def load_para(trunk: str, cwd: "str | Path | None" = None) -> dict | None:

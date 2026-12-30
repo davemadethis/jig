@@ -7547,9 +7547,9 @@ expect_pass sh -c "echo \"\$0\" | grep -q 'outside the target' && echo \"\$0\" |
 msg="staging check: a destination climbing out with .. is refused, as resolve refuses it"
 hdr up.md north-star 'kind: doc\n' ../../etc/x.md
 expect_refuse sh -c "cd '$OUT' && python3 '$P/jig/jig.py' staging check up.md"
-msg="staging check: the target matches whatever its case, as resolve matches it"
+msg="staging check: a target in another case than the listed name is refused, as resolve refuses it"
 hdr case.md NORTH-STAR 'kind: doc\n' docs/x.md
-expect_pass sh -c "cd '$OUT' && python3 '$P/jig/jig.py' staging check case.md"
+expect_refuse sh -c "cd '$OUT' && python3 '$P/jig/jig.py' staging check case.md"
 msg="staging check: an after: naming a file already in the target's staging passes"
 stage y.md this doc new docs/y.md
 hdr next.md north-star 'kind: doc\n' docs/n.md 'after: y.md\n'
@@ -10241,7 +10241,7 @@ msg="inbox: a second run says there are no unread messages"
 expect_pass sh -c "$J inbox | grep -q 'no unread messages'"
 mkdir -p "$T/in-beta" && (cd "$T/in-beta" && git init -q -b main) && $J repos add beta "$T/in-beta" >/dev/null
 imsg .jig/project/inbox/2026-11-17-c.md beta "2026-11-17 12:00" "for beta"
-imsg .jig/project/inbox/2026-11-17-d.md AP "2026-11-17 12:30" "for this repo by alias"
+imsg .jig/project/inbox/2026-11-17-d.md ap "2026-11-17 12:30" "for this repo by alias"
 msg="inbox check: a file in a listed repo's inbox addressed to another repo fails"
 out=$(python3 "$P/jig/jig.py" inbox check .jig/project/inbox/2026-11-17-c.md); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'but the file is in'" "$out"
@@ -10257,39 +10257,23 @@ out=$($J inbox)
 expect_pass sh -c "echo \"\$0\" | grep -q 'misaddressed: 2026-11-17-c.md is to beta' && ! echo \"\$0\" | grep -q 'for beta' && echo \"\$0\" | grep -q 'for this repo by alias' && test -e .jig/project/inbox/misaddressed/2026-11-17-c.md && test -e .jig/project/inbox/read/2026-11-17-d.md && test -z \"\$(ls .jig/project/inbox/*.md 2>/dev/null)\"" "$out"
 msg="inbox: the misaddressed one is no longer counted by the prompt hook, and git status stays empty"
 expect_pass sh -c "test -z \"\$(printf '{}' | CLAUDE_PROJECT_DIR='$IN' bash '$P/../scripts/inbox.sh')\" && test -z \"\$(git status --porcelain)\""
-# A checkout answers to its own board name: a label equal to one would route two ways.
-mkdir -p "$T/in-web/.jig/process" && echo '{"name": "frontend"}' > "$T/in-web/.jig/process/config.json" && $J repos add web "$T/in-web" >/dev/null
-msg="inbox: an alias equal to another checkout's board name is refused"
-expect_refuse $J repos alias beta frontend
-msg="inbox: rename to another checkout's board name is refused"
-expect_refuse $J repos rename beta FRONTEND
-python3 -c "import json; f='$JIG_CONFIG'; r=json.load(open(f)); r['beta']['aliases']=['frontend']; json.dump(r, open(f,'w'))"
+mkdir -p "$T/in-web" && (cd "$T/in-web" && git init -q -b main) && $J repos add web "$T/in-web" >/dev/null
+python3 -c "import json; f='$JIG_CONFIG'; r=json.load(open(f)); r['beta']['aliases']=r['web']['aliases']=['frontend']; json.dump(r, open(f,'w'))"
 msg="inbox: a name two entries answer to (hand-edited) is refused by which, naming both"
 out=$($J repos which frontend); rc=$?
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'names more than one repo' && echo \"\$0\" | grep -q 'beta, web'" "$out"
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'is an alias of more than one repo' && echo \"\$0\" | grep -q 'beta, web'" "$out"
 msg="inbox: and by inbox check, and jig inbox sets such a message aside"
 imsg "$T/fe.md" frontend "2026-11-17 14:00" x
 cp "$T/fe.md" .jig/project/inbox/2026-11-17-f.md
 python3 -c "import json; f='$JIG_CONFIG'; r=json.load(open(f)); r['app']['aliases']=['ap', 'frontend']; json.dump(r, open(f,'w'))"
 expect_pass sh -c "! python3 '$P/jig/jig.py' inbox check '$T/fe.md' >/dev/null && $J inbox | grep -q 'misaddressed: 2026-11-17-f.md' && test -e .jig/project/inbox/misaddressed/2026-11-17-f.md"
-# Case is ignored throughout: a board name and a listed alias that differ only in case are one name.
 python3 -c "import json; f='$JIG_CONFIG'; r=json.load(open(f)); r['app']['aliases']=['ap']; json.dump(r, open(f,'w'))"
-echo '{"name": "Frontend"}' > "$T/in-web/.jig/process/config.json"
-out1=$($J repos which Frontend); r1=$?; out2=$($J repos which frontend); r2=$?
-msg="inbox: a board name and another entry's alias differing only in case find neither, typed either way"
-expect_pass sh -c "test $r1 = 1 && test $r2 = 1 && echo \"\$0\" | grep -q '(beta, web)' && echo \"\$1\" | grep -q '(beta, web)'" "$out1" "$out2"
-msg="inbox: that refusal says to change one checkout's name in its config, or remove one entry"
-expect_pass sh -c "echo \"\$0\" | grep -q \"change .name. in one checkout's config (.*in-web/.jig/process/config.json), or remove one entry\"" "$out1"
 msg="repos add: a checkout calling itself what another entry answers to, case ignored, is refused naming both"
-mkdir -p "$T/in-web2/.jig/process" && echo '{"name": "FRONTEND"}' > "$T/in-web2/.jig/process/config.json"
+mkdir -p "$T/in-web2/.jig/process" && echo '{"name": "FRONTEND", "flavor": "jig", "version": 19, "trunk": "main"}' > "$T/in-web2/.jig/process/config.json"
 out=$($J repos add web2 "$T/in-web2" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'in-web2 calls itself FRONTEND, which already names ' && ! $J repos which web2 >/dev/null" "$out"
-msg="repos add: a second clone sharing the first's board name is refused"
-mkdir -p "$T/clone1/.jig/process" "$T/clone2/.jig/process" && echo '{"name": "shared"}' > "$T/clone1/.jig/process/config.json" && cp "$T/clone1/.jig/process/config.json" "$T/clone2/.jig/process/config.json"
-$J repos add c1 "$T/clone1" >/dev/null
-expect_refuse $J repos add c2 "$T/clone2"
-msg="staging resolve: target Frontend, which two entries answer to, is refused and stays staged; staging check fails it too"
-stage fe.md Frontend spec new .jig/project/specs/fe.md
+msg="staging resolve: target frontend, which two entries answer to, is refused and stays staged; staging check fails it too"
+stage fe.md frontend spec new .jig/project/specs/fe.md
 expect_pass sh -c "! $J staging resolve fe.md >/dev/null 2>&1 && test -e .jig/project/staging/fe.md && test ! -e .jig/project/specs/fe.md && ! python3 '$P/jig/jig.py' staging check .jig/project/staging/fe.md >/dev/null"
 rm .jig/project/staging/fe.md
 msg="staging resolve: target app, this repo's listed name, lands here"
@@ -10306,9 +10290,9 @@ expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'no sent'" "$out"
 msg="inbox check: a to not in the repos list fails"
 imsg "$CK/nope.md" nope "2026-11-17 10:00" x
 expect_refuse python3 "$P/jig/jig.py" inbox check "$CK/nope.md"
-msg="inbox check: to set to an alias passes, and in upper case"
-imsg "$CK/al.md" ap "2026-11-17 10:00" x && imsg "$CK/AL.md" AP "2026-11-17 10:00" x
-expect_pass python3 "$P/jig/jig.py" inbox check "$CK/al.md" "$CK/AL.md"
+msg="inbox check: to set to an alias passes, and in another case fails"
+imsg "$CK/al.md" ap "2026-11-17 10:00" x && imsg "$CK/up.md" AP "2026-11-17 10:00" x
+expect_pass sh -c "python3 '$P/jig/jig.py' inbox check '$CK/al.md' >/dev/null && ! python3 '$P/jig/jig.py' inbox check '$CK/up.md' >/dev/null"
 cd "$IN"
 # Node messages: a subnode's question for the owner reaches the hubnode's inbox and wakes its
 # watcher, with no push and nobody typing.
@@ -10395,11 +10379,9 @@ msg="designer: a second run with no --folder reuses the pointer and keeps what h
 echo "open thread: x" >> "$T/_designers/app/handoff.md"
 out=$($PJ designer app)
 expect_pass sh -c "echo \"\$0\" | grep -q '_designers/app' && grep -q 'open thread: x' '$T/_designers/app/handoff.md' && echo \"\$0\" | grep -q 'created: nothing'" "$out"
-msg="designer: APP takes app's entry"
-expect_pass sh -c "$PJ designer APP | grep -q '^designer for app:'"
-msg="designer: a_pp is refused, naming app"
-out=$($PJ designer a_pp 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'did you mean app'" "$out"
+msg="designer: APP is refused, listing app: a listed name is matched exactly"
+out=$($PJ designer APP 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"'APP' isn't in .* lists app\"" "$out"
 msg="designer: an unknown repo is refused"
 expect_refuse $PJ designer nope
 msg="designer: app's alias works"
@@ -11273,13 +11255,17 @@ commit_ok "zorvil-app and vexfam"; a=$?; back
 out=$(printf 'see zorvil\n' >> doc.md; git add -A; git commit -qm k 2>&1); b=$?; git reset -q --hard "$BASE"
 commit_ok "see $(tok zorvil)"; c=$?; back
 expect_pass sh -c "test $a$b$c = 010 && echo \"\$0\" | grep -q 'zorvil → $(tok zorvil)'" "$out"
-msg="privacy: a repo on another flavor that names the same head is in the family's line, and is refused with its token"
-mkdir -p "$PV/norvik-fw/.cjig/process" && echo '{"name": "norvik-fw", "flavor": "cjig", "version": 3, "trunk": "main", "head": "vexaro"}' > "$PV/norvik-fw/.cjig/process/config.json"
-git init -q -b main "$PV/norvik-fw" && git -C "$PV/norvik-fw" add -A && git -C "$PV/norvik-fw" -c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null commit -qm config
-$J repos add "$PV/norvik-fw" >/dev/null; fl=$($J repos 2>&1)
-out=$(printf 'see norvik-fw\n' >> doc.md; git add -A; git commit -qm k 2>&1); a=$?; git reset -q --hard "$BASE"
-expect_pass sh -c "test $a = 1 && echo \"\$0\" | grep -q 'norvik-fw → $(tok norvik-fw)' && echo \"\$1\" | grep -qx 'family vexfam: head vexaro, members norvik-fw, zorvil-app'" "$out" "$fl"; [ "$fail" = 0 ] || echo "$out$fl"
-$J repos remove norvik-fw >/dev/null
+msg="privacy: a repo on another flavor that names the same head stays plain; one that names another head, or none, is refused with its token"
+while read -r r h; do mkdir -p "$PV/$r/.cjig/process" && echo "{\"name\": \"$r\", \"flavor\": \"cjig\", \"version\": 3, \"trunk\": \"main\"${h:+, \"head\": \"$h\"}}" > "$PV/$r/.cjig/process/config.json"
+  git init -q -b main "$PV/$r" && git -C "$PV/$r" add -A && git -C "$PV/$r" -c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null commit -qm config; $J repos add "$PV/$r" >/dev/null; done <<'EOF'
+norvik-fw vexaro
+ostrel-fw quartz-lamp
+pelmar-fw
+EOF
+commit_ok "see norvik-fw"; a=$?; back; out=""
+for r in ostrel-fw pelmar-fw; do out="$out$(printf 'see %s\n' $r >> doc.md; git add -A; git commit -qm k 2>&1)"; a=$a$?; git reset -q --hard "$BASE"; commit_ok "see $(tok $r)"; a=$a$?; back; done
+expect_pass sh -c "test $a = 01010 && echo \"\$0\" | grep -q 'ostrel-fw → $(tok ostrel-fw)' && echo \"\$0\" | grep -q 'pelmar-fw → $(tok pelmar-fw)'" "$out"; [ "$fail" = 0 ] || echo "$a$out"
+for r in norvik-fw ostrel-fw pelmar-fw; do $J repos remove $r >/dev/null; done
 msg="privacy: another family's name is refused with its token"
 out=$(printf 'quarfam\n' >> doc.md; git add -A; git commit -qm k 2>&1); a=$?; git reset -q --hard "$BASE"
 expect_pass sh -c "test $a = 1 && echo \"\$0\" | grep -q 'quarfam → $(tok quarfam)'" "$out"

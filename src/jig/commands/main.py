@@ -18,7 +18,7 @@ from jig.board.map import SYSTEMS
 from jig.registry.names import repo_token, token_key
 from jig.registry.registry import (
     board_follows, checkout_of, declared, host_path, is_checkout, load_repos, path_map, print_path_map,
-    refuse_taken, repo_matches, repo_names, repo_path, repos_alias, repos_file, repos_which,
+    refuse_own_names, refuse_taken, repo_matches, repo_names, repo_path, repos_alias, repos_file, repos_which,
     save_repos, shown_path, stored_path, unknown_repo, warn_near_duplicates)
 from jig.family.family import (
     family_heads, family_line, family_record, kind_of, links_of, listed_config)
@@ -154,6 +154,7 @@ def cmd_repos(root: Path, args) -> int:
         if not args.path and name in repos and not is_checkout(repos[name], path):
             die(f"{name} already names {repos[name]['path']}: pick another --name, or rename that one", 2)
         refuse_taken(repos, name, name)
+        refuse_own_names(repos, path, name)
         # Its aliases and designer folder stay with the checkout: a name re-pointed from another
         # checkout brings none of that one's.
         own = repos.get(name) if name in repos and is_checkout(repos[name], path) else {}
@@ -176,6 +177,7 @@ def cmd_repos(root: Path, args) -> int:
         if new in repos and new != old:
             die(f"{new} already names {repos[new]['path']}", 2)
         refuse_taken(repos, new, old)
+        refuse_own_names(repos, checkout_of(repos[old]), old)
         repos[new] = repos.pop(old)
         save_repos(repos)
         print(f"{old} is now {new} → {repos[new]['path']}")

@@ -217,7 +217,7 @@ def board_follows(repos: dict, name: str) -> None:
     """A repo's listed name is its name, so the name it gives itself follows: the board's `name`.
     It is edited on trunk only and its commit is the owner's, so this writes and stages it on
     trunk and leaves it alone elsewhere. A name given up becomes an alias, so text that still
-    cites it (a pararepo's config `head`, a staged target) keeps finding the repo, unless another entry answers to it."""
+    cites it (a pararepo's config `head`, a staged target) keeps finding the repo."""
     path = checkout_of(repos[name])
     if not (path / CONFIG).exists() or not git("rev-parse", "--git-dir", cwd=str(path)):
         return
@@ -249,8 +249,7 @@ def board_follows(repos: dict, name: str) -> None:
         git("add", "--", rel, check=True, cwd=str(path))
         print(f"{path / rel}: name {old[rel] or '(none)'} → {name}. Staged, nothing committed: "
               f"commit it on {trunk}.")
-    taken = {lb.casefold() for lb, n in labels(repos) if n != name}
-    aliases = (repo_names(repos[name]) | {a for a in old.values() if a.casefold() not in taken}) - {"", name}
+    aliases = (repo_names(repos[name]) | set(old.values())) - {"", name}
     if aliases != repo_names(repos[name]):
         repos[name]["aliases"] = sorted(aliases)
         save_repos(repos)
@@ -263,6 +262,16 @@ def refuse_taken(repos: dict, label: str, mine: str) -> None:
         if n != mine and lb.casefold() == label.casefold():
             die(f"{label} already names {n}" + (f" (its alias {lb})" if lb != n else "")
                 + f", {repos[n]['path']}", 2)
+
+
+def refuse_own_names(repos: dict, path: Path, mine: str) -> None:
+    """The name a checkout gives itself becomes its alias (board_follows), so one another entry
+    answers to is refused: a moved checkout's stale entry, say."""
+    for own in sorted(repo_identity(path)):
+        for lb, n in labels(repos):
+            if n != mine and lb.casefold() == own.casefold():
+                die(f"{path} calls itself {own}, which already names {n}, {repos[n]['path']}: change "
+                    f"`name` in one checkout's {CONFIG}, or `jig repos remove {shell_word(n)}`", 2)
 
 
 def repos_which(name: str | None) -> int:

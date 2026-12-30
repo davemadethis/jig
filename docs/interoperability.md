@@ -367,8 +367,7 @@ jig meets the contract except for these points.
 - **Dotfolder.** jig looks for all three to read a repo's config: its name, its trunk, its `head`,
   its family's name and its `data.schema`. It reads a repo's other files in `.jig` only, and refuses to
   forward a staged file to a repo without one. So a member whose head runs another flavor plans from its
-  own roadmap, and the privacy search refuses the name of a member on another flavor as it does any
-  repo's outside the family. `jig repos` lists a repo with no dotfolder as an ortho.
+  own roadmap. `jig repos` lists a repo with no dotfolder as an ortho.
 - **Declaration.** `jig repos add` refuses a repo whose config lacks one of the four required keys, or can't be read. The
   list marks such a repo, and no other command stops for it: the commit hook doesn't ask for the
   four. jig never writes `tuneup_snooze_until`. The hook

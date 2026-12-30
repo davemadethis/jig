@@ -1857,7 +1857,7 @@ def board_follows(repos: dict, name: str) -> None:
     """A repo's listed name is its name, so the name it gives itself follows: the board's `name`.
     It is edited on trunk only and its commit is the owner's, so this writes and stages it on
     trunk and leaves it alone elsewhere. A name given up becomes an alias, so text that still
-    cites it (a pararepo's config `head`, a staged target) keeps finding the repo, unless another entry answers to it."""
+    cites it (a pararepo's config `head`, a staged target) keeps finding the repo."""
     path = checkout_of(repos[name])
     if not (path / CONFIG).exists() or not git("rev-parse", "--git-dir", cwd=str(path)):
         return
@@ -1889,8 +1889,7 @@ def board_follows(repos: dict, name: str) -> None:
         git("add", "--", rel, check=True, cwd=str(path))
         print(f"{path / rel}: name {old[rel] or '(none)'} → {name}. Staged, nothing committed: "
               f"commit it on {trunk}.")
-    taken = {lb.casefold() for lb, n in labels(repos) if n != name}
-    aliases = (repo_names(repos[name]) | {a for a in old.values() if a.casefold() not in taken}) - {"", name}
+    aliases = (repo_names(repos[name]) | set(old.values())) - {"", name}
     if aliases != repo_names(repos[name]):
         repos[name]["aliases"] = sorted(aliases)
         save_repos(repos)
@@ -1903,6 +1902,16 @@ def refuse_taken(repos: dict, label: str, mine: str) -> None:
         if n != mine and lb.casefold() == label.casefold():
             die(f"{label} already names {n}" + (f" (its alias {lb})" if lb != n else "")
                 + f", {repos[n]['path']}", 2)
+
+
+def refuse_own_names(repos: dict, path: Path, mine: str) -> None:
+    """The name a checkout gives itself becomes its alias (board_follows), so one another entry
+    answers to is refused: a moved checkout's stale entry, say."""
+    for own in sorted(repo_identity(path)):
+        for lb, n in labels(repos):
+            if n != mine and lb.casefold() == own.casefold():
+                die(f"{path} calls itself {own}, which already names {n}, {repos[n]['path']}: change "
+                    f"`name` in one checkout's {CONFIG}, or `jig repos remove {shell_word(n)}`", 2)
 
 
 def repos_which(name: str | None) -> int:
@@ -2184,23 +2193,13 @@ def family_names_here() -> dict[str, str]:
     return {n: f for n in load_repos() if (f := links_of(listed_config(n) or {}).family)}
 
 
-@functools.cache
-def privacy_families() -> tuple[dict[str, str], dict[str, str]]:
-    """family_heads and family_names_here as every privacy search and writer takes them: a repo on
-    another flavor of jig is in no family there, so its name is refused outside it like any other's."""
-    ours = {n for n, e in load_repos().items() if dotfolder(checkout_of(e))[0] == DIR}
-    return ({n: h if n in ours else n for n, h in family_heads().items()},
-            {n: f for n, f in family_names_here().items() if n in ours})
-
-
 def same_family(a: str | None, b: str | None) -> bool:
     """The one question every privacy search and writer asks: whether repos A and B, by any name
     or token, are one repo or have one head. A repo with no family has only itself."""
     ea, eb = entry_of(a), entry_of(b)
     if ea is None or eb is None:
         return bool(a and b and name_in(a, {b}))
-    heads, _ = privacy_families()
-    return ea == eb or heads[ea] == heads[eb]
+    return ea == eb or family_heads()[ea] == family_heads()[eb]
 
 
 def load_para(trunk: str, cwd: "str | Path | None" = None) -> dict | None:
@@ -12378,7 +12377,7 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
     text. CONF is ME's config in place of its trunk's. Who may read the text is the hooks'
     question (public_remote), not this one's."""
     me = me or main_root()
-    ident, repos, key, (heads, fam) = load_identity(), load_repos(), token_key(), privacy_families()
+    ident, repos, key, fam = load_identity(), load_repos(), token_key(), family_names_here()
     conf = config_of(trunk_show(me, CONFIG) or "") if conf is None else conf
     mine_entry = my_entry(me)
     head = head_key(conf, mine_entry or "")
@@ -12387,7 +12386,7 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
     publics = {entry_of(e.target) for e in export_targets(trunk_show(me, EXPORT) or "") if e.visibility == "public"}
     mine, others = {me.name} | repo_identity(me), []
     for n, e in repos.items():
-        if head in (n, heads[n]) or n in publics:
+        if head in (n, family_heads()[n]) or n in publics:
             mine |= entry_labels(n, e)
         else:
             others.append((n, e))
@@ -21257,6 +21256,7 @@ def cmd_repos(root: Path, args) -> int:
         if not args.path and name in repos and not is_checkout(repos[name], path):
             die(f"{name} already names {repos[name]['path']}: pick another --name, or rename that one", 2)
         refuse_taken(repos, name, name)
+        refuse_own_names(repos, path, name)
         # Its aliases and designer folder stay with the checkout: a name re-pointed from another
         # checkout brings none of that one's.
         own = repos.get(name) if name in repos and is_checkout(repos[name], path) else {}
@@ -21279,6 +21279,7 @@ def cmd_repos(root: Path, args) -> int:
         if new in repos and new != old:
             die(f"{new} already names {repos[new]['path']}", 2)
         refuse_taken(repos, new, old)
+        refuse_own_names(repos, checkout_of(repos[old]), old)
         repos[new] = repos.pop(old)
         save_repos(repos)
         print(f"{old} is now {new} → {repos[new]['path']}")
