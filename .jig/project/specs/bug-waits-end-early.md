@@ -68,6 +68,8 @@ Each was reproduced in a throwaway repo, at ac2d73eb unless it says otherwise.
 - Interpreted: a wait holds while a draft job writes the file's spec, until that spec is built. `rules-roadmap.md` settles it: "Every wait is hard", and a draft "builds nothing". The finding also allowed the other reading, that the wait ends once the draft resolves the file, as now.
 - Interpreted: the worktree refusal is for every such resolve, waited on or not, since the branch can't know what trunk will gain.
 - Interpreted: a file taken in by a landed note, not a spec, is done, so a wait on it ends.
+- Interpreted: `waits_left` asks whether a name or an id still waits, not `item_waits`: the commit hook, `jig wave plan` and `jig links` read `item_waits` too, and each judges what trunk holds.
+- Interpreted: the folders and worktrees count for this repo's own items only, since `waits_left` also reads the items of other repos in the family, whose files are not here.
 
 ## Roles
 drafter: tier 2, effort 2
