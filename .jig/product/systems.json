@@ -161,7 +161,8 @@
         "agents_lines",
         "meta_docs",
         "glossary",
-        "glossary_form"
+        "glossary_form",
+        "tuneup"
       ]
     },
     "roadmap": {
