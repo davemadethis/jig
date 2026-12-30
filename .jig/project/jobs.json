@@ -20,7 +20,7 @@
   },
   "bug-password-in-message": {
     "spec": ".jig/project/specs/bug-password-in-message.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -29,7 +29,8 @@
       "plugin/templates/jig/jig.py",
       "src/jig/data/data.py"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "bug-update-one-commit": {
     "spec": ".jig/project/specs/bug-update-one-commit.md",
