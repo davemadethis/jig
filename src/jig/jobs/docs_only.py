@@ -42,11 +42,12 @@ def meta_problems(trunk: str, rev: str = "", tag: str = "") -> list[str]:
     """What makes a metarepo's history unreleasable: a commit on trunk that is no merge (M4).
     Shared by release and pre-push, because a fast-forward runs no hook. REV is the commit to
     judge as trunk, when it isn't trunk's ref: what a push sends to it, or as TAG. The history judged
-    starts at the last release `jig release` made: a version tag made by hand judged nothing. A TAG
+    starts at the last release `jig release` made: a version tag made by hand judged nothing. Before
+    the first, it starts at the remote's copy of trunk: refusing what is published undoes nothing. A TAG
     being sent is judged from the release before it, never on its own word."""
     out: list[str] = []
     made = releases_made()
-    last = next((t for t in made if t != tag), "")
+    last = next((t for t in made if t != tag), "") or remote_copy(trunk)
     own = git("rev-parse", f"{tag}^{{commit}}") if tag in made else ""
     rng = f"{last}..{rev or trunk}" if last else rev or trunk
     for line in git("rev-list", "--first-parent", "--parents", rng).splitlines():
@@ -59,6 +60,14 @@ def meta_problems(trunk: str, rev: str = "", tag: str = "") -> list[str]:
             out.append(f"M4 {commit[:12]} is on {tag or trunk} without a merge ({git('log', '-1', '--format=%s', commit)}): "
                        f"it changes {', '.join(files)}")
     return out
+
+
+def remote_copy(trunk: str) -> str:
+    """The commit the remote's TRUNK was at when this clone last saw it, "" where it has none. The
+    remote is the one a plain push goes to: the one TRUNK tracks, else origin, else the first."""
+    remotes = git("remote").splitlines()
+    remote = git("config", f"branch.{trunk}.remote") or ("origin" if "origin" in remotes else "".join(remotes[:1]))
+    return git("rev-parse", "-q", "--verify", f"refs/remotes/{remote}/{trunk}") if remote else ""
 
 
 def reviewed_log(path: str) -> bool:
