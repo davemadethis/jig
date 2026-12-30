@@ -37,7 +37,7 @@ Read and run at bb7e5003, the head of `bug-update-one-commit`, in throwaway clon
 - [ ] There, `jig update --apply` carries out no page move, an approved one included, and drops no recorded answer. It says both wait for the same commit. With an approved move and a deferral recorded, both are in the config after it (smoke, `families`). Source: the Givens
 - [ ] Once the keys are gone, the next run lists the pages' findings as it does today, and the line is gone. A repo with no removed key prints what it prints today (smoke, `families`, `update`). Source: the Givens
 - [ ] One test in `cmd_update` decides all of it. `glossary_out_of_form` loses its own copy. Source: `AGENTS.md`, simplicity
-- [ ] `CHANGELOG.md`, Unreleased, Fixed, says so in a line, folded into the one `bug-update-one-commit` wrote about the glossary. Source: AGENTS.md
+- [ ] `CHANGELOG.md`, Unreleased, Fixed, says so in a line of its own, under the one `bug-update-one-commit` wrote about the glossary. Source: AGENTS.md
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and `python3 .jig/jig.py queue -- bash tests/smoke.sh update families metarepo` pass. Source: AGENTS.md
 
 ## Out of scope
@@ -55,6 +55,7 @@ Read and run at bb7e5003, the head of `bug-update-one-commit`, in throwaway clon
 
 ## Decisions
 - Interpreted: holding back a true finding with the false ones is right. The next run prints it, and until the keys are gone no commit that fixes it is taken.
+- Interpreted: the changelog's text is a line of its own, not folded into the earlier one: R3 lets a job add lines to `CHANGELOG.md` and rewrite none.
 
 ## Roles
 drafter: tier 2, effort 2
