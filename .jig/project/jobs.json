@@ -18,7 +18,7 @@
   },
   "three-folder-boundary": {
     "spec": ".jig/project/specs/three-folder-boundary.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
