@@ -6,7 +6,6 @@ change: new
 destination: .jig/project/specs/one-way.md
 source: jig hubnode session / 2026-12-14 / the owner
 ---
-
 # one-way: each job jig does, done one way
 
 Build after `skills-point-only`
