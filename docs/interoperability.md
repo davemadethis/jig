@@ -144,14 +144,14 @@ list of its exports. A flavor need not keep either.
 
 **The systems map** is `<dir>/product/systems.json`. Its `systems` maps each system's name to an entry
 with at least `page`, `code` and `tests`, and maybe `depends`, the systems whose change can break this
-one. Any other key is the flavor's own. A reader of another repo's map ignores the keys it doesn't
+one. Any key but these and the four below is the flavor's own. A reader of another repo's map ignores the keys it doesn't
 know, never fails on one, and never writes the map.
 
 Four keys mean the same in every flavor that has them. A flavor may leave out any of them:
 
 | Key | Shape | Meaning |
 |---|---|---|
-| `layers` | in the map, an object from each layer's name to its `allow_depends`, a list of layer names, and optionally `pure` (`true`) and `default_check` (as `check`) | the layers the repo sorts its systems into, and which others each may import from: only those it lists, and always itself |
+| `layers` | in the map, an object from each layer's name to its `allow_depends`, a list of layer names, and optionally `pure` (`true`) and `default_check` (as `check`) | the layers the repo sorts its systems into, and which others each may import from: only those it lists, and always itself. The systems of a `pure` layer import nothing that does I/O, uses the network or reads the clock |
 | `layer` | on a system, the name of one layer in `layers` | the system's `depends` names systems of its own layer or of one that layer allows |
 | `check` | on a system, a command, or `{"cmd": <command>, "timeout": <seconds>}` | the command that verifies the system, run from the repo's root; without one, its layer's `default_check` is |
 | `frozen` | on a system, `true` | a change to the system's code is refused unless the owner's waiver is recorded for the job |
@@ -165,7 +165,7 @@ without the file exports nothing. Its `exports` maps each export's name to an en
 | `visibility` | `public` or `private`, the same as the target's |
 | `root` | optional: the one folder the export is taken from |
 | `systems`, `paths` | what is exported, as names from the systems map, as globs, or both |
-| `private` | globs of what is kept out |
+| `private` | optional: globs of what is kept out |
 | `allow` | optional: globs, each with the kinds of finding its files may hold |
 | `standalone_check` | optional: the command that builds and tests the export on its own |
 | `forbid_patterns` | optional: regular expressions no exported file's text may match |
@@ -178,7 +178,8 @@ prints:
               "findings": [{"file": "…", "line": 1, "rule": "…"}]}]}
 ```
 
-`rule` names the kind of finding and never repeats the text found. A tool that judges a repo's exports
+`line` is 0 for a finding about a whole file. `rule` names the kind of finding and never repeats the
+text found. A tool that judges a repo's exports
 reads this result, and no file of the flavor's export code.
 
 What a repo relies on in another repo's text is in neither file: it is a row in [Cites](#cites), and
