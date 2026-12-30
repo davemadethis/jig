@@ -6,41 +6,47 @@ change: new
 destination: .jig/project/specs/system-check.md
 source: the owner / 2026-12-22
 ---
-# system-check: a system or layer declares its own `check` command, and `jig` runs it through the queue and skips it when its inputs have not changed
+# system-check: a system declares its own `check` command, and `jig check` runs what changed, or everything, through the queue
 
 Source:
 - The owner, 2026-12-24: "add pinned text to the hash, so moving a pin re-runs the check".
 - The owner, 2026-12-22: approved a per-system verification command for projects whose systems use different toolchains, run by `jig` through `jig queue`, with a hash of its inputs, and recorded in `checked.log`.
 
+- The owner, 2026-12-30, on bringing this forward so other repos can run only what changed: "yes, so not just jig but every repo would catch up on their test organization, right?"
+
 Build after `check-records`
-Build after `cites-list`
 
 ## Intent
 
-`tests` names the tests that guard a system, and `check.sh` runs whatever the repo wires in. A repo whose systems build and test in different ways (a unit runner for one, a firmware build for another, a netlist simulator for a third) has no one place that says how to verify each system alone. Let a system declare that command (`check`), or inherit its layer's `default_check`, and let `jig check --system <name>` run it through `jig queue`, record the result with a hash of the files it depends on, and skip a run whose inputs are unchanged since a pass.
+`tests` names the tests that guard a system, and `check.sh` runs whatever the repo wires in. A repo whose systems build and test in different ways (a unit runner for one, a firmware build for another, a netlist simulator for a third) has no one place that says how to verify each system alone. Let a system declare that command (`check`), and let `jig check` run it through `jig queue` and record it as that system's part, so `check-records` reuses the result while its inputs are unchanged. The same command runs a repo's quick or complete check, so every repo starts its checks one way.
 
 ## Givens
 
 - `[seen]` Each system lists `tests`, "the tests that guard it", and `jig next` names the changed systems' tests, then their dependents' (`rules-systems.md:37–40`, What follows from it). `check.sh` has a quick level and a `--full` level (`rules-workflow.md:243`).
 - `[seen]` `jig checked` records a complete run that passed, at HEAD, with the checker's numbers, seconds and date, in `.git/jig/checked.log`, shared by every worktree and never committed (`rules-workflow.md`, Two levels of check).
 - `[seen]` "jig holds slots and tokens; it never chooses what runs" (`rules-workflow.md`, The queue): `jig queue -- <command>` waits for a slot and returns the command's exit code, with `JIG_QUEUE_RUN` and `JIG_QUEUE_WIDTH` set (`jig.py:3169`).
-- `[seen]` Queued: `check-records.md` (a check records what ran at which commit, and a gate runs the touched systems' tests on the merged checkout); `queue-slot-env.md` (`JIG_QUEUE_SLOT`).
+- `[seen]` Built just before this: `check-records.md` (one log, one hash of a part's inputs, and a gate that runs the touched systems' tests on the merged checkout).
+- `[seen]` The contract page lists `check [--full]` among the commands every flavor has, and jig has none (`docs/interoperability.md`, Differences in jig).
 - `[seen]` The systems map allows only keys jig knows (`rules-systems.md:52`; `SYSTEMS_KEYS`, `jig.py:237`).
 
 ## Decisions
 
-- `Interpreted:` **The declaration.** A system in `.jig/product/systems.json` may carry `"check": "<command>"` or `"check": {"cmd": "<command>", "timeout": <seconds>}`. A layer (`layers-and-layer-lint.md`) may carry `default_check` in the same two forms. A system's own `check` wins over its layer's. The hook refuses a value of another shape, an empty command and a timeout that is not a positive whole number. `jig` knows no toolchain: the command is the repo's, run as given from the repository root.
-- `Interpreted:` **The command.** `jig check --system <name>…` runs each named system's resolved check through `jig queue`, in order. `jig check --changed` names the systems `jig next` would (the changed systems, then those that depend on them). A system with no check, or whose layer has none, is skipped and said so: `tests` and `check.sh` stay as they are, and `jig next` is unchanged.
-- `Interpreted:` **The input hash.** SHA-256 over the sorted `<path> <blob id>` of every tracked file matching the `code` globs of the system and of every system it depends on, directly or through `depends`, **and every tracked file matching the system's own `tests` entries**, plus, for each row of `.jig/product/cites.json` whose `guards` globs cover any of the system's `code` files, the cited text as `jig cites path <cite>` materializes it (at the held tag for a row with `hold`, else at the cited repo's trunk) and the row's `hold`, so moving a pin re-runs the check, plus the check's text (the layer's `default_check` text when inherited). Only the checked system's own `tests` count: a dependency's tests do not run in this check, so changing them cannot change its result. A `tests` entry that is only a suite section name matches no file and adds nothing; a repo whose tests live in one shared file lists that file's glob in `tests`. It is content-addressed, so a change in a caller another job merged changes the hash and forces a run. It is computed on the checkout the check runs in: the job's tree, the gate's merged checkout, or trunk.
-- `Interpreted:` **Records and skipping.** Each run appends one record to `.git/jig/checked.log` of its own kind (`system`), with the system, the hash, the command, the result, the seconds and the commit, never mixing with a complete run's record. A passing record with the same hash makes `jig check --system` print `unchanged since <commit>, not run` and exit 0; `--again` runs it anyway. A failing or timed-out record never skips a run.
+- `Interpreted:` **The declaration.** A system in `.jig/product/systems.json` may carry `"check": "<command>"` or `"check": {"cmd": "<command>", "timeout": <seconds>}`. The hook refuses a value of another shape, an empty command and a timeout that is not a positive whole number. `jig` knows no toolchain: the command is the repo's, run as given from the repository root.
+- `Interpreted:` **The command.** `jig check --system <name>…` runs each named system's check through `jig queue`, in order. `jig check --changed` names the systems `jig next` would (the changed systems, then those that depend on them). A system with no check is said so, with the `tests` it lists: `tests` and `check.sh` stay as they are, and `jig next` is unchanged. `jig check` alone runs the repo's `check.sh`, and `jig check --full` its complete level, each through `jig queue`; `--full` is refused where `jig queue --full` is.
+- `Interpreted:` **The input hash** is `check-records`' one definition, with two inputs added for a system that declares a check: the command's own text, and, for each row of `.jig/product/cites.json` whose `guards` globs cover any of the system's `code` files, the row's `hold` and the cited text as `jig cites path <cite>` materializes it, so moving a pin re-runs the check. A dependency's `tests` stay out of it: they don't run in this check.
+- `Interpreted:` **Records and skipping** are `check-records`' too: a run is that system's part in `.git/jig/checks.log`, with the command beside it. A pass on the same inputs makes `jig check --system` print `unchanged since <commit>, not run` and exit 0; `--again` runs it anyway. A failing or timed-out record never skips a run.
 - `Interpreted:` **Bounded runs.** A check runs through the one bounded-run helper that the process-group timeout teardown of `flake-and-hermetic-guard.md` and `jig gate` also use, not a copy of it: a timeout (the declared one, else a documented default); on expiry `jig` ends the whole process group and records `timeout` as a failure. The run's output goes to a temporary file, not a pipe.
 - `Interpreted:` **The gate.** Where a touched system declares a check, `jig gate` runs it (on the merged checkout, through the queue, using the same skip) in place of naming that system's `tests`. `check-records.md` decides what else a gate owes. The result is the one `jig gate` reads for that system.
 - `Interpreted:` **What does not change.** `check.sh`, its two levels, who runs `--full`, and the batch check. A repo's `check.sh` may call `jig check --changed`.
+- The owner, 2026-12-30, on a wave of the work that speeds up checks, ahead of the build wave: "it's goal is to build everything that could speed up checks". It comes forward from the quality scope, right after `check-records`, on the owner's "agreed" the same day.
+- Interpreted: jig can show each repo which systems name no tests, but only the repo knows which test guards what, so each repo sorts its own in a job of its own.
 
 ## Done when
 
-- [ ] `systems.json` accepts `check` (string or object) on a system and `default_check` on a layer, and refuses each bad form naming the key (smoke).
-- [ ] `jig check --system <name>` runs the resolved command through `jig queue`, records a `system` record with the input hash, and exits with the command's code (smoke).
+- [ ] `systems.json` accepts `check` (string or object) on a system, and refuses each bad form naming the key (smoke).
+- [ ] `jig check --system <name>` runs the command through `jig queue`, records that system's part with `check-records`' hash, and exits with the command's code (smoke).
+- [ ] `jig check` and `jig check --full` run the repo's `check.sh` at its two levels through `jig queue` and exit with its code, and the line for them leaves Differences in jig (smoke).
+- [ ] After an update, `/jig:update` shows the repo's own list from `jig survey`: each system that names no `tests` and no `check`, and whether `harness` is missing. It offers to stage one spec in that repo to fill them in. It edits no test and sorts none itself (smoke for the list; the skill's text reviewed).
 - [ ] A second run with unchanged inputs after a pass prints `unchanged since <commit>, not run` and exits 0; a change to a file of the system, or of one it depends on, runs it; `--again` always runs it; a failed run is never skipped (smoke).
 - [ ] A command past its timeout is ended with its whole process group and recorded as `timeout` (smoke, a command that sleeps and starts a child).
 - [ ] Editing a test file the system's `tests` names forces a run, and editing a test file only a dependency's `tests` names does not (smoke).
@@ -55,13 +61,15 @@ Build after `cites-list`
 
 - Parsing any tool's output (counting tests, proving a runner ran at least one): the command's own job, and `check-records.md`'s where it reaches `jig`.
 - Replacing `tests`, `check.sh` or the complete check.
-- Naming layers or toolchains: `layers-and-layer-lint.md` and the archetype templates.
+- Naming toolchains: the archetype templates. A layer's `default_check`: `layers-and-layer-lint.md`, built after this.
+- Splitting or rewriting a repo's tests: that repo's own job, from the list it is shown.
 
 ## Touches
 
-- `plugin/templates/jig/jig.py` (the systems-map validator, `cmd_gate`, the `checked.log` writer) and the new `check` command as its own module (the file-length ladder in `code-and-test-holders.md`) that calls the shared bounded-run helper
+- `plugin/templates/jig/jig.py` (the systems-map validator, `cmd_gate`, survey) and the new `check` command as its own module (the file-length ladder in `code-and-test-holders.md`) that calls the shared bounded-run helper
 - `plugin/templates/jig/process/rules/rules-systems.md`, `rules-workflow.md`
-- `marketing/FEATURES.md`, `docs/commands.md`
+- `plugin/skills/update/SKILL.md`
+- `marketing/FEATURES.md`, `docs/commands.md`, `docs/interoperability.md`
 - `tests/smoke.sh` (`systems`, `queue`, `gate`)
 - Shared with `check-records.md` and `layers-and-layer-lint.md`.
 

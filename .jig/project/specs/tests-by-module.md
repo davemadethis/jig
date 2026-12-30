@@ -20,6 +20,7 @@ Source: the owner, 2026-12-16, in jig's hubnode session, after privacy-tokens to
 Source: the owner, 2026-12-24 (staged as tests-by-module-after-second-trim.md, `01MAMFJC8HT1HZ223C24N1KYWK`), on `jig-modules` and this spec: "could we already update it for what we've done so far?" Then: "Sounds like we can stage those, get the hubnode to settle them, so that thread can settle".
 
 Build after `jig-modules`
+Build after `check-records`
 
 ## Intent
 jig's tests are one file per system. A change runs its systems' tests, and each test starts from a stock setup copied in, not rebuilt every time.
@@ -27,7 +28,7 @@ jig's tests are one file per system. A change runs its systems' tests, and each 
 ## Done when
 - [ ] `tests/smoke.sh` is split into one test file per system with a folder in `src/jig/` (27), and one for firmware, whose cases test its skills and templates. A section that covers several systems goes whole to the one it mainly tests. Each file is listed under its system's tests in jig's `systems.json`. They still run through `jig queue`, `--list` names them, and a system's test file runs alone. Each case moves to its system's file and onto a stock setup, and no case changes what it asserts.
 - [ ] No one list names the sections of more than one test file: each file lists its own, one a line, and `--list` reads them all.
-- [ ] `jig next` names the test files for a job's diff from the systems map: the changed systems' tests, then those of the systems that depend on them directly.
+- [ ] The list `jig next` and `jig gate` name for a job's diff (`check-records` builds it) names test files here, no longer sections of one file, and `tests/smoke.sh` leaves this repo's `harness`, so an edit to one system's tests reruns that system's part alone (smoke).
 - [ ] The worker skill already says to run the tests `jig next` names for the change. That sentence still holds, and this job adds none.
 - [ ] Common setups are stock setups, kept under `.git/jig/setups/`:
   - an initialized repo;
@@ -68,6 +69,7 @@ jig's tests are one file per system. A change runs its systems' tests, and each 
 - Interpreted: a fourth stock setup, two unrelated repos where one cites a file in the other, since cites, waits and the links report all need two repos and would each rebuild one.
 - Interpreted: the staged `rules-code-and-tests.md` was one of three the owner dropped on 2026-12-24 ("drop all three"), as answered by `standards-rulesets`, which sets the standard for another repo's tests.
 - Interpreted: the proportional-checks report's issue 3 (tests that guard a whole schema) is answered by the list that follows `depends`: a system every other one depends on puts every test file on the list. A repo's own schema tests are that repo's map, under `rules-tests.md`.
+- The owner, 2026-12-30, leaving this in the build wave while the check work goes ahead of it: "I think we can leave this in the build wave". `check-records` is built first, and takes the item on which tests a change runs.
 - Corrected on the owner's word, 2026-12-29, "make all the spec corrections once the split has merged": a test file per system, since a system now holds several modules; no skill sentence; the suite once per batch.
 
 ## Roles
