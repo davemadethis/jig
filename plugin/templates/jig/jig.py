@@ -1323,11 +1323,19 @@ def docs_only(conf: dict) -> bool:
 
 
 def missing_keys(conf: dict, flavor: str = "jig") -> dict[str, str]:
-    """{key: its hand step} for each of the four keys every flavor's config must hold that CONF lacks."""
+    """{key: its hand step} for each of the four keys every flavor's config must hold that CONF lacks
+    or gives a value no reader can use. A config that can't be read has the one step for the file."""
+    if not conf:
+        return {"config": "it can't be read as a JSON object, or it is empty: fix it by hand, in a commit on its trunk"}
     need = {"name": "the repo's name", "flavor": f"`{flavor}`", "version": "the version of its layout",
             "trunk": "the trunk branch's name"}
-    return {k: f"`{k}` is missing: set it to {v}, by hand, in a commit on its trunk"
-            for k, v in need.items() if conf.get(k) in (None, "")}
+    wrong = {k: "is missing" for k in need if conf.get(k) in (None, "")}
+    if "name" not in wrong and not isinstance(conf["name"], str):
+        wrong["name"] = "isn't text"
+    if "flavor" not in wrong and conf["flavor"] != flavor:
+        wrong["flavor"] = "isn't this folder's"
+    return {k: f"`{k}` {wrong[k]}: set it to {v}, by hand, in a commit on its trunk"
+            for k, v in need.items() if k in wrong}
 
 
 def visibility_step(conf: dict) -> list[str]:
@@ -1808,7 +1816,7 @@ def dotfolder(loc: Path) -> tuple[str, str]:
 
 def declared(loc: Path) -> tuple[dict, list[str]]:
     """What the repo at LOC says of itself in its dotfolder's config, and what is wrong with it: two
-    dotfolders, or a required key missing. ({}, []) for a repo with no config."""
+    dotfolders, a file that can't be read, or a required key missing or wrong. ({}, []) for a repo with no config."""
     folder, why = dotfolder(loc)
     if not folder:
         return {}, [why] if why else []

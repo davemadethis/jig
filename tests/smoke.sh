@@ -2431,10 +2431,16 @@ expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q '.jig/process/config.j
 msg="repos add: two dotfolders are refused, naming both"
 out=$($J repos add "$T/decl/both" 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q '.jig and .fjig each hold process/config.json' && cmp -s '$JIG_CONFIG' '$T/decl/list.was'" "$out"
+msg="repos add: a config that isn't JSON is refused for that, with no key called missing"
+decl torn .jig '{"name": "torn", oops'; out=$($J repos add "$T/decl/torn" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q '.jig/process/config.json: it can.t be read as a JSON object' && ! echo \"\$0\" | grep -q 'is missing' && cmp -s '$JIG_CONFIG' '$T/decl/list.was'" "$out"
+msg="repos add: a name that isn't text, and a flavor that isn't the folder's, are refused by key"
+decl odd .cjig '{"name": 5, "flavor": "jig", "version": 3, "trunk": "main"}'; out=$($J repos add "$T/decl/odd" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q '.cjig/process/config.json: .name. isn.t text' && echo \"\$0\" | grep -q '.flavor. isn.t this folder.s: set it to .cjig.' && cmp -s '$JIG_CONFIG' '$T/decl/list.was'" "$out"
 msg="repos: a listed repo that is behind, or has two dotfolders, is marked, and every other row still prints with its flavor"
-python3 -c "import json; f='$JIG_CONFIG'; d=json.load(open(f)); d.update({n: {'path': '$T/decl/'+n, 'their_key': 1} for n in ('half', 'both')}); json.dump(d, open(f, 'w'))"
+python3 -c "import json; f='$JIG_CONFIG'; d=json.load(open(f)); d.update({n: {'path': '$T/decl/'+n, 'their_key': 1} for n in ('half', 'both', 'torn')}); json.dump(d, open(f, 'w'))"
 out=$($J repos 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -A1 '^  half ' | grep -q 'refused: .*.flavor. is missing' && echo \"\$0\" | grep -A1 -E '^  both +[?] ' | grep -q 'refused: .jig and .fjig' && echo \"\$0\" | grep -A1 -E '^  farname +meta ' | grep -q 'flavor: cjig' && echo \"\$0\" | grep -A1 -E '^  jigdev +ortho ' | grep -q 'flavor: jig' && echo \"\$0\" | grep -qE '^  plain +ortho '" "$out"; [ "$fail" = 0 ] || echo "$out"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -A1 '^  half ' | grep -q 'refused: .*.flavor. is missing' && echo \"\$0\" | grep -A1 -E '^  both +[?] ' | grep -q 'refused: .jig and .fjig' && echo \"\$0\" | grep -A1 -E '^  torn +[?] ' | grep -q 'refused: .*be read as a JSON' && echo \"\$0\" | grep -A1 -E '^  farname +meta ' | grep -q 'flavor: cjig' && echo \"\$0\" | grep -A1 -E '^  jigdev +ortho ' | grep -q 'flavor: jig' && echo \"\$0\" | grep -qE '^  plain +ortho '" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="repos: a repo behind stops no other command, and a write keeps the keys jig doesn't know"
 expect_pass sh -c "$J repos which half >/dev/null && $J repos alias half hf >/dev/null && $J status >/dev/null && python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['half']; assert e['their_key'] == 1 and e['aliases'] == ['hf'], e\""
 

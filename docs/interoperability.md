@@ -43,9 +43,10 @@ A dotfolder holds three folders, and what another repo may read in each is fixed
 | `<dir>/project/` | the work and what comes in | `staging/`, `notes/<slug>.md`, and `documents/<slug>.md` with `documents/documents.json` |
 | `<dir>/process/` | the settings and the flavor's own files | `config.json` alone |
 
-Everything else in the three is private to the flavor, and no other flavor depends on it. In
-`project/` that covers its specs, jobs and roadmap. In `process/` it covers every file but
-`config.json`: rules, roles, scripts, templates, state and handoffs.
+Everything else in the three is private to the flavor: no command of another flavor reads it or depends
+on where it is. In `project/` that covers its specs, jobs and roadmap. In `process/` it covers every
+file but `config.json`: rules, roles, scripts, templates, state and handoffs. A session investigating a
+fault in a flavor's tool may read that tool's files.
 
 Beside the three, the dotfolder holds the [launcher](#launcher), and may hold a `.gitignore` and a
 `worktrees/` folder that git ignores. A file is read in its folder here and nowhere else.
@@ -249,9 +250,10 @@ envelope beside the command's own fields:
 - each wait on another repo's item;
 - each row of `cites.json`, with its state.
 
-A family's roadmap is its docs-only head's. Each entry's state is read, when the roadmap is shown, from
-the trunk of the member that holds the item, on this machine. That read is the only way an item's end
-reaches the head. An entry whose member isn't on the machine reads `not reached`.
+A family's roadmap is its docs-only head's. Each entry's state is asked, when the roadmap is shown, of
+the member that holds the item, on this machine, and is the state on that member's trunk. A member of
+another flavor is asked through its launcher, with `roadmap --json`, and its files are never read for
+it. Asking is the only way an item's end reaches the head. An entry whose member isn't on the machine reads `not reached`.
 
 These four only read. A change to another repo goes through `delegate <reponame> -- <args…>`, which
 runs that repo's launcher, so its own hooks judge the change.
@@ -308,14 +310,17 @@ of it or only the parts they choose. It reads `usher.json`, beside `repos.json`,
 
 jig meets the contract except for these points.
 
-- **Registry.** A lookup ignores case. It also finds a repo by the `name` in that repo's own config
-  and by its privacy [token](glossary.md#token). A name that matches nothing is refused with a pointer
+- **Registry.** A lookup ignores case. It also finds a repo by the `name` in that repo's own
+  `.jig` config and by its privacy [token](glossary.md#token). A name that matches nothing is refused with a pointer
   to `jig repos`, which lists the names. jig also writes a [designer](glossary.md#designer)'s folder
   into an entry, as `designer` and `product_designers`.
 - **Dotfolder.** Only `jig repos` looks for all three. Its list and `jig repos add` read the config of
   whichever flavor's dotfolder is there. Every other command looks for `.jig` only, and jig refuses to
   forward a staged file to a repo without one. `jig repos` lists a repo with no dotfolder as an ortho.
-- **Declaration.** `jig repos add` refuses a repo whose config lacks one of the four required keys. The
+  Its family lines, and the head it reads to tell a para from an ortho, come from `.jig` configs only,
+  so a member of another flavor is in no family line, and a family whose head runs another flavor has
+  no name there.
+- **Declaration.** `jig repos add` refuses a repo whose config lacks one of the four required keys, or can't be read. The
   list marks such a repo, and no other command stops for it: the commit hook doesn't ask for the
   four. jig never writes `tuneup_snooze_until`. The hook
   refuses a snooze that is no date or more than 60 days ahead. jig requires `visibility`, refuses a

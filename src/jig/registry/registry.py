@@ -190,7 +190,7 @@ def dotfolder(loc: Path) -> tuple[str, str]:
 
 def declared(loc: Path) -> tuple[dict, list[str]]:
     """What the repo at LOC says of itself in its dotfolder's config, and what is wrong with it: two
-    dotfolders, or a required key missing. ({}, []) for a repo with no config."""
+    dotfolders, a file that can't be read, or a required key missing or wrong. ({}, []) for a repo with no config."""
     folder, why = dotfolder(loc)
     if not folder:
         return {}, [why] if why else []
