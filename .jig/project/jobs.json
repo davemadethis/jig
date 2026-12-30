@@ -38,7 +38,7 @@
   },
   "bug-update-page-advice": {
     "spec": ".jig/project/specs/bug-update-page-advice.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
