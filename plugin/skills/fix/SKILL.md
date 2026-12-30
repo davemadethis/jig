@@ -19,7 +19,7 @@ investigation. Elsewhere, stop and say where to run it. If `jig staging` refuses
 
 - **Grouping** (the drafter's group step, `/jig:drafter` Merge). `python3 .jig/jig.py staging` lists what's
   staged, and the `feedback/` folder beside your repos list too. Read every file whose kind
-  is `feedback`. Group those that look like one root cause; a report with two unrelated
+  is `feedback` and whose target is this repo; another repo's report stays where it waits. Group those that look like one root cause; a report with two unrelated
   issues joins two groups.
 - **Sorting** (the drafter, once, right after grouping). Each group is one of four:
   - **obvious flaw**: jig doesn't do what its own rules, docs, skills or a command's help say

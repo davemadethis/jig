@@ -1,6 +1,6 @@
 ---
 name: feedback
-description: Report a bug in the jig tool itself (.jig/jig.py, its rulesets in .jig/process/rules/, its hooks, or a skill) for the plugin owner. Use when the tool, not the repo's code, misbehaved. Changes nothing in the repo.
+description: Report a bug in the jig tool itself (.jig/jig.py, its rulesets in .jig/process/rules/, its hooks, or a skill), or in the tool of another flavor of jig, for the owner of its repo. Use when the tool, not the repo's code, misbehaved. Changes nothing in the repo.
 disable-model-invocation: true
 ---
 
@@ -30,8 +30,8 @@ Then:
    One section per issue, each with the five steps and a "done when" the plugin owner can
    test. Its header has no `id:` line: `jig item id` gives the report its id when it lands in
    the target. The header is below, as written for jig. For another target, `target:` and
-   `destination:` name it, and `from:` goes by its family. For another flavor's tool, the last
-   line is `cjig_version:` or `fjig_version:`, the same hash of the launcher the bug was met in:
+   `destination:` name it, and `from:` goes by its family. In a repo on another flavor, `source:` says
+   so (`a repo on cjig`). For another flavor's tool, the last line is `cjig_version:` or `fjig_version:`, the same hash of the launcher the bug was met in:
 
    ```yaml
    ---

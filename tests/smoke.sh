@@ -3719,6 +3719,11 @@ msg="feedback: the fallback folder beside repos.json is listed"
 fb "$T/fb/feedback" r2.md gadget
 expect_pass sh -c "$J staging | grep -q 'r2.md: new feedback.*from gadget'"
 
+msg="feedback: a report for a repo that isn't registered is listed there too, naming its target"
+fb "$T/fb/feedback" far.md gadget && sed -i.bak 's/^target: this$/target: fjig/' "$T/fb/feedback/far.md" && rm "$T/fb/feedback/far.md.bak"
+expect_pass sh -c "$J staging | grep -q 'far.md: new feedback for fjig.*from gadget'"
+rm "$T/fb/feedback/far.md"
+
 msg="feedback: a report in the fallback folder drops from there, and nothing is committed"
 before=$(git rev-parse HEAD)
 expect_pass sh -c "$J staging drop r2.md && test ! -e '$T/fb/feedback/r2.md' && test \"\$(git rev-parse HEAD)\" = '$before'"

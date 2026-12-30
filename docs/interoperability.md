@@ -128,7 +128,8 @@ staging folder, or to the target's own staging command where it has one.
 
 When the target isn't registered, or has no staging folder, the report waits in `feedback/` beside
 `repos.json`, never in a temp folder. A missing staging folder is reported and not created. `staging`
-and `/<flavor>:fix` in the target list what waits there too.
+in any repo lists what waits there, and `/<flavor>:fix` takes from it the reports whose `target` is its
+repo.
 
 `/<flavor>:feedback` also works in a repo of another flavor. It finds the repo's dotfolder and reports on
 that flavor's tool, unless `--target` says otherwise.
@@ -300,7 +301,9 @@ jig meets the contract except for these points.
   privacy scan runs at commit and at push. It refuses text only where anyone can read the repo's
   remote, and it prints the text it found. The hook refuses an orphan folder on trunk, for the files
   git tracks. `hold` and `unhold` are action words of `jig roadmap`.
-- **Feedback.** jig has no `feedback` command. `jig staging check` refuses a report whose target isn't
+- **Feedback.** jig has no `feedback` command. `/jig:feedback` writes into the target's staging folder
+  itself, never through the target's staging command, so neither a privacy scan nor the target's
+  check runs. `jig staging check` refuses a report whose target isn't
   registered, as it does any staged file, so a report waiting in `feedback/` for that reason is listed
   but doesn't pass it.
 - **Cites.** `jig cites stamp <cite>` writes a row's `hash` and `at`. It also writes `guarded`, the blob
