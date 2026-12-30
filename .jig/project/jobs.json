@@ -65,7 +65,7 @@
   },
   "bug-repos-case": {
     "spec": ".jig/project/specs/bug-repos-case.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
