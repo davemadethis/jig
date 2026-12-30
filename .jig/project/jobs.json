@@ -20,7 +20,7 @@
   },
   "bug-update-page-advice": {
     "spec": ".jig/project/specs/bug-update-page-advice.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -30,6 +30,7 @@
       "tests/smoke.sh",
       "CHANGELOG.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
