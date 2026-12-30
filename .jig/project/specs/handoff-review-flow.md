@@ -36,6 +36,7 @@ Source: a repo on jig / 2026-12-14 (staged as feedback-2026-12-14-handoff-refuse
 Source: a repo on jig, 2026-12-15: "A failing test made to pass by changing its setup hides the break it found". The test-only route's part; `requirement-sources` carries the rest.
 Source: a repo on jig, 2026-12-21: "`jig next` asked for a review-change after a commit that held only the note and the deferred file, while `jig gate` accepted it." (staged as feedback-2026-12-21-next-and-gate-disagree-on-deferred.md)
 Source: a repo on jig, 2026-12-22, issue 2: "A deferred row's rewording, or one sentence a review asked for, costs a whole review-change"; the refusal names "a fix or a hand-resolved sync", neither of which happened (staged as feedback-2026-12-22-model-version-stop-and-deferred-row-review.md)
+Source: a repo on jig, 2026-12-29: "A gated job is synced with `jig sync` after another job merges", then `jig next` says "changed since: mark it back; review-change, handoff, gate again". "The job has no commits of its own after its handoff" (staged as feedback-2026-12-29-sync-reads-as-change-after-gate.md)
 
 Build after `check-records`
 
@@ -90,6 +91,9 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - [ ] `jig gate` refuses a job whose branch changed after the commit its newest note names, by the test `jig merge` already applies (`changed_since` on the note's `Commit:`), naming what changed. A throwaway repo, with a deferred row reworded after a clean review, gets one answer from `jig next`, `jig handoff`, `jig gate` and `jig merge` (smoke).
 - [ ] When what changed since the review is only a deferred row reworded or removed, `jig handoff`'s refusal and `jig next`'s review-change line say so. They name the deferred file and the diff to review (`git diff <commit>..HEAD -- .jig/process/deferred/`), in place of "a fix or a hand-resolved sync". A change to code still gets today's message (smoke).
 
+**From the 2026-12-29 report** (a handoff commit that also changes a page is gated, then can't merge; the sync isn't the cause):
+- [ ] A job is reviewed at A, and its handoff commit B also changes a docs page. The hook refuses B, naming the page. Made with the hooks off, B gets one answer from `jig next`, `jig gate`, `jig mark gated` (`--batch` too) and `jig merge`, before and after a clean sync: no job is marked gated while its next step is a review-change (smoke). `rules-handoff.md` (Handoff, step 1) and the worker skill (Handoff, step 2) no longer say to commit the note "with the work". Source: the report's Done when, and this spec's Intent, which settles the report's other fix (count the page as covered).
+
 ## Out of scope
 - Which checks run, and when: `check-records`.
 - The deferred file and the note's `Replaces:` and `Deferred:` lines themselves: records-and-ledgers builds them, and this spec uses them.
@@ -99,7 +103,7 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - What a scope question is, and the reviewer's and hubnode's text that names it: `requirement-sources`. The reviewer skill's line that records one with `--scope` is this spec's.
 
 ## Touches
-- `plugin/templates/jig/jig.py`, through its modules: `cmd_handoff`, `cmd_reviewed`, `cmd_gate`, `cmd_merge`, `jig next`, strikes, the commit hook's note checks
+- `plugin/templates/jig/jig.py`, through its modules: `cmd_handoff`, `cmd_reviewed`, `cmd_gate`, `cmd_mark`, `cmd_merge`, `jig next`, strikes, the commit hook's note checks
 - `plugin/templates/jig/process/rules/rules-workflow.md`, `rules-handoff.md`
 - the note's template, `NOTE` in `src/jig/reviews/handoff.py` (the fold-in's wording)
 - `plugin/skills/hubnode`, `worker`, `reviewer` (their `SKILL.md`)
