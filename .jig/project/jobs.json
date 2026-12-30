@@ -1,21 +1,4 @@
 {
-  "interop-growth-contract": {
-    "spec": ".jig/project/specs/interop-growth-contract.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "docs/interoperability.md",
-      "tests/smoke.sh",
-      "CHANGELOG.md",
-      "plugin/templates/jig/jig.py",
-      "src/jig/board/map.py",
-      "src/jig/cites/links.py",
-      "src/jig/decisions/reading.py"
-    ],
-    "reserved": {},
-    "check": "batch"
-  },
   "three-folder-boundary": {
     "spec": ".jig/project/specs/three-folder-boundary.md",
     "state": "ready",

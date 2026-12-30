@@ -867,6 +867,19 @@ msg="systems: reading-list names the files' systems, each with its page and test
 out=$($J reading-list src/net/a.py 2>&1)
 expect_pass sh -c "echo \"\$0\" | sed -n '1,3p' | tr '\n' '|' | grep -qx 'Systems:|  net: page docs/net/net.md; tests tests/test_net.py|  watch: page docs/watch/watch.md; tests watch|'" "$out"
 
+msg="systems: reading-list prints the same with keys no flavor knows in the map, on the map and on a system"
+git add -A; git diff --cached --quiet || git -c core.hooksPath=/dev/null commit -qm "before the invented keys"
+python3 - <<'EOF'
+import json
+p = ".jig/product/systems.json"; m = json.load(open(p)); m["moods"] = {"calm": 1}
+for e in m["systems"].values(): e["mood"] = ["calm"]
+json.dump(m, open(p, "w"))
+EOF
+git -c core.hooksPath=/dev/null commit -qam "invented keys"
+now=$($J reading-list src/net/a.py 2>&1); rc=$?
+expect_pass test "$rc $now" = "0 $out"; [ "$fail" = 0 ] || echo "$now"
+git revert --no-commit HEAD && git -c core.hooksPath=/dev/null commit -qm "no invented keys"
+
 msg="systems: the hook refuses a commit adding a code file in no system"
 mkdir -p lib && printf 'y=1\n' > lib/b.py && git add -A; out=$(git commit -qm lib 2>&1); rc=$?; undo
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'lib/b.py is a code file in no system'" "$out"
@@ -9389,6 +9402,16 @@ o1=$(lat "$LA" links); o2=$(lat "$LB" links)
 expect_pass sh -c "echo \"\$0\" | grep -q \"^  la hasn't re-read lb/docs/p.md, which is changed\" && test \"\$0\" = \"\$1\"" "$o1" "$o2"; [ "$fail" = 0 ] || echo "$o1 $o2"
 msg="links: jig rig and jig status open with the count, and rig --json carries the list"
 expect_pass sh -c "$J rig | head -1 | grep -q '^Links: 1 open' && $J status | head -1 | grep -q '^Links: 1 open' && $J rig --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert [(x['kind'], x['repos']) for x in d['links']['open']] == [('cite', ['la', 'lb'])] and 'cites' not in d, d['links']\""; [ "$fail" = 0 ] || { $J rig; $J status; }
+msg="links: the list is the same with keys no flavor knows in both repos' maps"
+for r in "$LA" "$LB"; do ( cd "$r" && python3 - <<'EOF'
+import json
+p = ".jig/product/systems.json"; m = json.load(open(p)); m["moods"] = {"calm": 1}
+m["systems"]["odd"] = {"page": "docs/p.md", "code": [], "tests": [], "mood": ["calm"]}
+json.dump(m, open(p, "w"))
+EOF
+lplain "invented keys" ); done
+expect_pass test "$(lat "$LA" links)$(lat "$LB" links)" = "$o1$o2"
+for r in "$LA" "$LB"; do ( cd "$r" && git revert --no-commit HEAD && lplain "no invented keys" ); done
 msg="links: once the row is re-stamped, both list nothing"
 $J cites stamp lb/docs/p.md >/dev/null && lplain stamp
 c1() { lnone "$LA" && lnone "$LB"; }
