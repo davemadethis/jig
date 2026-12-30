@@ -1329,9 +1329,14 @@ def own_name(root: Path) -> str:
     return root.name
 
 
+def has_database(conf: dict) -> bool:
+    """Whether a repo has a database under the data ruleset: its config sets `data`, and it isn't
+    docs-only, since a docs-only head sets `data.schema` for its members alone."""
+    return isinstance(conf.get("data"), dict) and not docs_only(conf)
+
+
 def data_repo(root: Path) -> bool:
-    """A repo with a database under the data ruleset: its config sets `data`."""
-    return isinstance(config_here(root).get("data"), dict)
+    return has_database(config_here(root))
 
 
 def firmware_repo(root: Path) -> bool:
@@ -13438,7 +13443,8 @@ def cmd_designer(args) -> int:
         die(f"refused: {stored} is {designer_label(n, p)}'s folder"
             + (f" and {designer_label(name, product)}'s too; each designer has its own: "
                f"{shared_folder_way_out(name, product, (n, p))}" if shared else "; each designer has its own"), 2)
-    if not args.folder and not os.path.isdir(folder.parent):
+    paired = Path(stored).expanduser().as_posix() in (s for s, _ in path_map())
+    if not args.folder and not os.path.isdir(folder if paired else folder.parent):
         # Made fresh, it would be an empty folder on this host in place of the owner's.
         die(f"refused: nothing is made: {unreadable(stored)}", 2)
     made = []
@@ -17764,11 +17770,12 @@ def meta_problems(trunk: str, rev: str = "", tag: str = "") -> list[str]:
     """What makes a metarepo's history unreleasable: a commit on trunk that is no merge (M4).
     Shared by release and pre-push, because a fast-forward runs no hook. REV is the commit to
     judge as trunk, when it isn't trunk's ref: what a push sends to it, or as TAG. The history judged
-    starts at the last release `jig release` made: a version tag made by hand judged nothing. A TAG
+    starts at the last release `jig release` made: a version tag made by hand judged nothing. Before
+    the first, it starts at the remote's copy of trunk: refusing what is published undoes nothing. A TAG
     being sent is judged from the release before it, never on its own word."""
     out: list[str] = []
     made = releases_made()
-    last = next((t for t in made if t != tag), "")
+    last = next((t for t in made if t != tag), "") or remote_copy(trunk)
     own = git("rev-parse", f"{tag}^{{commit}}") if tag in made else ""
     rng = f"{last}..{rev or trunk}" if last else rev or trunk
     for line in git("rev-list", "--first-parent", "--parents", rng).splitlines():
@@ -17781,6 +17788,14 @@ def meta_problems(trunk: str, rev: str = "", tag: str = "") -> list[str]:
             out.append(f"M4 {commit[:12]} is on {tag or trunk} without a merge ({git('log', '-1', '--format=%s', commit)}): "
                        f"it changes {', '.join(files)}")
     return out
+
+
+def remote_copy(trunk: str) -> str:
+    """The commit the remote's TRUNK was at when this clone last saw it, "" where it has none. The
+    remote is the one a plain push goes to: the one TRUNK tracks, else origin, else the first."""
+    remotes = git("remote").splitlines()
+    remote = git("config", f"branch.{trunk}.remote") or ("origin" if "origin" in remotes else "".join(remotes[:1]))
+    return git("rev-parse", "-q", "--verify", f"refs/remotes/{remote}/{trunk}") if remote else ""
 
 
 def reviewed_log(path: str) -> bool:
@@ -17943,9 +17958,8 @@ def hazard_gates(root: Path, cfg: dict, was: dict, last: str | None, notes: list
     if searched and (why := privacy_gate(root, notes)):
         out.append((", ".join(searched), f"{', '.join(searched)}: {rises}, and {why}"))
     # D24 (rules-data.md): a backup never restored is a hope.
-    data = cfg.get("data")
-    restored = (data.get("restored") or "") if isinstance(data, dict) else ""
-    if isinstance(data, dict) and (hazards or public) and not (restored and restored > since):
+    restored = cfg["data"].get("restored") or "" if has_database(cfg) else ""
+    if has_database(cfg) and (hazards or public) and not (restored and restored > since):
         out.append(("D24", f"D24 {rises}, and `data.restored` "
                     + (f"is {restored}, not after {last} ({since})" if restored else "is not set")
                     + f": restore the database from its backup once, then set `data.restored` to that day in {CONFIG} "
@@ -18945,7 +18959,7 @@ def cmd_survey(root: Path, args) -> int:
     # rules-data.md: a repo with a database runs `jig schema check` in its quick check, or no stop
     # holds the rules it checks (D1 to D8, D10, D13 to D15, D18). The template carries the step commented, as it carries the build lines.
     chk = root / DIR / "process" / "scripts" / "check.sh"
-    report["schema_check_missing"] = isinstance(board.get("data"), dict) and not (
+    report["schema_check_missing"] = has_database(board) and not (
         chk.is_file() and any(re.search(r"\bschema check\b", l) and not l.lstrip().startswith("#")
                               for l in read_text(chk, errors="replace").splitlines()))
     # rules-firmware.md: the same for its check, which holds nothing until check.sh runs it.
