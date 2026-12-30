@@ -19,6 +19,7 @@ import getpass
 import hashlib
 import hmac
 import io
+import itertools
 import json
 import os
 import posixpath
@@ -35,7 +36,7 @@ import warnings
 import zipfile
 from collections import Counter
 from datetime import date, timedelta
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 
@@ -97,10 +98,13 @@ RULES_CAP = 200
 # Built from jig.py itself: the JSON records' one example, and the handoff note `jig handoff`
 # writes.
 JSON_TEMPLATES = {"phase.json": "phase", "scope.json": "scope", "no-phase-item.json": "no_phase"}
-# A private repo that exports (rules-export.md) is the source of truth of the publics its
-# export writes. The classification is a file under .jig/process/, so it lives only in the
-# private repo and a job may change it on its branch (R5 keeps the config trunk's).
-EXPORT = f"{DIR}/process/export.json"
+# The repos a private repo exports to, and what each gets (rules-export.md). A repo with this file
+# exports, and one without it doesn't. A job may change it on its branch (R5 keeps the config trunk's).
+EXPORT = f"{DIR}/product/exports.json"
+# Where the list was: nothing reads it, and update and survey name one left behind.
+OLD_EXPORT = f"{DIR}/process/export.json"
+# The line every git hook jig writes carries: a hook without it is someone else's to keep.
+HOOK_MARKERS = ("# jig hook",)
 
 DERIVE = f"{DIR}/process/scripts/derive.sh"
 CHECK = f"{DIR}/process/scripts/check.sh"
@@ -1128,10 +1132,9 @@ STAMP = 19
 BOARD_DEFAULTS = {
     "version": STAMP,
     "name": "",            # init and update fill it with the folder name; staging's targets match it
-    # Who may read the repo, and the publics a private one exports to (rules-repos.md): in every
-    # config. What ties it to other repos (docs_only, head, family) is written only where it holds.
+    # Who may read the repo (rules-repos.md): in every config. What ties it to other repos
+    # (docs_only, head, family) is written only where it holds.
     "visibility": None,
-    "publics": None,
     "trunk": "main",
     "common": ["AGENTS.md", "docs/**", f"{DIR}/**"],
     "append_files": ["AGENTS.md", "CHANGELOG.md"],
@@ -1150,21 +1153,25 @@ VISIBILITIES = ("public", "private")
 REMOVED_FAMILY_KEYS = {
     "kind": "delete the key, and in a docs-only repo set `docs_only: true`",
     "type": "a family has no type: delete the key",
-    "members": "each member names its `head`, and the head sets `family`, the family's name; a public a "
-               "private repo exports to goes in `publics`; then delete the key",
+    "members": "each member names its `head`, and the head sets `family`, the family's name; a repo a "
+               f"private one exports to goes in {EXPORT}; then delete the key",
     "meta": "name that repo in `head`, then delete the key",
     "paras": "each of them names this repo in its own `head`; delete the key",
-    "pair": f"list the public in `publics`, its classification under its name in {DIR}/process/export.json, "
-            "then delete the key",
+    "pair": f"give the public its entry in {EXPORT} (rules-export.md), then delete the key",
     "side": "say `visibility`, public or private, then delete the key",
 }
+# The config's old list of export targets. An empty one holds nothing. One naming a repo stops every
+# way out until it moves: with no entry in EXPORT, jig wouldn't know this repo must not be pushed
+# where anyone can read.
+MOVED_EXPORT_KEYS = {"publics": f"the repos this one exports to are the entries of {EXPORT} (rules-export.md, The export "
+                                "list): give each there, then delete the key"}
 # Board keys a jig feature used that is gone: the commit hook refuses a config holding one, and
 # update names it, with the hand step.
 GONE_BOARD_KEYS = {"stubnodes": "a hubnode on a second machine is gone (remote control reaches the one hubnode): delete the key",
                    "pin": "a citing repo records the text it holds in its cites list (rules-docs.md, Cites): delete the key",
                    "contract_paths": "a row of the cites list guards the files that follow another repo's text "
                                      "(rules-docs.md, Cites): delete the key",
-                   **REMOVED_FAMILY_KEYS}
+                   **MOVED_EXPORT_KEYS, **REMOVED_FAMILY_KEYS}
 # Board keys jig reads but never writes: absent means jig's defaults, so update adds none of
 # them. Each new optional key goes here, or update calls it unknown.
 BOARD_OPTIONAL = (
@@ -1279,6 +1286,15 @@ def append_globs(board: "Board") -> list[str]:
     jobs' lines at one spot are the conflict sync resolves by itself. A record is a file of its
     own, so two jobs' records never meet."""
     return [*board.data.get("append_files", []), CHANGELOG]
+
+
+def export_unmoved(root: Path) -> str:
+    """The hand step for an export list still at OLD_EXPORT, else ""."""
+    if not (root / OLD_EXPORT).is_file():
+        return ""
+    return (f"the export list is {EXPORT}, and nothing reads this file: write each entry there, its key as `target`, "
+            "`public` as `paths`, `check` as `standalone_check`, with its `visibility` (rules-export.md, The export "
+            "list), and delete this one, in one trunk commit")
 
 
 def config_of(raw: str) -> dict:
@@ -1986,7 +2002,6 @@ class Links(NamedTuple):
     head: str | None
     family: str
     visibility: str | None
-    exports: tuple[str, ...]    # the publics it exports to; none unless private
 
 
 def links_of(conf: dict) -> Links:
@@ -1994,8 +2009,27 @@ def links_of(conf: dict) -> Links:
     conf = conf if isinstance(conf, dict) else {}
     one = lambda v: v.strip() if isinstance(v, str) else ""
     vis = conf.get("visibility") if conf.get("visibility") in VISIBILITIES else None
-    publics = conf.get("publics") if vis == "private" and isinstance(conf.get("publics"), list) else []
-    return Links(one(conf.get("head")) or None, one(conf.get("family")), vis, tuple(filter(None, map(one, publics))))
+    return Links(one(conf.get("head")) or None, one(conf.get("family")), vis)
+
+
+class Target(NamedTuple):
+    """An entry of the export list: its name, the `jig repos` name of the repo it writes, and who may read that."""
+    name: str
+    target: str
+    visibility: str
+
+
+def export_targets(raw: str) -> list[Target]:
+    """The entries of an export list's text, for whoever asks only which repos they write: one that
+    can't be read is left out, and jig export and the commit hook say why."""
+    try:
+        d = json.loads(raw) if raw and raw.strip() else {}
+    except ValueError:
+        return []
+    entries = d.get("exports") if isinstance(d, dict) else None
+    rows = [(n, *map(e.get, Target._fields[1:])) for n, e in entries.items() if isinstance(e, dict)
+            ] if isinstance(entries, dict) else []
+    return [Target(*row) for row in rows if all(isinstance(x, str) for x in row)]
 
 
 def unrenamed(raw: str | None) -> bool:
@@ -2034,11 +2068,18 @@ def unmoved_family(conf: dict) -> str:
             + "; ".join(f"`{k}`: {REMOVED_FAMILY_KEYS[k]}" for k in held))
 
 
+def shut_in(conf: dict) -> str:
+    """Why nothing may leave this repo, by a push, a release or an export, while its trunk's CONF
+    holds a key that said where it could go, else ""."""
+    held = [(k, why) for k, why in MOVED_EXPORT_KEYS.items() if conf.get(k)]
+    return unmoved_family(conf) or "; ".join(f"{CONFIG} on trunk still holds `{k}`: {why}" for k, why in held)
+
+
 def family_problems(conf: dict) -> list[str]:
     """Why a config's family keys can't be committed (rules-repos.md): judged from the config, and
     from its head's where that is on this machine."""
     out = visibility_step(conf)
-    head, family, vis, publics = (conf.get(k) for k in ("head", "family", "visibility", "publics"))
+    head, family, vis = (conf.get(k) for k in ("head", "family", "visibility"))
     named = lambda v: isinstance(v, str) and bool(v.strip())
     if conf.get("docs_only", True) is not True:
         out.append("`docs_only` must be true, or left out")
@@ -2046,8 +2087,6 @@ def family_problems(conf: dict) -> list[str]:
         out.append("`head` must be the head's name in `jig repos`, or left out")
     if family is not None and not named(family):
         out.append("`family` must be the family's name, or left out")
-    if publics is not None and not (isinstance(publics, list) and all(map(named, publics))):
-        out.append("`publics` must be a list of names in `jig repos`, or null")
     if vis is not None and vis not in VISIBILITIES:
         out.append(f"`visibility` must be public or private, not {json.dumps(vis)}")
     if head and family:
@@ -2058,8 +2097,6 @@ def family_problems(conf: dict) -> list[str]:
         out.append(f"`head` is {head}, which names a head of its own, {theirs}: a head has no head, so name that one")
     if head and docs_only(conf):
         out.append("`head` and `docs_only` are both set: a docs-only repo is its family's head")
-    if publics and vis != "private":
-        out.append("`publics` is set, and only a private repo exports to publics")
     return [f"{CONFIG}: {x}" for x in out]
 
 
@@ -2990,7 +3027,7 @@ def cmd_roles(root: Path, args) -> int:
 def cmd_flows(root: Path, args) -> int:
     """Print each workflow's steps, the node or role that does each, and its links."""
     # The checkout's own config, as `jig roles` reads it: a repo with no board yet is on no side.
-    print(flow_lines(bool(links_of(config_here(main_root())).exports)))
+    print(flow_lines((main_root() / EXPORT).is_file()))
     print("→ goes to a session that exists; ⇢ starts a new one, or a reviewer's fresh context")
     return 0
 
@@ -12324,8 +12361,8 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
     mine_entry = my_entry(me)
     head = head_key(conf, mine_entry or "")
     my_family = (links_of(conf).family or fam.get(head, "")).casefold()
-    # Its publics are in no family, but anyone may read them, so their names give nothing away.
-    publics = {entry_of(p) for p in links_of(conf).exports}
+    # The publics it exports to are in no family, but anyone may read them, so their names give nothing away.
+    publics = {entry_of(e.target) for e in export_targets(trunk_show(me, EXPORT) or "") if e.visibility == "public"}
     mine, others = {me.name} | repo_identity(me), []
     for n, e in repos.items():
         if head in (n, family_heads()[n]) or n in publics:
@@ -15448,11 +15485,11 @@ def gate_pairs(where: Path, trunk: str, fold: str, base: str,
 
 
 # ---------------------------------------------------------------- export/export
-# Building a public repo from a private one, and publishing it.
+# Building the repos a private repo exports to, from its release tags.
 
 # An export (rules-export.md): the private repo is the source of truth, every file it
-# tracks classified public or private per public; each public is what `jig export` writes from a release
-# tag, one squashed commit per release, read by the owner before anything is pushed.
+# tracks is selected or kept out by each entry of its export list; each target is what `jig export`
+# writes from a release tag, one squashed commit per release, read by the owner before anything is pushed.
 # Each pattern spells "<!-" "-" as <!-{2}, so jig's own source holds nothing that reads as a mark.
 PRIVATE_SPAN = re.compile(r"<!-{2}\s*private\s*-->.*?<!-{2}\s*/private\s*-->\n?", re.S | re.I)
 # Any comment naming private: a mark, or one written not quite as a mark, which nothing would cut.
@@ -15463,7 +15500,10 @@ MARKS = ("<!-" + "- private -->", "<!-" + "- /private -->")
 KEY_HEADER = re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----")
 # The kinds of find `allow` may exempt a path from: every commit's, and the export's own.
 FIND_KINDS = ("email", "name", "user", "session", "path", "repo", "family", "key")
-EXPORT_KEYS = ("root", "public", "private", "allow", "check")
+EXPORT_KEYS = ("target", "visibility", "root", "systems", "paths", "private", "allow", "standalone_check",
+               "forbid_patterns")
+# How a target differs from its export, beside the reasons one can't be made at all.
+COMPARED = ("not exported", "only in the target", "not in the target", "differs")
 # A public's own instructions. Written by the export, never classified: no private file
 # can become them by a glob.
 PUBLIC_AGENTS = """# AGENTS.md
@@ -15476,160 +15516,212 @@ proposes is made in the private source, and arrives here with a release.
 """
 
 
-def export_spec(raw: str) -> tuple[dict[str, dict], list[str]]:
-    """export.json's text as {public's name: {root, public, private, allow, check}}, one
-    classification per public, and why it can't be read."""
+class Entry(NamedTuple):
+    """One entry of the export list, as jig reads it: its systems are globs among its `paths` by then."""
+    name: str
+    target: str
+    visibility: str
+    root: str
+    paths: tuple[str, ...]
+    private: tuple[str, ...]
+    allow: dict[str, list[str]]
+    check: str
+    forbid: tuple[str, ...]
+
+    def own(self, path: str) -> bool:
+        """Whether PATH in the target is the target's own, which no export touches: a private one's
+        jig folder and AGENTS.md. Case is ignored, since a disk may."""
+        return self.visibility == "private" and (is_jig_path(path) or path.casefold() == "agents.md")
+
+
+class Find(NamedTuple):
+    """Why an export can't stand: the file and its line (0 for the whole of it), the kind, and the
+    sentence for a person. Only the sentence may quote what was found, so --json leaves it out."""
+    file: str
+    line: int
+    rule: str
+    said: str
+
+
+def export_spec(raw: str, systems_raw: str) -> tuple[dict[str, Entry], list[str]]:
+    """The export list's text as {name: Entry}, with SYSTEMS_RAW, the map its `systems` name, and why
+    it can't be read."""
     try:
-        d = json.loads(raw) if raw and raw.strip() else None
+        d = json.loads(raw)
     except ValueError as e:
         return {}, [f"{EXPORT} is not JSON: {e}"]
-    if d is None:
-        return {}, [f"a private repo that exports lists every file it tracks under `public` or `private` in "
-                    f"{EXPORT}, per public, and there is none"]
-    if not isinstance(d, dict) or not all(isinstance(v, dict) for v in d.values()):
-        return {}, [f"{EXPORT} must map each public's name to its classification: {', '.join(EXPORT_KEYS)}"]
+    entries = d.get("exports") if isinstance(d, dict) and set(d) == {"exports"} else None
+    if not isinstance(entries, dict) or not entries or not all(isinstance(v, dict) for v in entries.values()):
+        return {}, [f"{EXPORT} holds one key, `exports`, mapping each export's name to its entry "
+                    f"({', '.join(EXPORT_KEYS)}); a repo that exports to none has no such file"]
     strs = lambda v: isinstance(v, list) and all(isinstance(x, str) and x for x in v)
+    word = lambda v: isinstance(v, str) and bool(v.strip())
+    known = dict(walk_systems(systems_board(systems_raw).get("systems")))
     out, bad = {}, []
-    for name, c in d.items():
-        at = f"{EXPORT}: {name}"
+    for name, c in entries.items():
+        at, was = f"{EXPORT}: {name}", len(bad)
         bad += [f"{at}: `{k}` is not read; the keys are {', '.join(EXPORT_KEYS)}" for k in c if k not in EXPORT_KEYS]
-        bad += [f"{at}: `{k}` must be a list of globs" for k in ("public", "private") if not strs(c.get(k, []))]
-        allow = c.get("allow", {})
-        if not (isinstance(allow, dict) and all(strs(v) for v in allow.values())):
+        target, seen, root, systems, paths, private, allow, check, forbid = (c.get(k) for k in EXPORT_KEYS)
+        if not word(target):
+            bad.append(f"{at}: `target` is the receiving repo's name in `jig repos`")
+        if seen not in VISIBILITIES:
+            bad.append(f"{at}: `visibility` must be public or private, whichever its target is")
+        bad += [f"{at}: `{k}` must be a list of {what}" for k, what in (
+            ("systems", "system names"), ("paths", "globs"), ("private", "globs"), ("forbid_patterns", "regular expressions"))
+            if k in c and not strs(c[k])]
+        if "allow" in c and not (isinstance(allow, dict) and all(strs(v) for v in allow.values())):
             bad.append(f"{at}: `allow` maps a path glob to the kinds of find that path may hold, as a list")
-            allow = {}
-        bad += [f"{at}: allow {g}: {k} is no kind of find; the kinds are {', '.join(FIND_KINDS)}"
-                for g, ks in allow.items() for k in ks if k not in FIND_KINDS]
-        if "check" in c and not (isinstance(c["check"], str) and c["check"].strip()):
-            bad.append(f"{at}: `check` is the command that builds and tests the public, as one string")
-        top = c.get("root", "")
-        if "root" in c and not (isinstance(top, str) and re.fullmatch(r"[^/\\]+(/[^/\\]+)*/?", top)
-                                and not {".", ".."} & set(top.split("/"))):
+        elif allow:
+            bad += [f"{at}: allow {g}: {k} is no kind of find; the kinds are {', '.join(FIND_KINDS)}"
+                    for g, ks in allow.items() for k in ks if k not in FIND_KINDS]
+        if "standalone_check" in c and not word(check):
+            bad.append(f"{at}: `standalone_check` is the command that builds and tests the export, as one string")
+        if "root" in c and not (isinstance(root, str) and re.fullmatch(r"[^/\\]+(/[^/\\]+)*/?", root)
+                                and not {".", ".."} & set(root.split("/"))):
             bad.append(f"{at}: `root` is a folder of this repo, as a path from its top")
-            top = ""
-        out[name] = {"root": top.rstrip("/"), "public": c.get("public") or [], "private": c.get("private") or [],
-                     "allow": allow, "check": c.get("check") or ""}
-    tops = [(n, c["root"]) for n, c in out.items() if c["root"]]
-    bad += [f"{EXPORT}: the `root` folders of {a} ({x}) and {b} ({y}) are the same or one inside the other: "
-            "each public's is its own"
-            for i, (a, x) in enumerate(tops) for b, y in tops[i + 1:]
-            if f"{x}/".startswith(f"{y}/") or f"{y}/".startswith(f"{x}/")]
+        if len(bad) > was:
+            continue
+        bad += [f"{at}: `systems` names {s}, which {SYSTEMS} doesn't hold" for s in systems or [] if s not in known]
+        for i, p in enumerate(forbid or []):
+            try:
+                re.compile(p)
+            except re.error as e:
+                bad.append(f"{at}: `forbid_patterns` [{i}] is no regular expression: {e.msg}")
+        taken = [g for s in systems or [] if s in known for g in (*(known[s].get("code") or []), known[s].get("page")) if g]
+        out[name] = Entry(name, target, seen, (root or "").rstrip("/"), tuple(dict.fromkeys([*(paths or []), *taken])),
+                          tuple(private or []), allow or {}, check or "", tuple(forbid or []))
+    pairs = list(itertools.combinations(out.values(), 2))
+    bad += [f"{EXPORT}: the `root` folders of {a.name} ({a.root}) and {b.name} ({b.root}) are the same or one inside "
+            "the other: each export's is its own"
+            for a, b in pairs if a.root and b.root
+            and (f"{a.root}/".startswith(f"{b.root}/") or f"{b.root}/".startswith(f"{a.root}/"))]
+    bad += [f"{EXPORT}: {a.name} and {b.name} have one `target`, {a.target}: an export replaces what the other wrote"
+            for a, b in pairs if name_in(a.target, {b.target})]
     return ({}, bad) if bad else (out, [])
 
 
-def spec_for(specs: dict[str, dict], public: str) -> dict | None:
-    """PUBLIC's classification in export.json, by its name or an alias; None when it has none,
-    which is refused, never defaulted."""
-    return next((c for n, c in specs.items() if name_in(n, {public}) or name_in(public, {n})), None)
-
-
 def is_jig_path(path: str) -> bool:
-    return path == DIR or path.startswith(DIR + "/")
+    return f"{path}/".casefold().startswith(DIR + "/")
 
 
-def public_path(path: str, spec: dict) -> str | None:
-    """Where a public holds the private repo's PATH: below its `root`, or None for a file outside it."""
-    top = spec["root"] and spec["root"] + "/"
+def target_path(path: str, e: Entry) -> str | None:
+    """Where E's target holds this repo's PATH: below its `root`, or None for a file outside it."""
+    top = e.root and e.root + "/"
     return path[len(top):] if path.startswith(top) else None
 
 
-def classification(files: list[str], spec: dict, at: str = EXPORT) -> list[str]:
-    """Why FILES, a private repo's tracked files, aren't each classified once in one public's
-    classification, AT. jig's own folder and every file outside `root` are private whatever the
-    lists say, and the public's AGENTS.md is the export's to write."""
-    pub, priv = spec["public"], spec["private"]
-    agents = f"{spec['root']}/AGENTS.md" if spec["root"] else "AGENTS.md"
-    out, neither, both, jig_pub = [], [], [], {}
+def classification(files: list[str], e: Entry) -> list[str]:
+    """Why FILES, this repo's tracked files, aren't each selected or kept out once by E. jig's own
+    folder and every file outside `root` are private whatever its lists say, and the target's
+    AGENTS.md is never this repo's."""
+    at = f"{EXPORT}: {e.name}"
+    agents = f"{e.root}/AGENTS.md" if e.root else "AGENTS.md"
+    out, neither, both, taken = [], [], [], []
+    jig_taken: dict[str, list[str]] = {}
+    outside: dict[str, list[str]] = {}
     for f in files:
-        if (to := public_path(f, spec)) is None:
-            continue
-        globs = [g for g in pub if glob_re(g).match(f)]
-        if is_jig_path(f) or is_jig_path(to):
+        globs = [g for g in e.paths if glob_re(g).match(f)]
+        if (to := target_path(f, e)) is None:
             for g in globs:
-                jig_pub.setdefault(g, []).append(f)
-        elif globs and matches(f, priv):
+                outside.setdefault(g, []).append(f)
+        elif is_jig_path(f) or is_jig_path(to):
+            for g in globs:
+                jig_taken.setdefault(g, []).append(f)
+        elif globs and matches(f, e.private):
             both.append(f)
-        elif not globs and not matches(f, priv):
+        elif globs and f.casefold() == agents.casefold():
+            taken.append(f)
+        elif not globs and not matches(f, e.private):
             neither.append(f)
-    # A root renamed or mistyped would make every file private, and the next export empty the public.
-    if spec["root"] and all(public_path(f, spec) is None for f in files):
-        out.append(f"{at}: `root` {spec['root']} holds no tracked file")
-    for g, fs in jig_pub.items():
-        out.append(f"{at}: public glob {g} matches {DIR}/, which is private whatever the lists say "
-                   f"({len(fs)} file{'s' if len(fs) > 1 else ''}, {fs[0]} first)")
-    if agents in files and matches(agents, pub):
-        out.append(f"{at}: {agents} is public, and the export writes the public's own: list it private")
-    if neither:
-        out.append(f"{len(neither)} tracked file{'s' if len(neither) > 1 else ''} in neither `public` nor "
-                   f"`private` of {at}: {', '.join(neither)}")
-    if both:
-        out.append(f"{len(both)} tracked file{'s' if len(both) > 1 else ''} in both `public` and `private` "
-                   f"of {EXPORT}: {', '.join(both)}")
+    # A root renamed or mistyped would make every file private, and the next export empty the target.
+    if e.root and all(target_path(f, e) is None for f in files):
+        out.append(f"{at}: `root` {e.root} holds no tracked file")
+    count = lambda fs: f"{len(fs)} file{'s' if len(fs) > 1 else ''}, {fs[0]} first"
+    out += [f"{at}: glob {g} reaches outside `root` {e.root} ({count(fs)})" for g, fs in outside.items()]
+    out += [f"{at}: glob {g} matches {DIR}/, which is private whatever the lists say ({count(fs)})"
+            for g, fs in jig_taken.items()]
+    out += [f"{at}: {f} is selected, and the target's is " + ("its own" if e.visibility == "private" else "the export's to write")
+            + ": list it private" for f in taken]
+    for fs, why in ((neither, "neither selected nor in `private`"), (both, "both selected and in `private`")):
+        if fs:
+            out.append(f"{len(fs)} tracked file{'s' if len(fs) > 1 else ''} {why} of {at}: {', '.join(fs)}")
     return out
 
 
-def classify_rules(staged: bool, publics: tuple[str, ...]) -> list[str]:
-    """A private repo's commit leaves every file it tracks classified once for each public it
-    exports to, and classifies no public it doesn't (rules-export.md)."""
-    specs, bad = export_spec(in_index(EXPORT, staged))
+def target_problem(e: Entry, loc: Path) -> str:
+    """Why E may not write the repo checked out at LOC, or ""."""
+    if loc.resolve() == main_root().resolve():
+        return f"{EXPORT}: {e.name}: `target` {e.target} is this repo"
+    theirs = links_of(config_of(trunk_show(loc, CONFIG) or "")).visibility or "public"
+    return "" if theirs == e.visibility else (
+        f"{EXPORT}: {e.name}: `visibility` is {e.visibility}, and its target {e.target} is {theirs}: "
+        + (f"{CONFIG} there says so" if trunk_show(loc, CONFIG) else f"a repo with no {CONFIG} counts as public"))
+
+
+def classify_rules(staged: bool, raw: str, visibility: str | None) -> list[str]:
+    """What a commit that leaves RAW as the export list may not hold (rules-export.md): the list by its
+    shape, each tracked file selected or kept out once by each entry, and each target as its entry says."""
+    out = [f"{EXPORT}: only a repo whose `visibility` is private exports"] if visibility != "private" else []
+    if in_index(OLD_EXPORT, staged):
+        out.append(f"this repo holds {EXPORT} and {OLD_EXPORT}: delete the second, which nothing reads")
+    entries, bad = export_spec(raw, in_index(SYSTEMS, staged))
     if bad:
-        return bad
+        return out + bad
     files = [f for f in git_raw("-c", "core.quotePath=false", "ls-files", "-z").split("\0") if f]
-    out = [f"{EXPORT}: {n} is no public this repo exports to ({', '.join(publics)}): remove it"
-           for n in specs if not any(name_in(n, {p}) or name_in(p, {n}) for p in publics)]
-    for p in publics:
-        spec = spec_for(specs, p)
-        out += ([f"{EXPORT} has no classification for {p}: add one under its name"] if spec is None
-                else classification(files, spec, f"{EXPORT}: {p}"))
+    for e in entries.values():
+        out += classification(files, e)
+        # A target not on this machine is judged by the export, which needs it here.
+        loc = target_loc(e.target)
+        out += filter(None, [target_problem(e, loc)] if loc and (loc / ".git").exists() else [])
     return out
 
 
-def public_entry(public: str) -> tuple[str, Path] | tuple[None, None]:
-    """A public's `jig repos` entry: its name and folder."""
-    found = repo_matches(public)
-    return (found[0], checkout_of(load_repos()[found[0]])) if len(found) == 1 else (None, None)
+def target_loc(target: str) -> Path | None:
+    """The folder of the one `jig repos` entry TARGET names."""
+    found = repo_matches(target)
+    return checkout_of(load_repos()[found[0]]) if len(found) == 1 else None
 
 
-def export_terms(root: Path, public: str) -> dict:
+def export_terms(root: Path, e: Entry) -> dict:
     """What an export is searched for: the two rules every commit is held to, asked from the
-    public's side, since the text becomes the public's; and a private key's header besides.
-    Nothing else. A public is in no family, whatever a config an older export left there says, so
-    the private repo is another repo there."""
-    _, path = public_entry(public)
-    terms = privacy_terms(path or root, {})
+    target's side, since the text becomes the target's; and a private key's header besides.
+    Nothing else. A public is in no family, whatever a config there says, so this repo is another
+    repo there; a private target's family is its config's."""
+    terms = privacy_terms(target_loc(e.target) or root, {} if e.visibility == "public" else None)
     return {**terms, "find": [*terms["find"], ("key", "[key]", KEY_HEADER)]}
 
 
-def export_tree(tag: str, spec: dict, at: str = EXPORT) -> tuple[dict[str, tuple[str, bytes]], list[str]]:
-    """A public's files as TAG makes them, {path in the public: (mode, bytes)}, and why they can't
-    be: each public file but jig's own and AGENTS.md, at its path below `root`, its private spans
-    cut from markdown, beside the export's AGENTS.md and a config that says only that it is public."""
-    rows = as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", tag)).split("\0")
+def export_tree(rev: str, e: Entry) -> tuple[dict[str, tuple[str, bytes]], list[Find]]:
+    """The files E gives its target as REV makes them, {path in the target: (mode, bytes)}, and why
+    they can't be: each selected file but jig's own and AGENTS.md, at its path below `root`, its
+    private spans cut from markdown; in a public, beside the export's AGENTS.md."""
+    rows = as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", rev)).split("\0")
     files, paths, problems = {}, [], []
     for row in filter(None, rows):
         meta, path = row.split("\t", 1)
         mode, kind, sha = meta.split()
         paths.append(path)
-        to = public_path(path, spec)
-        if kind != "blob" or to is None or is_jig_path(path) or is_jig_path(to) or to == "AGENTS.md" \
-                or not matches(path, spec["public"]):
+        to = target_path(path, e)
+        if kind != "blob" or to is None or is_jig_path(path) or is_jig_path(to) or to.casefold() == "agents.md" \
+                or not matches(path, e.paths):
             continue
         data = git_bytes("cat-file", "blob", sha)
         # A markdown file is read as text whatever bytes it holds: a NUL never makes it unscanned.
         if is_markdown(path):
             text, left = cut_private(as_text(data))
-            problems += [f"{path}:{n}: a private mark the export can't cut, or a comment naming private that isn't one: a "
-                         f"span opens with {MARKS[0]} and closes with {MARKS[1]}, in code or not; a doc that shows "
-                         "a mark writes it so it isn't one"
+            problems += [Find(path, n, "private mark", f"{path}:{n}: a private mark the export can't cut, or a comment "
+                              f"naming private that isn't one: a span opens with {MARKS[0]} and closes with {MARKS[1]}, "
+                              "in code or not; a doc that shows a mark writes it so it isn't one")
                          for n in left]
             data = as_bytes(text)
         elif b"\0" not in data[:8000] and (m := PRIVATE_LIKE.search(text := as_text(data))):
-            problems.append(f"{path}:{text[:m.start()].count(chr(10)) + 1}: a private mark outside markdown, where "
-                            "nothing cuts it: list the file private, or take the mark out")
+            n = text[:m.start()].count("\n") + 1
+            problems.append(Find(path, n, "private mark", f"{path}:{n}: a private mark outside markdown, where "
+                                 "nothing cuts it: list the file private, or take the mark out"))
         files[to] = (mode, data)
-    problems = classification(paths, spec, at) + problems
-    files["AGENTS.md"] = ("100644", PUBLIC_AGENTS.encode())
-    files[CONFIG] = ("100644", (json.dumps({"visibility": "public"}, indent=2) + "\n").encode())
+    problems = [Find(EXPORT, 0, "classification", said) for said in classification(paths, e)] + problems
+    if e.visibility == "public":
+        files["AGENTS.md"] = ("100644", PUBLIC_AGENTS.encode())
     return files, problems
 
 
@@ -15651,22 +15743,22 @@ def cut_private(text: str) -> tuple[str, list[int]]:
     return "".join(out), left
 
 
-def export_finds(files: dict, notes: list[tuple[str, str]], spec: dict, terms: dict) -> tuple[list[str], list[str]]:
+def export_finds(files: dict, notes: list[tuple[str, str]], e: Entry, terms: dict) -> tuple[list[Find], list[str]]:
     """Each find in the exported files' names and text and in the release's notes that `allow`
     doesn't exempt, and the binary files, which go out unscanned. A find and an `allow` glob name
-    the file as the private repo does, where it is fixed; the name searched is the public's."""
+    the file as this repo does, where it is fixed; the name searched is the target's."""
     finds, binary = [], []
-    top = f"{spec['root']}/" if spec.get("root") else ""
+    top = f"{e.root}/" if e.root else ""
 
-    def look(where: str, path: str, text: str) -> None:
+    def look(where: str, path: str, n: int, text: str) -> None:
         for a, b, kind, _ in privacy_spans(text, terms):
-            if not any(kind in ks and glob_re(g).match(path) for g, ks in spec["allow"].items()):
-                finds.append(f"{where}: {text[a:b]} ({kind})")
+            if not any(kind in ks and glob_re(g).match(path) for g, ks in e.allow.items()):
+                finds.append(Find(path, n, kind, f"{where}: {text[a:b]} ({kind})"))
     def whole_text(path: str, text: str) -> None:
         for n, line in enumerate(text.split("\n"), 1):
-            look(f"{path}:{n}", path, line)
+            look(f"{path}:{n}", path, n, line)
     for path, (_, data) in sorted(files.items()):
-        look(f"the file name {top}{path}", top + path, path)
+        look(f"the file name {top}{path}", top + path, 0, path)
         text = as_text(data) if is_markdown(path) else blob_text(data)[0]
         if text is None:
             binary.append(path)
@@ -15675,6 +15767,19 @@ def export_finds(files: dict, notes: list[tuple[str, str]], spec: dict, terms: d
     for path, text in notes:
         whole_text(path, text)
     return finds, binary
+
+
+def forbidden_finds(files: dict, e: Entry) -> list[Find]:
+    """Each line of the exported files' text that starts a match of one of E's `forbid_patterns`, by
+    the pattern's place in the list: neither the match nor the pattern is ever said."""
+    top, out = f"{e.root}/" if e.root else "", {}
+    for path, (_, data) in sorted(files.items()):
+        text = as_text(data) if is_markdown(path) else blob_text(data)[0]
+        for i, p in enumerate(e.forbid if text else ()):
+            for m in re.finditer(p, text, re.M):
+                n, rule = text.count("\n", 0, m.start()) + 1, f"forbid_patterns[{i}]"
+                out[path, n, i] = Find(top + path, n, rule, f"{top}{path}:{n}: {rule}")
+    return list(out.values())
 
 
 def write_tree(dest: Path, files: dict) -> None:
@@ -15689,43 +15794,110 @@ def write_tree(dest: Path, files: dict) -> None:
             f.chmod(f.stat().st_mode | 0o111)
 
 
-def export_build(files: dict, check: str) -> tuple[int, str]:
+def export_build(files: dict, check: str, queued: bool = False) -> tuple[int, str]:
     """Run CHECK in a bare copy of the exported tree, in a folder outside both checkouts and in
-    no repo, so a public that needs a private file fails to build."""
+    no repo, so an export that needs a private file fails to build; QUEUED, through `jig queue`."""
     tmp = Path(tempfile.mkdtemp(prefix="jig-export-"))
     try:
         tree = tmp / "public"
         tree.mkdir()
         write_tree(tree, files)
-        p = subprocess.run(check, shell=True, cwd=tree, capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", env=plain_env(GIT_CEILING_DIRECTORIES=str(tmp)))
+        env = plain_env(GIT_CEILING_DIRECTORIES=str(tmp))
+        said = {"capture_output": True, "text": True, "encoding": "utf-8", "errors": "replace", "env": env}
+        if queued:
+            # The queue runs in a repo, so what it runs steps into the copy itself.
+            step = "import subprocess, sys; sys.exit(subprocess.run(sys.argv[1], shell=True, cwd=sys.argv[2]).returncode)"
+            p = subprocess.run([sys.executable, str(Path(__file__).resolve()), "queue", "--", sys.executable, "-c", step,
+                                check, str(tree)], cwd=main_root(), **said)
+        else:
+            p = subprocess.run(check, shell=True, cwd=tree, **said)
         return p.returncode, p.stdout + p.stderr
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def export_setup(root: Path, public: str | None) -> tuple["Board", str, str, Path]:
-    """A private repo's board, the public it exports to (PUBLIC, or the only one), its `jig repos`
-    name, and the public clone's folder; dies otherwise."""
+def passes_log() -> Path:
+    """Where each pass of a standalone check is recorded, by the hash of what it ran on: shared by
+    every worktree, never committed."""
+    return git_common() / "jig" / "exports.log"
+
+
+def inputs_hash(files: dict, check: str) -> str:
+    rows = [[path, mode, hashlib.sha256(data).hexdigest()] for path, (mode, data) in sorted(files.items())]
+    return hashlib.sha256(json.dumps([check, rows]).encode()).hexdigest()
+
+
+def record_pass(files: dict, e: Entry, commit: str) -> None:
+    log = passes_log()
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a", encoding="utf-8", newline="\n") as f:
+        f.write(f"{inputs_hash(files, e.check)}\t{commit}\n")
+
+
+def gate_exports(where: Path) -> int:
+    """The gate's half for a repo that exports: each entry's standalone check on the checkout at WHERE,
+    a job with trunk merged in, unless what it runs on has passed before. 1 when one can't pass."""
+    head = git("rev-parse", "HEAD", cwd=str(where))
+    if not (raw := show_at(head, EXPORT)):
+        return 0
+    entries, bad = export_spec(raw, show_at(head, SYSTEMS))
+    log = passes_log()
+    passed = dict(l.split("\t") for l in read_text(log).splitlines()) if log.exists() else {}
+    for e in entries.values():
+        files, problems = export_tree(head, e)
+        # Before the check runs, as in the export: a failing check's output could print the line.
+        problems += forbidden_finds(files, e)
+        bad += [f"the export {e.name}: {p.said}" for p in problems]
+        if problems:
+            continue
+        if not e.check:
+            print(f"export {e.name}: no standalone_check to run")
+            continue
+        if was := passed.get(inputs_hash(files, e.check)):
+            print(f"export {e.name}: unchanged since {was[:12]}, its standalone_check not run")
+            continue
+        rc, said = export_build(files, e.check, queued=True)
+        if rc:
+            print(said.rstrip()[-4000:], file=sys.stderr)
+            bad.append(f"`{e.check}` exited {rc} in a bare copy of the export: {e.name} doesn't build on its own")
+        else:
+            record_pass(files, e, head)
+            print(f"export {e.name}: its standalone_check passed")
+    for b in bad:
+        print(f"refused: {b}", file=sys.stderr)
+    return int(bool(bad))
+
+
+def exports_here(root: Path) -> tuple["Board", list[Target]]:
+    """This repo's board and the entries of trunk's export list; dies where nothing may leave it."""
     board = Board.load(root)
-    if unmoved := unmoved_family(board.data):
-        die(f"refused: {unmoved}", 2)
-    publics = links_of(board.data).exports
-    if not publics:
-        die(f"this repo exports to no public: {CONFIG} on {board.trunk} says visibility "
-            f"{links_of(board.data).visibility or 'unset'} and lists none (rules-export.md)", 2)
-    if public is None and len(publics) > 1:
-        die(f"this repo exports to {', '.join(publics)}: name the one, `jig export <public> [<tag>]`", 2)
-    want = public or publics[0]
-    pub = next((p for p in publics if name_in(p, {want}) or name_in(want, {p})), None)
-    if pub is None:
-        die(f"{want} is no public this repo exports to: {', '.join(publics)}", 2)
-    name, loc = public_entry(pub)
+    if why := shut_in(board.data):
+        die(f"refused: {why}", 2)
+    return board, export_targets(show_at(board.trunk, EXPORT))
+
+
+def pick_export(entries: list[Target], word: str | None, trunk: str) -> Target:
+    """The entry WORD names, by its name or its target's, or the only one; dies otherwise."""
+    if not entries:
+        die(f"this repo exports to nothing: {EXPORT} on {trunk} has no entry jig can read (rules-export.md)", 2)
+    names = ", ".join(t.name for t in entries)
+    if word is None and len(entries) > 1:
+        die(f"this repo exports to {names}: name the one, `jig export <export> [<tag>]`", 2)
+    if word is None:
+        return entries[0]
+    found = next((t for t in entries if t.name == word), None) or next(
+        (t for t in entries if name_in(word, {t.name, t.target})), None)
+    if found is None:
+        die(f"{word} is no export of this repo: {names}", 2)
+    return found
+
+
+def export_loc(t: Target) -> tuple[Path | None, str]:
+    """The checkout an export to T writes, or why there is none."""
+    loc = target_loc(t.target)
     if not loc:
-        die(f"`jig repos` lists no one repo for {pub}: `jig repos add {pub} <folder of the public clone>`", 2)
-    if not (loc / ".git").exists():
-        die(f"{loc} is no git clone: clone the public there, then export", 2)
-    return board, name, pub, loc
+        return None, f"`jig repos` lists no one repo for {t.target}: `jig repos add {shell_word(t.target)} <its folder>`"
+    return (loc, "") if (loc / ".git").exists() else (None, f"{loc} is no git clone: clone {t.target} there, then export")
 
 
 def release_tags(cwd=None) -> list[str]:
@@ -15733,28 +15905,36 @@ def release_tags(cwd=None) -> list[str]:
     return [t for t in git("tag", "--list", cwd=cwd).splitlines() if pat.match(t)]
 
 
-def export_of(root: Path, tag: str, public: str) -> tuple[dict, dict, list[str]]:
-    """TAG's classification for PUBLIC and its tree, and every reason it can't be exported as it stands."""
+def export_of(tag: str, t: Target, loc: Path) -> tuple[Entry | None, dict, list[Find]]:
+    """TAG's entry for T and the files it gives the checkout at LOC, and every reason it can't be
+    exported as it stands."""
+    refused = lambda whys, rule: [Find(EXPORT, 0, rule, w) for w in whys]
     if not git("rev-parse", "-q", "--verify", f"refs/tags/{tag}"):
-        die(f"no tag {tag} here", 2)
-    specs, bad = export_spec(show_at(tag, EXPORT))
+        return None, {}, [Find("", 0, "tag", f"no tag {tag} here")]
+    if not (raw := show_at(tag, EXPORT)):
+        return None, {}, refused([f"{tag} holds no {EXPORT}"], "classification")
+    entries, bad = export_spec(raw, show_at(tag, SYSTEMS))
+    if show_at(tag, OLD_EXPORT):
+        bad.append(f"{tag} holds {EXPORT} and {OLD_EXPORT}: delete the second, which nothing reads")
     if bad:
-        return {}, {}, bad
-    spec = spec_for(specs, public)
-    if spec is None:
-        return {}, {}, [f"{EXPORT} at {tag} has no classification for {public}"]
-    files, problems = export_tree(tag, spec, f"{EXPORT}: {public}")
-    return spec, files, problems
+        return None, {}, refused(bad, "classification")
+    if not (e := entries.get(t.name)):
+        return None, {}, refused([f"{EXPORT} at {tag} has no entry {t.name}"], "classification")
+    if not name_in(e.target, {t.target}):
+        return None, {}, refused([f"{t.name} writes {e.target} at {tag}, and {t.target} on trunk"], "target")
+    if why := target_problem(e, loc):
+        return None, {}, refused([why], "visibility")
+    files, problems = export_tree(tag, e)
+    return e, files, problems
 
 
-def tree_at(loc: Path, ref: str) -> dict[str, tuple[str, bytes]]:
-    """The files the public's clone LOC holds at REF, as export_tree gives a public's."""
+def tree_at(loc: Path, ref: str, e: Entry) -> dict[str, tuple[str, bytes]]:
+    """The files the checkout LOC holds at REF, as export_tree gives them, but the target's own."""
     out = {}
     for row in as_text(git_bytes("-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--full-tree", ref,
                                  cwd=loc)).split("\0"):
-        if row:
-            meta, path = row.split("\t", 1)
-            mode, _, sha = meta.split()
+        if row and not e.own(path := row.split("\t", 1)[1]):
+            mode, _, sha = row.split("\t", 1)[0].split()
             out[path] = (mode, git_bytes("cat-file", "blob", sha, cwd=loc))
     return out
 
@@ -15768,37 +15948,36 @@ def last_export(loc: Path, tag: str) -> str:
 def cmd_export(root: Path, args) -> int:
     root = main_root()
     words = list(args.words or [])
+    if args.json and not args.check:
+        die("usage: jig export --check --json [<export>] [<tag>]", 2)
     if len(words) > 2:
-        die("jig export [<public>] [<tag>]: at most a public and a tag", 2)
+        die("jig export [<export>] [<tag>]: at most an export and a tag", 2)
     tag = next((w for w in words if re.match(TAG_PATTERN, w)), None)
     rest = [w for w in words if w != tag]
-    public = rest[0] if rest else None
     if len(rest) > 1:
-        die(f"jig export [<public>] [<tag>]: {rest[1]} is no release tag", 2)
-    if args.check:
-        publics = links_of(Board.load(root).data).exports
-        worst, tags = 0, set()
-        if public is not None or len(publics) < 2:
-            worst, at = export_check(root, public, tag)
-            tags.add(at)
-        elif not tag:
-            die(f"this repo exports to {', '.join(publics)}: name the tag, `jig export --check <tag>`", 2)
-        else:
-            # Every public is checked and reported, one stopping short (no folder, no tag) included.
-            for p in publics:
-                print(f"{p}:", flush=True)
-                try:
-                    code, at = export_check(root, p, tag)
-                    tags.add(at)
-                except SystemExit as stop:
-                    code = stop.code if isinstance(stop.code, int) else 1
-                worst = max(worst, code)
-        # The publisher's last step passing is the record that ends its checkout: after the last
-        # public, since this may run from inside it.
-        for at in tags if not worst else ():
-            end_publish(at)
-        return worst
-    return export_write(root, public, tag)
+        die(f"jig export [<export>] [<tag>]: {rest[1]} is no release tag", 2)
+    word = rest[0] if rest else None
+    board, entries = exports_here(root)
+    if not args.check:
+        return export_write(root, board, pick_export(entries, word, board.trunk), tag)
+    if args.json:
+        return check_json(root, board, [pick_export(entries, word, board.trunk)] if word else entries, tag)
+    picked = entries if word is None and len(entries) > 1 else [pick_export(entries, word, board.trunk)]
+    if len(picked) > 1 and not tag:
+        die(f"this repo exports to {', '.join(t.name for t in picked)}: name the tag, `jig export --check <tag>`", 2)
+    worst, tags = 0, set()
+    # Every export is checked and reported, one stopping short (no folder, no tag) included.
+    for t in picked:
+        if len(picked) > 1:
+            print(f"{t.name}:", flush=True)
+        code, at = export_check(t, tag)
+        tags.add(at)
+        worst = max(worst, code)
+    # The publisher's last step passing is the record that ends its checkout: after the last
+    # export, since this may run from inside it.
+    for at in tags if not worst else ():
+        end_publish(at)
+    return worst
 
 
 def end_publish(tag: str) -> None:
@@ -15811,10 +15990,72 @@ def end_publish(tag: str) -> None:
         die(f"{tag} checked, but {problem}")
 
 
-def export_write(root: Path, public: str | None, tag: str | None) -> int:
-    """Build a public from a release tag, scan it, build it, and commit it in the public clone,
-    tagged; never push (rules-export.md, The export)."""
-    board, name, pub, loc = export_setup(root, public)
+def release_notes_at(board: "Board", tag: str) -> list[tuple[str, str]]:
+    rel = ((board.data.get("release") or {}).get("notes") or RELEASE_NOTES).replace("{version}", tag.lstrip("v"))
+    return [(rel, as_text(raw))] if (raw := show_blob(tag, rel)) else []
+
+
+def tracked_at(loc: Path) -> list[str]:
+    return [f for f in git_raw("-c", "core.quotePath=false", "ls-files", "-z", cwd=loc).split("\0") if f]
+
+
+def untracked_under(loc: Path, files: dict) -> list[str]:
+    """What the checkout LOC holds and doesn't track where FILES would go, at a path, above it or, where
+    it is a folder, in it: git ignores it there, so its status is silent. Case is ignored, since a disk may."""
+    known = {f.casefold() for f in tracked_at(loc)}
+    held = lambda p: p.casefold() not in known and ((loc / p).is_file() or (loc / p).is_symlink())
+    out = {p for f in files for p in (f, *(up.as_posix() for up in PurePosixPath(f).parents)) if held(p)}
+    for f in files:
+        if (loc / f).is_dir() and not (loc / f).is_symlink():
+            out |= {p for x in (loc / f).rglob("*") if held(p := x.relative_to(loc).as_posix())}
+            out |= set() if any(p.startswith(f"{f.casefold()}/") for p in known | {o.casefold() for o in out}) else {f}
+    return sorted(out)
+
+
+def replace_tree(loc: Path, files: dict, e: Entry) -> list[str]:
+    """Put FILES in the checkout LOC in place of every tracked file that isn't the target's own, with
+    the folders that empties, and return each path taken away."""
+    was = [f for f in tracked_at(loc) if not e.own(f)]
+    for f in was:
+        (loc / f).unlink(missing_ok=True)
+        for up in (loc / f).parents:
+            if up == loc or not up.is_dir() or any(up.iterdir()):
+                break
+            up.rmdir()
+    write_tree(loc, files)
+    return [f for f in was if f not in files]
+
+
+def own_hooks(loc: Path) -> tuple[Path, list[Path]]:
+    """The folder of the hooks the checkout LOC runs, and each it runs there but jig's: in place of one
+    jig wrote, the repo's own that jig's would run first."""
+    folder = Path(git("rev-parse", "--path-format=absolute", "--git-path", "hooks", cwd=str(loc)))
+    out = []
+    for h in sorted(folder.iterdir()) if folder.is_dir() else []:
+        if h.is_file() and os.access(h, os.X_OK) and not h.name.endswith((".sample", ".local")):
+            if any(m in read_text(h, errors="replace") for m in HOOK_MARKERS):
+                h = h.with_name(f"{h.name}.local")
+            out += [h] if os.access(h, os.X_OK) else []
+    return folder, out
+
+
+def hooks_in_the_way(loc: Path) -> str:
+    """The folder of LOC's own hooks where it is among the checkout's files, else "": the export takes
+    those away before a hook runs, and a copy elsewhere wouldn't find what the hook reads beside it."""
+    folder, own = own_hooks(loc)
+    folder, top, kept = (p.resolve() for p in (folder, loc, Path(
+        git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=str(loc)))))
+    if not own or not folder.is_relative_to(top) or folder.is_relative_to(kept):
+        return ""
+    return folder.relative_to(top).as_posix()
+
+
+def export_write(root: Path, board: "Board", t: Target, tag: str | None) -> int:
+    """Build a target's files from a release tag, scan them, build them, and commit them in its
+    checkout, tagged; never push (rules-export.md, The export)."""
+    loc, why = export_loc(t)
+    if not loc:
+        die(why, 2)
     tag = tag or latest_tag(release_tags())
     if not tag:
         die("no release tag to export: `jig release` makes one", 2)
@@ -15822,51 +16063,84 @@ def export_write(root: Path, public: str | None, tag: str | None) -> int:
     if not ident:
         die(f"no {identity_file().as_posix()}: the export commits under the GitHub name and no-reply address "
             "`jig privacy identity --apply` saves", 2)
-    spec, files, problems = export_of(root, tag, pub)
-    if not problems and not spec["check"]:
-        problems.append(f"{EXPORT}: {pub} has no `check`: the command that builds and tests the public")
+    e, files, found = export_of(tag, t, loc)
+    problems = [p.said for p in found]
+    if e and not problems and not e.check:
+        problems.append(f"{EXPORT}: {t.name} has no `standalone_check`: the command that builds and tests the export")
     if git("status", "--porcelain", cwd=str(loc)):
         problems.append(f"{loc} has changes of its own: the export replaces every tracked file there")
+    if e and e.visibility == "private" and git("branch", "--show-current", cwd=str(loc)) != Board.trunk_name(loc):
+        problems.append(f"{loc} isn't on its trunk, {Board.trunk_name(loc)}: the export commits there")
+    if e and e.visibility == "private" and (folder := hooks_in_the_way(loc)):
+        problems.append(f"{loc} keeps its git hooks in {folder}, among the files the export replaces, so they couldn't "
+                        "judge it: move them to its .git/hooks, or unset core.hooksPath there")
+    if hidden := untracked_under(loc, files):
+        problems.append(f"{loc} holds {hidden[0]}, which it doesn't track, where the export writes: move it away")
     if git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", cwd=str(loc)):
-        problems.append(f"{loc} already has {tag}: `jig export --check {pub} {tag}` compares it")
+        problems.append(f"{loc} already has {tag}: `jig export --check {shell_word(t.name)} {tag}` compares it")
     if problems:
         for p in problems:
             print(f"refused: {p}", file=sys.stderr)
         print("Nothing is written.", file=sys.stderr)
         return 2
     # HEAD too: a commit made by hand since the last export is still replaced.
-    if (last := last_export(loc, tag)) and all(tree_at(loc, ref) == files for ref in (f"refs/tags/{last}", "HEAD")):
-        print(f"{pub} is unchanged since {last}: {tag} gives it no commit and no tag.")
+    if (last := last_export(loc, tag)) and all(tree_at(loc, ref, e) == files for ref in (f"refs/tags/{last}", "HEAD")):
+        print(f"{t.name} is unchanged since {last}: {tag} gives it no commit and no tag.")
         return 0
-    notes_rel = ((board.data.get("release") or {}).get("notes") or RELEASE_NOTES).replace("{version}", tag.lstrip("v"))
-    notes = [(notes_rel, as_text(raw))] if (raw := show_blob(tag, notes_rel)) else []
-    finds, binary = export_finds(files, notes, spec, export_terms(root, pub))
-    if finds:
-        print(f"refused: the export of {tag} holds what isn't for {pub}, and nothing is written:", file=sys.stderr)
-        for f in finds:
-            print(f"  {f}", file=sys.stderr)
-        print(f"Cut it from the private repo (a private span, or the file listed private), or exempt "
-              f"the path from that kind of find in {EXPORT}'s `allow` for {pub}, then release again.", file=sys.stderr)
+    if hits := forbidden_finds(files, e):
+        # Alone, before the scan and the check: either could print the line it is on.
+        print(f"refused: the export of {tag} to {t.name} matches its `forbid_patterns` in {EXPORT}, and nothing is "
+              "written:", file=sys.stderr)
+        for f in hits:
+            print(f"  {f.said}", file=sys.stderr)
         return 2
-    rc, said = export_build(files, spec["check"])
+    finds, binary = export_finds(files, release_notes_at(board, tag), e, export_terms(root, e))
+    if finds:
+        print(f"refused: the export of {tag} holds what isn't for {t.name}, and nothing is written:", file=sys.stderr)
+        for f in finds:
+            print(f"  {f.said}", file=sys.stderr)
+        print(f"Cut it from the private repo (a private span, or the file listed private), or exempt "
+              f"the path from that kind of find in {EXPORT}'s `allow` for {t.name}, then release again.", file=sys.stderr)
+        return 2
+    rc, said = export_build(files, e.check)
     if rc:
         print(said.rstrip()[-4000:], file=sys.stderr)
-        print(f"refused: `{spec['check']}` exited {rc} in a bare copy of the export of {tag}: {pub} "
+        print(f"refused: `{e.check}` exited {rc} in a bare copy of the export of {tag}: {t.name} "
               "doesn't build on its own. Nothing is written.", file=sys.stderr)
         return 2
-    for f in [f for f in git_raw("-c", "core.quotePath=false", "ls-files", "-z", cwd=loc).split("\0") if f]:
-        (loc / f).unlink(missing_ok=True)
-    write_tree(loc, files)
+    record_pass(files, e, git("rev-parse", f"{tag}^{{commit}}"))
+    head = git("rev-parse", "-q", "--verify", "HEAD", cwd=str(loc))
     who = {"GIT_AUTHOR_NAME": ident["name"], "GIT_AUTHOR_EMAIL": ident["email"],
            "GIT_COMMITTER_NAME": ident["name"], "GIT_COMMITTER_EMAIL": ident["email"]}
     env = plain_env(**who)
     # Unsigned: a signature made with the owner's own key can carry their real address.
     unsigned = ["-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false"]
-    for cmd in (["git", "add", "-A"], ["git", *unsigned, "commit", "-q", "--allow-empty", "-m", f"release {tag}"],
-                ["git", *unsigned, "tag", "-a", tag, "-m", tag]):
-        p = subprocess.run(cmd, cwd=loc, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if p.returncode:
-            die(f"{' '.join(cmd[:2])} in {loc}: {p.stderr.strip()}", 2)
+    with tempfile.TemporaryDirectory(prefix="jig-hooks-") as tmp:
+        hooks = []
+        if e.visibility == "private":
+            # jig's checks there hold that repo's own work to its map and records, which the export may
+            # not change to suit them, so they alone are skipped (rules-export.md, A private target).
+            for h in own_hooks(loc)[1]:
+                wrapper = Path(tmp) / h.name.removesuffix(".local")
+                write_text(wrapper, f"#!/bin/sh\nexec {shlex.quote(h.as_posix())} \"$@\"\n")
+                wrapper.chmod(0o755)
+            hooks = ["-c", f"core.hooksPath={Path(tmp).as_posix()}"]
+        # Staged by name: with the target's .gitignore replaced, `git add -A` could take in files it hid.
+        # What goes is taken out first, or a name changed only in case would stay beside the new one.
+        index = {"--force-remove": replace_tree(loc, files, e), "--add": sorted(files)}
+        for cmd in (["git", "update-index", "--force-remove", "-z", "--stdin"],
+                    ["git", "update-index", "--add", "--replace", "-z", "--stdin"],
+                    ["git", *unsigned, *hooks, "commit", "-q", "--allow-empty", "-m", f"release {tag}"],
+                    ["git", *unsigned, "tag", "-a", tag, "-m", tag]):
+            p = subprocess.run(cmd, cwd=loc, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               input="".join(f"{f}\0" for f in index.get(cmd[2], ())))
+            if p.returncode:
+                # A hook of the target's own may refuse either: it had no changes, so its last commit is how it was.
+                if not head:
+                    git("update-ref", "-d", "HEAD", cwd=str(loc))
+                git("reset", "-q", "--hard", *([head] if head else []), cwd=str(loc))
+                step = "tag" if "tag" in cmd else "commit"
+                die(f"refused: git {step} in {loc}: {p.stderr.strip()}\nNothing is written.", 2)
     print(f"exported {tag} to {loc} as {git('rev-parse', '--short=12', 'HEAD', cwd=str(loc))}, tagged {tag}, "
           f"under {ident['name']} <{ident['email']}>; nothing is pushed.")
     print(git("show", "--stat", "--format=", "HEAD", cwd=str(loc)))
@@ -15877,32 +16151,69 @@ def export_write(root: Path, public: str | None, tag: str | None) -> int:
     return 0
 
 
-def export_check(root: Path, public: str | None, tag: str | None) -> tuple[int, str]:
-    """(0, the tag) only when the public clone's commit at the tag is the export of the private tag,
-    or it has no such tag because the release left its files as they were."""
-    _, _, pub, loc = export_setup(root, public)
-    tag = tag or latest_tag(release_tags(cwd=str(loc)))
-    if not tag:
-        die(f"{loc} has no release tag yet: `jig export {pub}` writes one", 2)
-    _, files, problems = export_of(root, tag, pub)
-    if problems:
-        for p in problems:
-            print(f"refused: {p}", file=sys.stderr)
-        return 2, tag
+def compared(t: Target, tag: str, loc: Path) -> tuple[Entry | None, dict, list[Find], str]:
+    """TAG's entry for T and its files, how the checkout at LOC differs from them, and the older tag
+    that already holds them, where the release left them as they were and so wrote no tag."""
+    e, files, finds = export_of(tag, t, loc)
+    if finds:
+        return e, files, finds, ""
     if not git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", cwd=str(loc)):
-        if (last := last_export(loc, tag)) and tree_at(loc, f"refs/tags/{last}") == files:
-            print(f"{loc} has no {tag}, and needs none: it is unchanged since {last}")
-            return 0, tag
-        print(f"{loc} has no {tag}: not exported yet")
-        return 1, tag
-    there = tree_at(loc, f"refs/tags/{tag}")
-    differ = sorted(p for p in set(files) | set(there) if files.get(p) != there.get(p))
-    for p in differ:
-        why = "only in the public" if p not in files else "not in the public" if p not in there else "differs"
-        print(f"  {p}: {why}")
-    print(f"{loc} at {tag} " + (f"differs from the export of {tag} in {len(differ)} file{'s' if len(differ) > 1 else ''}"
-                                if differ else f"is the export of {tag}, file for file"))
-    return int(bool(differ)), tag
+        if (last := last_export(loc, tag)) and tree_at(loc, f"refs/tags/{last}", e) == files:
+            return e, files, [], last
+        return e, files, [Find("", 0, "not exported", f"{loc} has no {tag}: not exported yet")], ""
+    there = tree_at(loc, f"refs/tags/{tag}", e)
+    for p in sorted(p for p in set(files) | set(there) if files.get(p) != there.get(p)):
+        rule = "only in the target" if p not in files else "not in the target" if p not in there else "differs"
+        finds.append(Find(p, 0, rule, f"{p}: {rule}"))
+    return e, files, finds, ""
+
+
+def export_check(t: Target, tag: str | None) -> tuple[int, str]:
+    """(0, the tag) only when the target's commit at the tag is the export of this repo's tag, or it
+    has no such tag because the release left its files as they were."""
+    loc, why = export_loc(t)
+    tag = tag or (latest_tag(release_tags(cwd=str(loc))) if loc else "")
+    if not loc or not tag:
+        print(f"jig: {why or f'{loc} has no release tag yet: `jig export {shell_word(t.name)}` writes one'}", file=sys.stderr)
+        return 2, tag or ""
+    e, _, finds, last = compared(t, tag, loc)
+    if last:
+        print(f"{loc} has no {tag}, and needs none: it is unchanged since {last}")
+    elif any(f.rule not in COMPARED for f in finds):
+        for f in finds:
+            print(f"refused: {f.said}", file=sys.stderr)
+        return 2, tag
+    elif finds and finds[0].rule == "not exported":
+        print(finds[0].said)
+    else:
+        for f in finds:
+            print(f"  {f.said}")
+        print(f"{loc} at {tag} " + (f"differs from the export of {tag} in {len(finds)} file{'s' if len(finds) > 1 else ''}"
+                                    if finds else f"is the export of {tag}, file for file"))
+    return int(bool(finds)), tag
+
+
+def check_json(root: Path, board: "Board", entries: list[Target], tag: str | None) -> int:
+    """`--check --json`: each entry of ENTRIES at TAG (this repo's newest), its target compared and
+    its files searched, as other tools read it. It only reads, and no find's text is in it."""
+    tag, out = tag or latest_tag(release_tags()), []
+    # A list trunk can't be read from has no entry to report, and never reads as no exports.
+    raw = show_at(board.trunk, EXPORT)
+    if raw and (bad := export_spec(raw, show_at(board.trunk, SYSTEMS))[1]):
+        die(f"refused: {'; '.join(bad)}", 2)
+    for t in entries:
+        loc, why = export_loc(t)
+        if not loc or not tag:
+            finds = [Find("", 0, "tag" if loc else "target", why)]
+        else:
+            e, files, finds, _ = compared(t, tag, loc)
+            if e:
+                finds = [*finds, *forbidden_finds(files, e),
+                         *export_finds(files, release_notes_at(board, tag), e, export_terms(root, e))[0]]
+        out.append({"name": t.name, "visibility": t.visibility, "target": t.target, "ok": not finds,
+                    "findings": [{"file": f.file, "line": f.line, "rule": f.rule} for f in finds]})
+    print(json.dumps({"exports": out}, indent=2))
+    return int(not all(x["ok"] for x in out))
 
 
 # ---------------------------------------------------------------- rig/wave
@@ -18269,7 +18580,7 @@ def cmd_release(root: Path, args) -> int:
     para = None if meta else load_para(trunk)
     kind = "metarepo" if meta else "pararepo" if para else "repo"
     print(f"jig release: {board.data.get('name') or root.name} ({kind})")
-    if unmoved := unmoved_family(board.data):
+    if unmoved := shut_in(board.data):
         die(f"refused: {unmoved}", 2)
     if git("branch", "--show-current") != trunk:
         die(f"release from {trunk}", 2)
@@ -18386,12 +18697,12 @@ def cmd_release(root: Path, args) -> int:
     publish = root / PUBLISH
     # The TODO line means the repo hasn't said what a release publishes yet: it never blocks.
     unset = not publish.exists() or any(l.startswith(PUBLISH_TODO) for l in read_text(publish).splitlines())
-    if publics := links_of(board.data).exports:
+    if exports := export_targets(show_at(trunk, EXPORT)):
         # The owner reads the export between the tag and any push (rules-export.md).
         again = [Path(c).as_posix() for c in script_cmd(publish)[:-1]] + [PUBLISH, version, *built]
         print(f"Next, the publisher (a new session, `/jig:publisher`, in the checkout `jig checkout publish {tag}` makes): "
-              + "; ".join(f"{python()} {DIR}/jig.py export " + (f"{p} " if len(publics) > 1 else "") + tag
-                          for p in publics) + ", then it reads the public diff and reports.\n"
+              + "; ".join(f"{python()} {DIR}/jig.py export " + (f"{shell_word(e.name)} " if len(exports) > 1 else "") + tag
+                          for e in exports) + ", then it reads each diff and reports.\n"
               "Once the owner has read the export: "
               + ("git push --follow-tags" if unset else shlex.join(again)))
         return 0
@@ -18502,13 +18813,14 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
                            f"{FIRMWARE_RULES} on too, so false would turn nothing off")
         except ValueError as e:
             out.append(f"{CONFIG} is not JSON: {e}")
-    # A private repo that exports classifies every file it tracks, judged by the config this
-    # commit leaves, so the commit that names its first public is judged too (rules-export.md).
+    # A private repo that exports classifies every file it tracks for each entry of its list, judged
+    # by the config this commit leaves (rules-export.md).
     cfg = config_of(in_index(CONFIG, staged)) if CONFIG in paths else board.data
     if CONFIG not in paths and (unmoved := unmoved_family(cfg)):
         out.append(unmoved)    # a commit of the config itself is gone_key_rules' to refuse
-    if publics := links_of(cfg).exports:
-        out += classify_rules(staged, publics)
+    # An empty file is still a list, one that can't be read.
+    if git("ls-files", "--", EXPORT):
+        out += classify_rules(staged, in_index(EXPORT, staged), links_of(cfg).visibility)
     if SYSTEMS in paths and (raw := in_index(SYSTEMS, staged)):
         out += systems_problems(raw)
     # Genre folders are a metarepo's docs tree alone: judged by the config as this commit leaves it.
@@ -18703,8 +19015,6 @@ def live_python(text: str) -> str | None:
 
 HOOKS = ("pre-commit", "pre-merge-commit", "pre-push", "post-checkout", "post-merge",
          "commit-msg")
-# The line every hook jig writes carries: a hook without it is someone else's to keep.
-HOOK_MARKERS = ("# jig hook",)
 
 
 def foreign_hooks() -> list[str]:
@@ -18794,17 +19104,18 @@ def cmd_hook(root: Path, args) -> int:
             print(f"jig: refused: nothing is pushed from a worktree ({RULES_DIR}/rules-jobs.md, Nodes). The hubnode "
                   f"pushes, in the trunk checkout, {main_root().as_posix()}{there}", file=sys.stderr)
             return 1
-    # A private repo that exports never pushes where anyone can read: its publics are the
-    # export's (rules-export.md). First, since that refusal holds whatever the commits hold.
+    # A private repo that exports never pushes where anyone can read: what they may read is the
+    # export's to write (rules-export.md). First, since that refusal holds whatever the commits hold.
     conf = config_at(Board.trunk_name(main_root())) if name == "pre-push" else {}
-    if unmoved := unmoved_family(conf):
+    if unmoved := shut_in(conf):
         print(f"jig: refused: {unmoved}", file=sys.stderr)
         return 1
-    if links_of(conf).exports:
+    # The file itself, not its entries: one that can't be read never opens the way.
+    if name == "pre-push" and git("rev-parse", "-q", "--verify", f"{Board.trunk_name(main_root())}:{EXPORT}"):
         remote, url = (list(args.rest) + ["", ""])[:2]
         if remote_is_public(url or remote):
             print(f"jig: refused: {remote or url} can be read by anyone, and this repo is private and exports "
-                  f"to publics (visibility private in {CONFIG}): its publics are written by `jig export`, never "
+                  f"({EXPORT}): what anyone may read is written by `jig export`, never "
                   f"pushed from here ({RULES_DIR}/rules-export.md)", file=sys.stderr)
             return 1
     # Before the board is read: a push of a repo whose board doesn't load is still a push.
@@ -19262,6 +19573,7 @@ def cmd_survey(root: Path, args) -> int:
     report["present"]["git hooks"] = hook.exists() and "jig hook" in read_text(hook)
 
     report["coordination"] = coordination_report(root)
+    report["export_unmoved"] = export_unmoved(root)
     report["docmap_present"] = bool(board.get("docmap"))
     # The fold-in asks about a page only when docmap names it, so a board page left out
     # of docmap is never checked against the code that targets that board.
@@ -19374,6 +19686,8 @@ def cmd_survey(root: Path, args) -> int:
     if report["firmware_check_missing"]:
         print(f"\nThis repo follows the firmware rules, and {DIR}/process/scripts/check.sh doesn't run "
               f"{Path(FIRMWARE_CHECK).name}: add its step ({RULES_DIR}/{FIRMWARE_RULES}, How a rule is held)")
+    if report["export_unmoved"]:
+        print(f"\n{OLD_EXPORT}: {report['export_unmoved']}")
     if report["long_rules"]:
         print(f"\nRulesets over {RULES_CAP} lines, each loaded whole by the roles that read it: a refine "
               "pass may cut what no role needs. Reported, never refused:")
@@ -19877,6 +20191,8 @@ def cmd_update(root: Path, args) -> int:
     if (keys := [key for key in GONE_BOARD_KEYS if key in data]) and (when := keys_commit(root, data)):
         warnings.append(f"by hand: commit the update first, then the keys below, {when}")
     warnings += [f"by hand: {CONFIG}'s `{key}`: {GONE_BOARD_KEYS[key]}" for key in keys]
+    if left := export_unmoved(root):
+        warnings.append(f"by hand: {OLD_EXPORT}: {left}")
     # Which pages are at home and which form the glossary takes turn on what the repo is, a metarepo or
     # not, and that is settled by the commit that takes a removed family key out.
     unsettled = bool(unmoved_family(data))
@@ -20866,6 +21182,19 @@ def cmd_status(root: Path, args) -> int:
     return 0
 
 
+def gate_with_exports(root: Path, args) -> int:
+    """`jig gate`, and once it passes, the check of each export the job changed. Here, since the
+    export system is built on the reviews' and neither may call the other back."""
+    if rc := cmd_gate(root, args):
+        return rc
+    name = args.name or git("branch", "--show-current") or Board.load(root).trunk
+    if gate_exports(main_root() / gate_scratch(name)):
+        remove_gate_scratch(name, f"`jig gate {name}`")
+        print(f"{name} is not gated, and its checkout is removed: the job fixes this and hands off again", file=sys.stderr)
+        return 1
+    return 0
+
+
 def cmd_repos(root: Path, args) -> int:
     repos = load_repos()
     here = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir") or ".").parent \
@@ -21201,10 +21530,11 @@ def main(argv: list[str] | None = None) -> int:
     pv.add_argument("--id", help="identity: its number")
     pv.add_argument("--name", action="append", help="identity: another name of the owner's")
     pv.add_argument("--email", action="append", help="identity: another address of the owner's")
-    ex = sub.add_parser("export", help="a private repo's export: write a release to one of its publics, or check each")
-    ex.add_argument("words", nargs="*", metavar="[<public>] [<tag>]",
-                    help="the public (needed when there are several) and the release tag (default: the newest)")
-    ex.add_argument("--check", action="store_true", help="compare each public's clone at the tag with the export")
+    ex = sub.add_parser("export", help="a private repo's exports: write a release to one of its targets, or check each")
+    ex.add_argument("words", nargs="*", metavar="[<export>] [<tag>]",
+                    help="the export (needed when there are several) and the release tag (default: the newest)")
+    ex.add_argument("--check", action="store_true", help="compare each target's checkout at the tag with the export")
+    ex.add_argument("--json", action="store_true", help="with --check: each export's result and findings, for other tools")
     gt = sub.add_parser("grant", help="the owner's word lent to one node for a bound, never for push, release or publish: "
                         "started only by the owner's /jig:grant; --status, --review and --end are anyone's")
     gb = gt.add_mutually_exclusive_group()
@@ -21246,7 +21576,7 @@ def main(argv: list[str] | None = None) -> int:
         "init": cmd_init, "install-hooks": cmd_install_hooks, "status": cmd_status,
         "open": cmd_open, "checkout": cmd_checkout, "reserve": cmd_reserve, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "checked": cmd_checked, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,
         "sync": cmd_sync, "cites": cmd_cites, "links": cmd_links, "reviewed": cmd_reviewed,
-        "handoff": cmd_handoff, "gate": cmd_gate, "hook": cmd_hook,
+        "handoff": cmd_handoff, "gate": gate_with_exports, "hook": cmd_hook,
         "roles": cmd_roles, "flows": cmd_flows, "next": cmd_next,
         "survey": cmd_survey, "reading-list": cmd_reading_list, "systems": cmd_systems, "update": cmd_update, "repos": cmd_repos, "staging": cmd_staging,
         "item": cmd_item, "release": cmd_release, "roadmap": cmd_roadmap,

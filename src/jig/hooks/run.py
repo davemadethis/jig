@@ -6,12 +6,12 @@ import shlex
 import sys
 from pathlib import Path
 
-from jig.base.paths import CONFIG, DIR, RULES_DIR
+from jig.base.paths import DIR, EXPORT, RULES_DIR
 from jig.base.git import AUTO_MERGE, git, is_main_worktree, main_root, worktrees_dir
 from jig.base.files import python, read_text
 from jig.board.board import Board, config_at
 from jig.registry.registry import repos_file
-from jig.family.family import links_of, load_meta, unmoved_family
+from jig.family.family import load_meta, shut_in
 from jig.roadmap.held import held_end_problems
 from jig.decisions.records import idea_drop_problems
 from jig.privacy.search import (
@@ -56,17 +56,18 @@ def cmd_hook(root: Path, args) -> int:
             print(f"jig: refused: nothing is pushed from a worktree ({RULES_DIR}/rules-jobs.md, Nodes). The hubnode "
                   f"pushes, in the trunk checkout, {main_root().as_posix()}{there}", file=sys.stderr)
             return 1
-    # A private repo that exports never pushes where anyone can read: its publics are the
-    # export's (rules-export.md). First, since that refusal holds whatever the commits hold.
+    # A private repo that exports never pushes where anyone can read: what they may read is the
+    # export's to write (rules-export.md). First, since that refusal holds whatever the commits hold.
     conf = config_at(Board.trunk_name(main_root())) if name == "pre-push" else {}
-    if unmoved := unmoved_family(conf):
+    if unmoved := shut_in(conf):
         print(f"jig: refused: {unmoved}", file=sys.stderr)
         return 1
-    if links_of(conf).exports:
+    # The file itself, not its entries: one that can't be read never opens the way.
+    if name == "pre-push" and git("rev-parse", "-q", "--verify", f"{Board.trunk_name(main_root())}:{EXPORT}"):
         remote, url = (list(args.rest) + ["", ""])[:2]
         if remote_is_public(url or remote):
             print(f"jig: refused: {remote or url} can be read by anyone, and this repo is private and exports "
-                  f"to publics (visibility private in {CONFIG}): its publics are written by `jig export`, never "
+                  f"({EXPORT}): what anyone may read is written by `jig export`, never "
                   f"pushed from here ({RULES_DIR}/rules-export.md)", file=sys.stderr)
             return 1
     # Before the board is read: a push of a repo whose board doesn't load is still a push.

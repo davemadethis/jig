@@ -11,14 +11,14 @@ import sys
 from pathlib import Path
 
 from jig.base.paths import (
-    CHANGELOG, CHECK, CONFIG, DATA_RULES, DEFERRED_DIR, DIR, PUBLISH, RELEASE, RETROS, RULES_DIR,
-    VERSION, WORKAROUNDS)
+    CHANGELOG, CHECK, CONFIG, DATA_RULES, DEFERRED_DIR, DIR, EXPORT, PUBLISH, RELEASE, RETROS,
+    RULES_DIR, VERSION, WORKAROUNDS)
 from jig.base.git import TAG_PATTERN, die, git, latest_tag, show_at, version_key
-from jig.base.files import python, read_text, script_cmd, write_text
+from jig.base.files import python, read_text, script_cmd, shell_word, write_text
 from jig.base.markdown import page_sections
 from jig.board.board import Board, EXPOSURES, HAZARDS, SEARCHED_HAZARDS, SIGNED_HAZARDS, config_of, has_database
 from jig.registry.registry import repos_file
-from jig.family.family import links_of, load_meta, load_para, unmoved_family
+from jig.family.family import export_targets, load_meta, load_para, shut_in
 from jig.pages.homes import is_entry
 from jig.decisions.ledgers import is_workaround, released_log
 from jig.decisions.records import LOG_SEED, entry_paths, log_entries, read_entries_text
@@ -205,7 +205,7 @@ def cmd_release(root: Path, args) -> int:
     para = None if meta else load_para(trunk)
     kind = "metarepo" if meta else "pararepo" if para else "repo"
     print(f"jig release: {board.data.get('name') or root.name} ({kind})")
-    if unmoved := unmoved_family(board.data):
+    if unmoved := shut_in(board.data):
         die(f"refused: {unmoved}", 2)
     if git("branch", "--show-current") != trunk:
         die(f"release from {trunk}", 2)
@@ -322,12 +322,12 @@ def cmd_release(root: Path, args) -> int:
     publish = root / PUBLISH
     # The TODO line means the repo hasn't said what a release publishes yet: it never blocks.
     unset = not publish.exists() or any(l.startswith(PUBLISH_TODO) for l in read_text(publish).splitlines())
-    if publics := links_of(board.data).exports:
+    if exports := export_targets(show_at(trunk, EXPORT)):
         # The owner reads the export between the tag and any push (rules-export.md).
         again = [Path(c).as_posix() for c in script_cmd(publish)[:-1]] + [PUBLISH, version, *built]
         print(f"Next, the publisher (a new session, `/jig:publisher`, in the checkout `jig checkout publish {tag}` makes): "
-              + "; ".join(f"{python()} {DIR}/jig.py export " + (f"{p} " if len(publics) > 1 else "") + tag
-                          for p in publics) + ", then it reads the public diff and reports.\n"
+              + "; ".join(f"{python()} {DIR}/jig.py export " + (f"{shell_word(e.name)} " if len(exports) > 1 else "") + tag
+                          for e in exports) + ", then it reads each diff and reports.\n"
               "Once the owner has read the export: "
               + ("git push --follow-tags" if unset else shlex.join(again)))
         return 0

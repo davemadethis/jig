@@ -71,7 +71,7 @@ A subnode takes one of five roles, or, in a private repo that exports, the publi
 | worker | 2, 3 | work, handoff, fixes, hand-resolved syncs |
 | reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review), read (a drafted spec against its sources); always a fresh context |
 | checker | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey |
-| publisher | 2, 2 | export: a private repo's release to one of its publics, its diff read and reported |
+| publisher | 2, 2 | export: a private repo's release to one of its targets, its diff read and reported |
 
 The hubnode's own steps belong to no role: plan, assign, gate, merge, release, push and publish. jig
 itself, with no model, refuses a step out of order. It also removes a merged job's clean

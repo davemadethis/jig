@@ -7,7 +7,7 @@ import shlex
 import sys
 from pathlib import Path
 
-from jig.base.paths import DIR
+from jig.base.paths import DIR, HOOK_MARKERS
 from jig.base.git import git_common
 from jig.base.files import read_text, write_text
 from jig.board.board import Board
@@ -57,8 +57,6 @@ def live_python(text: str) -> str | None:
 
 HOOKS = ("pre-commit", "pre-merge-commit", "pre-push", "post-checkout", "post-merge",
          "commit-msg")
-# The line every hook jig writes carries: a hook without it is someone else's to keep.
-HOOK_MARKERS = ("# jig hook",)
 
 
 def foreign_hooks() -> list[str]:

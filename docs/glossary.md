@@ -91,20 +91,21 @@ the metarepo for a change by staging a file there. It isn't a fork or a submodul
 
 ## Public
 
-A repo made from one private repo by its [export](#export), and listed in that repo's `publics`.
-The private repo is the source of truth, every file it tracks classified public or private for each
+A repo made from one private repo by its [export](#export), and named as a target
+in its `.jig/product/exports.json`. The private repo is the source of truth, every file it tracks selected or kept in for each
 public; a public holds only what the export writes, one commit per release that changes it, and is in no
 [family](#family). It isn't a fork or a mirror: nothing flows back but what a job ports.
 
 ### Export
 
-`jig export`: a public's files built from a release tag of the private repo, private spans cut,
-searched for anything private, built on its own and committed to the public's clone. A find
+`jig export`: a target's files built from a release tag of the private repo, private spans cut,
+searched for anything private, built on its own and committed to the target's checkout. The target is a
+[public](#public), or a private repo that exists to receive it. A find
 refuses it, and nothing is written. It never pushes.
 
 ### Publisher
 
-The role that runs the export for a release, reads every changed line of the public diff and
+The role that runs the export for a release, reads every changed line of the target's diff and
 reports to the hubnode. It isn't the release: the hubnode still pushes, on the owner's word.
 
 ### Token
@@ -118,7 +119,7 @@ out of the text.
 ### Visibility
 
 Whether a repo is `public` or `private`, a key of every repo's config. Any repo may be private but
-a public export. A private repo that lists publics exports to them and never pushes where anyone
+a public export. A private repo that exports never pushes where anyone
 can read.
 
 ## Record

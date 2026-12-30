@@ -385,7 +385,8 @@
       ],
       "page": "docs/export.md",
       "tests": [
-        "export"
+        "export",
+        "export_targets"
       ]
     },
     "rig": {

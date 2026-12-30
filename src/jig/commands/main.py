@@ -46,11 +46,11 @@ from jig.designers.designers import (
     shared_folder_way_out)
 from jig.reviews.sync import cmd_sync
 from jig.reviews.handoff import cmd_handoff, handoff_notes
-from jig.reviews.checkouts import cmd_checkout
+from jig.reviews.checkouts import cmd_checkout, gate_scratch, remove_gate_scratch
 from jig.reviews.checks import checked_records, cmd_checked
 from jig.reviews.steps import cmd_next, cmd_reviewed
 from jig.reviews.gate import cmd_gate
-from jig.export.export import cmd_export
+from jig.export.export import cmd_export, gate_exports
 from jig.rig.wave import cmd_wave
 from jig.rig.rig import cmd_rig
 from jig.grants.grants import cmd_grant
@@ -104,6 +104,19 @@ def cmd_status(root: Path, args) -> int:
     if recs:
         print(f"last complete check: {recs[-1]['seconds']}s on {recs[-1]['date']} "
               f"({recs[-1]['commit'][:12]})" + (f" on CI: {recs[-1]['url']}" if recs[-1]["url"] else ""))
+    return 0
+
+
+def gate_with_exports(root: Path, args) -> int:
+    """`jig gate`, and once it passes, the check of each export the job changed. Here, since the
+    export system is built on the reviews' and neither may call the other back."""
+    if rc := cmd_gate(root, args):
+        return rc
+    name = args.name or git("branch", "--show-current") or Board.load(root).trunk
+    if gate_exports(main_root() / gate_scratch(name)):
+        remove_gate_scratch(name, f"`jig gate {name}`")
+        print(f"{name} is not gated, and its checkout is removed: the job fixes this and hands off again", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -442,10 +455,11 @@ def main(argv: list[str] | None = None) -> int:
     pv.add_argument("--id", help="identity: its number")
     pv.add_argument("--name", action="append", help="identity: another name of the owner's")
     pv.add_argument("--email", action="append", help="identity: another address of the owner's")
-    ex = sub.add_parser("export", help="a private repo's export: write a release to one of its publics, or check each")
-    ex.add_argument("words", nargs="*", metavar="[<public>] [<tag>]",
-                    help="the public (needed when there are several) and the release tag (default: the newest)")
-    ex.add_argument("--check", action="store_true", help="compare each public's clone at the tag with the export")
+    ex = sub.add_parser("export", help="a private repo's exports: write a release to one of its targets, or check each")
+    ex.add_argument("words", nargs="*", metavar="[<export>] [<tag>]",
+                    help="the export (needed when there are several) and the release tag (default: the newest)")
+    ex.add_argument("--check", action="store_true", help="compare each target's checkout at the tag with the export")
+    ex.add_argument("--json", action="store_true", help="with --check: each export's result and findings, for other tools")
     gt = sub.add_parser("grant", help="the owner's word lent to one node for a bound, never for push, release or publish: "
                         "started only by the owner's /jig:grant; --status, --review and --end are anyone's")
     gb = gt.add_mutually_exclusive_group()
@@ -487,7 +501,7 @@ def main(argv: list[str] | None = None) -> int:
         "init": cmd_init, "install-hooks": cmd_install_hooks, "status": cmd_status,
         "open": cmd_open, "checkout": cmd_checkout, "reserve": cmd_reserve, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "checked": cmd_checked, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,
         "sync": cmd_sync, "cites": cmd_cites, "links": cmd_links, "reviewed": cmd_reviewed,
-        "handoff": cmd_handoff, "gate": cmd_gate, "hook": cmd_hook,
+        "handoff": cmd_handoff, "gate": gate_with_exports, "hook": cmd_hook,
         "roles": cmd_roles, "flows": cmd_flows, "next": cmd_next,
         "survey": cmd_survey, "reading-list": cmd_reading_list, "systems": cmd_systems, "update": cmd_update, "repos": cmd_repos, "staging": cmd_staging,
         "item": cmd_item, "release": cmd_release, "roadmap": cmd_roadmap,
