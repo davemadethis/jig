@@ -5,7 +5,7 @@ The board is where a repo says what it is and what is being worked on now. jig r
 ## The files
 
 The board is two files on [trunk](glossary.md#trunk). `.jig/process/config.json`
-holds the settings that rarely change. `.jig/project/jobs.json` holds the open jobs, and nothing else.
+holds what the repo [declares](interoperability.md#declaration) and the settings that rarely change. `.jig/project/jobs.json` holds the open jobs, and nothing else.
 The map of the repo's [systems](glossary.md#system), `.jig/product/systems.json`, is the board's too. `jig init` writes all three where a repo has none. After that `jig open`, `share`, `reserve`, `mark` and `merge` write the open jobs, and the config and the map are the [hubnode](glossary.md#hubnode)'s to edit by hand, on trunk. Two commands change those as well: `jig update --apply`, when it carries out your answers to its [findings](pages.md#findings), and `jig repos add` or `rename`, when the config's `name` has to follow.
 
 A [job](glossary.md#job)'s entry goes in its [merge](jobs.md#merge), so `git log .jig/project/jobs.json` is the board's

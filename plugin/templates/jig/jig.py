@@ -1132,6 +1132,7 @@ STAMP = 19
 BOARD_DEFAULTS = {
     "version": STAMP,
     "name": "",            # init and update fill it with the folder name; staging's targets match it
+    "flavor": "jig",       # which jig the repo runs (docs/interoperability.md, Declaration)
     # Who may read the repo (rules-repos.md): in every config. What ties it to other repos
     # (docs_only, head, family) is written only where it holds.
     "visibility": None,
@@ -1319,6 +1320,22 @@ def config_here(root: Path) -> dict:
 def docs_only(conf: dict) -> bool:
     """Whether a repo holds docs and no code, as its config says."""
     return conf.get("docs_only") is True
+
+
+def missing_keys(conf: dict, flavor: str = "jig") -> dict[str, str]:
+    """{key: its hand step} for each of the four keys every flavor's config must hold that CONF lacks
+    or gives a value no reader can use. A config that can't be read has the one step for the file."""
+    if not conf:
+        return {"config": "it can't be read as a JSON object, or it is empty: fix it by hand, in a commit on its trunk"}
+    need = {"name": "the repo's name", "flavor": f"`{flavor}`", "version": "the version of its layout",
+            "trunk": "the trunk branch's name"}
+    wrong = {k: "is missing" for k in need if conf.get(k) in (None, "")}
+    if "name" not in wrong and not isinstance(conf["name"], str):
+        wrong["name"] = "isn't text"
+    if "flavor" not in wrong and conf["flavor"] != flavor:
+        wrong["flavor"] = "isn't this folder's"
+    return {k: f"`{k}` {wrong[k]}: set it to {v}, by hand, in a commit on its trunk"
+            for k, v in need.items() if k in wrong}
 
 
 def visibility_step(conf: dict) -> list[str]:
@@ -1782,6 +1799,30 @@ def repo_identity(path: Path) -> set[str]:
         return {json.loads(read_text(f)).get("name", "")} - {""} if f.exists() else set()
     except ValueError:
         return set()
+
+
+FLAVORS = ("jig", "cjig", "fjig")
+
+
+def dotfolder(loc: Path) -> tuple[str, str]:
+    """The dotfolder of the repo checked out at LOC, whichever flavor's: the one that holds
+    process/config.json. ("", "") when none does, and ("", why) when more than one does."""
+    found = [f".{f}" for f in FLAVORS if (loc / f".{f}" / "process" / "config.json").is_file()]
+    if len(found) > 1:
+        return "", (f"{' and '.join(found)} each hold process/config.json, and a repo runs one flavor: "
+                    "remove the folder of each it doesn't run")
+    return (found[0] if found else ""), ""
+
+
+def declared(loc: Path) -> tuple[dict, list[str]]:
+    """What the repo at LOC says of itself in its dotfolder's config, and what is wrong with it: two
+    dotfolders, a file that can't be read, or a required key missing or wrong. ({}, []) for a repo with no config."""
+    folder, why = dotfolder(loc)
+    if not folder:
+        return {}, [why] if why else []
+    path = f"{folder}/process/config.json"
+    conf = config_of(read_text(loc / path, errors="replace"))
+    return conf, [f"{path}: {step}" for step in missing_keys(conf, folder[1:]).values()]
 
 
 def repo_entry(name: str) -> dict | None:
@@ -19565,9 +19606,10 @@ def cmd_survey(root: Path, args) -> int:
         chk.is_file() and any(Path(FIRMWARE_CHECK).name in l and not l.lstrip().startswith("#")
                               for l in read_text(chk, errors="replace").splitlines()))
     # The spec template and the ledgers are made on first use, so their absence is no gap.
-    for name in ("AGENTS.md", "CLAUDE.md", f"{DIR}/process/scripts/check.sh", f"{DIR}/process/scripts/setup.sh",
+    for name in ("AGENTS.md", "CLAUDE.md", PRODUCT_DIR, PROJECT_DIR, PROCESS_DIR, f"{DIR}/process/scripts/check.sh", f"{DIR}/process/scripts/setup.sh",
                  f"{DIR}/jig.py", RULES_DIR, CONFIG, SYSTEMS, JOBS):
         report["present"][name] = (root / name).exists()
+    report["config_missing"] = missing_keys(config_here(root)) if (root / CONFIG).is_file() else {}
     common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
     hook = common / "hooks" / "pre-commit"
     report["present"]["git hooks"] = hook.exists() and "jig hook" in read_text(hook)
@@ -19669,6 +19711,8 @@ def cmd_survey(root: Path, args) -> int:
     print("jig pieces present: " + (", ".join(k for k, v in report["present"].items() if v) or "none"))
     if missing:
         print("                 missing: " + ", ".join(missing))
+    for step in report["config_missing"].values():
+        print(f"{CONFIG}: {step}")
     if report["frozen"]:
         print(f"\nFrozen systems, whose code changes only on the owner's waiver ({RULES_DIR}/rules-jobs.md, R9): "
               + ", ".join(report["frozen"]))
@@ -20013,6 +20057,8 @@ def cmd_init(root: Path, args) -> int:
     path = root / CONFIG
     if path.exists():
         print(f"{CONFIG} already exists")
+        for step in missing_keys(config_here(root)).values():
+            print(f"{CONFIG}: {step}")
     else:
         data = json.loads(json.dumps(BOARD_DEFAULTS))
         data["trunk"] = args.trunk
@@ -20240,6 +20286,7 @@ def cmd_update(root: Path, args) -> int:
     review += check_levels_review(root)
     # Items convert by hand: the dry run's list is the migration's check.
     by_hand = items_by_hand(root, load_para(trunk, root) is not None) + family_by_hand(root, trunk)
+    by_hand += [(CONFIG, step) for step in missing_keys(data).values()]
     review += by_hand
     review += [(CONFIG, step) for step in visibility_step(data)]
     review += procedure_lines(root, files, here.parent / "AGENTS.md")
@@ -21202,7 +21249,8 @@ def cmd_repos(root: Path, args) -> int:
     here = here.resolve()
     mine = [n for n, e in repos.items() if checkout_of(e).resolve() == here]
     # An unreadable checkout's kind isn't known: with no config to read it would look like an orthorepo.
-    kind = lambda e: kind_of(config_here(checkout_of(e))) if os.path.isdir(checkout_of(e)) else "?"
+    # Nor is one's with two dotfolders.
+    kind = lambda e, conf, wrong: "?" if not os.path.isdir(checkout_of(e)) or wrong and not conf else kind_of(conf)
     if args.action == "add":
         if path_map() and not repos_file().exists():
             die(f"refused: JIG_PATHS is set and there is no list at {repos_file().as_posix()}, so this would start a "
@@ -21215,7 +21263,11 @@ def cmd_repos(root: Path, args) -> int:
                 f"its {CONFIG} says", 2)
         else:
             path = host_path(args.kind).resolve() if args.kind else here
-            name = args.name or (sorted(repo_identity(path)) or [path.name])[0]
+            name = args.name
+        conf, wrong = declared(path)
+        name = name or conf.get("name") or path.name
+        if wrong:
+            die(f"refused: {path.as_posix()} can't be added:\n  " + "\n  ".join(wrong), 2)
         kept: dict = {}
         for old in [n for n, e in repos.items() if n != name and is_checkout(e, path)]:
             kept.update(repos.pop(old))             # one entry per checkout; re-adding replaces
@@ -21231,7 +21283,7 @@ def cmd_repos(root: Path, args) -> int:
         # Written with "/" on every OS: the list is the person's, read and copied between machines.
         repos[name] = {**kept, **(own or {}), "path": stored_path(path)}
         save_repos(repos)
-        print(f"{name} ({kind(repos[name])}) → {shown_path(repos[name]['path'])}")
+        print(f"{name} ({kind(repos[name], conf, wrong)}) → {shown_path(repos[name]['path'])}")
         if getattr(args, "follow", True):
             board_follows(repos, name)
         warn_near_duplicates(repos, name)
@@ -21270,7 +21322,12 @@ def cmd_repos(root: Path, args) -> int:
         return repos_which(args.kind)
     print_path_map()
     for name, e in sorted(repos.items()):
-        print(f"  {name:<24} {kind(e):<5} {shown_path(e['path'])}{'   ← here' if name in mine else ''}")
+        conf, wrong = declared(checkout_of(e))
+        print(f"  {name:<24} {kind(e, conf, wrong):<5} {shown_path(e['path'])}{'   ← here' if name in mine else ''}")
+        if conf.get("flavor"):
+            print(f"  {'':<24} flavor: {conf['flavor']}")
+        for w in wrong:
+            print(f"  {'':<24} refused: {w}")
         if repo_names(e):
             print(f"  {'':<24} aliases: {', '.join(sorted(repo_names(e)))}")
         if tok := repo_token(name):

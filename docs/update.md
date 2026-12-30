@@ -12,7 +12,7 @@ as a public one.
 ## Bringing it up to date
 
 `jig update` alone is a dry run. It prints the files it would write or remove, the hooks that are behind,
-and then a list of what your own files need by hand. `--apply` does the first two and commits nothing.
+and then a list of what your own files need by hand, a [required key](interoperability.md#declaration) your config lacks included. `--apply` does the first two and commits nothing.
 It also carries out your answers to its [findings](pages.md#findings): it drops an approval or a deferral whose finding is gone, and once no job is open it moves each page you approved with `git mv` and points the systems map and the page's other answers at the new path. In a metarepo a job makes those moves, and update lists them.
 
 It refuses a repo written by a newer jig than this one, or by one older than it can read, and `--apply`

@@ -21,6 +21,9 @@ only where they hold:
 declaration: with no `--visibility`, init refuses and writes nothing. The first three are written
 by hand, each in a commit on that repo's trunk.
 
+Every config also holds `name`, `flavor` (`jig`), `version` and `trunk`, which `jig init` writes.
+`jig repos add` refuses a repo that lacks one; `jig repos`, `jig survey` and `jig update` name it with its hand step.
+
 The commit hook refuses a value outside the table, a `visibility` that is missing, `head` beside `family`, naming this repo or
 naming a repo with a head of its own (a head has no head), and `head` beside `docs_only`
 (a docs-only repo is its family's head). It refuses `kind`, `type`, `members`, `meta`, `paras`,
