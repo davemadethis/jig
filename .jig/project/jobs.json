@@ -110,7 +110,8 @@
       "scripts/build_jig.py",
       "docs/commands.md",
       "docs/interoperability.md",
-      "plugin/templates/jig/process/rules/rules-workflow.md"
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "docs/pages.md"
     ],
     "reserved": {}
   }
