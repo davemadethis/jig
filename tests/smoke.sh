@@ -11499,6 +11499,18 @@ msg="schema setup: a URL that doesn't parse, or names its hosts beside the first
 out=$(DEVURL='postgres://app:p[w@devhost/x'; PGFAIL="psql: error: no route to devhost" psetup && echo passed
   DEVURL='postgres://app:pw@onehost,devhost/x?host=thirdhost'; PGFAIL="psql: error: no route to (devhost) or thirdhost" psetup && echo passed)
 expect_pass sh -c "test \$(echo \"\$0\" | grep -c 'no route to') = 2 && ! echo \"\$0\" | grep -qE 'passed|devhost|thirdhost|Traceback'" "$out"
+msg="schema setup: a password holding a quote mark, a bad percent escape or a line break is printed in no part, in French either"
+pwfail() { DEVURL="postgresql://app:$1@127.0.0.1:1/x"; PGFAIL="psql: $2" psetup && echo passed; }
+out=$(token='error: invalid percent-encoded token:'; port='for connection option "port"'
+  pwfail 'S3a"TAILx%zz' "$token \"S3a\"TAILx%zz\""
+  pwfail 'S3a"TAILx%zz' 'erreur : jeton encodé en pourcentage invalide : « S3a"TAILx%zz »'
+  for pw in 'abc"TAILx' 'Se
+cret'; do pwfail "$pw/x" "error: invalid integer value \"$pw\" $port"; done
+  for pw in 'Secret/"' 'Secret/"S' 'SECRET/%22'; do pwfail "$pw" "error: invalid integer value \"${pw%%/*}\" $port"; done)
+expect_pass sh -c "test \$(echo \"\$0\" | grep -cE 'could not reach .*(token|invalide|integer value)') = 7 && ! echo \"\$0\" | grep -qiE 'passed|S3a|TAIL|abc|cret|%zz|%22'" "$out"
+msg="schema setup: a sign-in refused with %22 in the password prints the server's reason"
+out=$(pwfail 'Se%22cret' 'error: connection to server at "127.0.0.1", port 1 failed: FATAL:  password authentication failed for user "app"')
+expect_pass sh -c "echo \"\$0\" | grep -q 'connection to server at <hidden>, port <hidden> failed: FATAL:  password authentication failed for user <hidden>' && ! echo \"\$0\" | grep -qE 'passed|cret'" "$out"
 msg="schema setup: an unmarked schema holding tables is refused, and --existing marks it"
 printf '3|\n' > "$T/pgstate"; out=$(psetup); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q -- '--existing' && test ! -e '$T/pgstate.log' && test ! -e '$REC'" "$out"

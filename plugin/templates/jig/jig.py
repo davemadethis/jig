@@ -13086,6 +13086,31 @@ PG_NAMED = re.compile(r'["“”„«»「『][^"“”„«»「」『』]*["�
                       r"|(?<![\w.:%/-])(?!pg_hba\.conf\b)[\w.:%/-]*(?:\d|\w[.:][\w:])[\w.:%/-]*", re.A)
 
 
+PG_MARKS = '"“”„«»「」『』'
+
+
+def hide_quoted(text: str, url: str) -> str:
+    """TEXT with each quoted piece of URL hidden, its quote marks too. The piece may hold quote marks
+    and line breaks of its own, so it runs to the last mark that still leaves a piece."""
+    raw = os.fsencode(url)
+    # Read as `text=True` read the message: undecodable bytes replaced, each line break a newline.
+    urls = [re.sub("\r\n?", "\n", b.decode("utf-8", "replace")) for b in (raw, urllib.parse.unquote_to_bytes(raw))]
+
+    def ours(start: int, end: int) -> bool:
+        said = text[start + 1:end]
+        if text[start] + text[end] == "«»":  # French pads them with a space
+            said = said.removeprefix(" ").removesuffix(" ")
+        said = re.sub(r"/\.s\.PGSQL\.\d+\Z", "", said)  # the server's own ending to a socket's folder
+        return bool(said) and any(said in u for u in urls)
+    marks = [i for i, c in enumerate(text) if c in PG_MARKS]
+    out, at = "", 0
+    for start in marks:
+        end = next((e for e in reversed(marks) if e > start and ours(start, e)), None) if start >= at else None
+        if end is not None:
+            out, at = out + text[at:start] + "<hidden>", end + 1
+    return out + text[at:]
+
+
 def pg_reason(stderr: str, url: str, var: str) -> str:
     """What psql or pg_dump printed, holding neither the URL in `$VAR`, a host nor an address. Every
     line, since the reason can stand on any of them."""
@@ -13093,8 +13118,9 @@ def pg_reason(stderr: str, url: str, var: str) -> str:
     # libpq refuses is one urlsplit raises on.
     hosts = re.findall(r'(?:@|//(?![^/]*@)|,|\bhost(?:addr)?=)([^\s@/,:?&\[\]"]+)', url)
     known = re.compile(rf"(?<!\w)(?:{'|'.join(map(re.escape, hosts)) or '(?!)'})(?!\w)", re.I)
+    # Before the split into lines: a line break in the password would part what the tool quotes.
     lines = [known.sub("<hidden>", PG_NAMED.sub("<hidden>", s.strip().replace(url, f"${var}")))
-             for s in (stderr or "").splitlines() if s.strip()]
+             for s in hide_quoted(stderr or "", url).splitlines() if s.strip()]
     return "; ".join(lines) or "it printed nothing"
 
 
