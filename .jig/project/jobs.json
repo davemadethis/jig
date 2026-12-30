@@ -88,7 +88,9 @@
       "src/jig/reviews/steps.py",
       "src/jig/jobs/merge.py",
       "src/jig/release/release.py",
-      "src/jig/queue/queue.py"
+      "src/jig/queue/queue.py",
+      "src/jig/jobs/open.py",
+      "src/jig/systems/owners.py"
     ],
     "reserved": {}
   }
