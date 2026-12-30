@@ -35,7 +35,7 @@ jig starts a check only in a repo that has one to run. A repo with nothing to ch
 **From no-silent-skip:**
 - [ ] The template's `check.sh` has one helper that fails when a named tool is absent and prints how to install it. Every example step in the template uses it. Its optional form takes a reason, lets the step be skipped, and writes the step and the reason to the file `jig queue` names in `JIG_SKIPPED`.
 - [ ] `jig survey` lists each line of a repo's `check.sh` that goes on when a tool is absent, unless it uses the helper (smoke: a stock check with a silent skip, one with each form of the helper).
-- [ ] An optional step that did not run is in that run's record as not run, with its reason, read from the `JIG_SKIPPED` file of the newest finished `jig queue` run in this checkout: today's `.git/jig/checked.log`, which `check-records`, built after this, carries over. `jig status` doesn't show that run as a complete check, and a release doesn't accept it (smoke).
+- [ ] An optional step that did not run is in that run's record as not run, with its reason, read from the `JIG_SKIPPED` file of the newest finished `jig queue --full` run in this checkout: today's `.git/jig/checked.log`, which `check-records`, built after this, carries over. `jig status` doesn't show that run as a complete check, and a release doesn't accept it (smoke).
 
 **Both:**
 - [ ] The handoff note gives, without naming repos, how many registered repos have an empty check (expected four) and a flagged line (expected two), and the lines this job adds to and removes from jig's source and rulesets.
