@@ -1656,8 +1656,8 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q feedback-2026-12-21-x 
 [ "$rc" = 0 ] || echo "$out"
 $J repos remove kelvar >/dev/null; cd "$M"
 
-msg="plugin: only the skills that change the repo, tag, write user config, speak for the owner, save a designer's record or report on jig are user-only; read-only ones stay listed"
-expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt checkpoint designer feedback grant init introduce relay release repos send update usher "
+msg="plugin: only the skills that change the repo, tag, write user config, speak for the owner, save a designer's record, report on jig or walk the owner through steps are user-only; read-only ones stay listed"
+expect_pass test "$(grep -l '^disable-model-invocation: true' "$P"/../skills/*/SKILL.md | sed 's|/SKILL.md$||; s|.*/||' | sort | tr '\n' ' ')" = "adopt checkpoint designer feedback grant init introduce relay release repos send update usher walkthrough "
 
 msg="plugin: no skill description holds angle brackets (the desktop app reads them as XML tags)"
 expect_refuse grep -lE '^description:.*[<>]' "$P"/../skills/*/SKILL.md
@@ -3691,6 +3691,21 @@ fb .jig/project/staging nofrom.md
 out=$($J staging 2>&1); rc=$?
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'no from'" "$out"
 rm .jig/project/staging/nofrom.md
+msg="feedback: staging check passes a report with from:, target: and any flavor's version key, and names the one that is missing"
+$J repos add . --name fb-jig >/dev/null
+FC="$T/fb-check"; mkdir -p "$FC"
+for f in ok cjig from target version; do fb "$FC" "$f.md" widget; sed -i.bak 's/^target: this$/target: fb-jig/' "$FC/$f.md"; done
+sed -i.bak 's/^jig_version/cjig_version/' "$FC/cjig.md"
+sed -i.bak '/^from: /d' "$FC/from.md"; sed -i.bak '/^target: /d' "$FC/target.md"; sed -i.bak '/^jig_version: /d' "$FC/version.md"
+bad=""
+$J staging check "$FC/ok.md" "$FC/cjig.md" >/dev/null 2>&1 || bad="ok"
+for k in from target version; do
+  out=$($J staging check "$FC/$k.md" 2>&1) && bad="$bad $k passed"
+  want="no $k"; [ "$k" = version ] && want="no <flavor>_version"
+  echo "$out" | grep -q "$want" || bad="$bad $k: $out"
+done
+expect_pass test -z "$bad"; [ -z "$bad" ] || echo "$bad"
+$J repos remove fb-jig >/dev/null
 msg="feedback: a report with from: lists as feedback, naming where it came from"
 fb .jig/project/staging r1.md widget
 out=$($J staging 2>&1); rc=$?
@@ -3703,6 +3718,11 @@ expect_pass sh -c "test $rc = 0 && test ! -e .jig/project/staging/r1.md && test 
 msg="feedback: the fallback folder beside repos.json is listed"
 fb "$T/fb/feedback" r2.md gadget
 expect_pass sh -c "$J staging | grep -q 'r2.md: new feedback.*from gadget'"
+
+msg="feedback: a report for a repo that isn't registered is listed there too, naming its target"
+fb "$T/fb/feedback" far.md gadget && sed -i.bak 's/^target: this$/target: fjig/' "$T/fb/feedback/far.md" && rm "$T/fb/feedback/far.md.bak"
+expect_pass sh -c "$J staging | grep -q 'far.md: new feedback for fjig.*from gadget'"
+rm "$T/fb/feedback/far.md"
 
 msg="feedback: a report in the fallback folder drops from there, and nothing is committed"
 before=$(git rev-parse HEAD)
@@ -8122,7 +8142,7 @@ printf '# ab\n\nSource: chat a\nSource: chat b\n\n## Touches\n- `docs/shared.md`
 git add -A && git commit -qm "specs: ab from a and b"
 
 msg="staging resolve: a report whose spec's Touches meet another waiting spec's resolves, carried by that spec"
-mkdir -p .jig/project/staging && printf -- '---\nid: %s\ntarget: this\nkind: feedback\nfrom: elsewhere\nchange: new\ndestination: x\nsource: chat r\n---\nbody\n' "$(sid r)" > .jig/project/staging/r.md
+mkdir -p .jig/project/staging && printf -- '---\nid: %s\ntarget: this\nkind: feedback\nfrom: elsewhere\njig_version: abc123\nchange: new\ndestination: x\nsource: chat r\n---\nbody\n' "$(sid r)" > .jig/project/staging/r.md
 cspec d 'docs/shared.md § Intro' 'Source: chat r ('"$(sid r)"')'
 out=$($J staging resolve r.md 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'carried by .jig/project/specs/d.md' && test ! -f .jig/project/staging/r.md" "$out"
@@ -8544,7 +8564,7 @@ PY
 msg="help: /jig:help names every skill the plugin ships, and none that doesn't exist"
 expect_pass helpcheck "$SK"
 msg="help: the person-only list is the skills the specs name"
-expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt checkpoint designer feedback grant init introduce relay release repos send update usher '"
+expect_pass sh -c "test \"\$(grep -l '^disable-model-invocation: true' '$SK'/*/SKILL.md | sed 's|/SKILL.md\$||; s|.*/||' | sort | tr '\n' ' ')\" = 'adopt checkpoint designer feedback grant init introduce relay release repos send update usher walkthrough '"
 msg="help: an agent may start it (no disable-model-invocation), and it names the commands it reads with"
 expect_pass sh -c "! grep -q '^disable-model-invocation' '$SK/help/SKILL.md' && grep -q 'jig.py status' '$SK/help/SKILL.md' && grep -q 'templates/jig/jig.py\" update' '$SK/help/SKILL.md' && grep -q 'jig.py staging' '$SK/help/SKILL.md'"
 HS="$T/help-skills"; mkdir -p "$HS" && cp -r "$SK"/. "$HS"/
@@ -8641,7 +8661,7 @@ $J roadmap unhold alpha/a "$RQ" >/dev/null 2>&1
 expect_pass sh -c "test -f .jig/project/staging/req.md && grep -qx 'id: $RQ' .jig/project/staging/req.md && ! git ls-files --error-unmatch .jig/project/staging/req.md >/dev/null 2>&1 && git commit -qm unhold"
 $J roadmap hold alpha/a .jig/project/staging/req.md >/dev/null 2>&1 && git commit -qm "hold req again" >/dev/null 2>&1
 fbdir="$(dirname "$JIG_CONFIG")/feedback"   # where a report waits when the jig repo isn't registered
-mkdir -p "$fbdir" && printf -- '---\ntarget: this\nkind: feedback\nchange: new\ndestination: .jig/project/specs/fb.md\nsource: a repo\nfrom: other\n---\nit broke\n' > "$fbdir/fb.md"
+mkdir -p "$fbdir" && printf -- '---\ntarget: this\nkind: feedback\nchange: new\ndestination: .jig/project/specs/fb.md\nsource: a repo\nfrom: other\njig_version: abc123\n---\nit broke\n' > "$fbdir/fb.md"
 msg="entries: holding a report waiting beside the repos list copies it into staging first, numbered"
 out=$($J roadmap hold "No phase" fb.md 2>&1); FB=$(idof .jig/project/staging/fb.md)
 expect_pass sh -c "test -f .jig/project/staging/fb.md && test ! -e '$fbdir/fb.md' && test -n '$FB' && git diff --cached --name-only | grep -qx .jig/project/staging/fb.md && git commit -qm 'hold fb'" "$out"

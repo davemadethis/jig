@@ -137,8 +137,9 @@ or an update, and an update to a page, resolve the same way: the id goes in the 
 commit that changed the file, on trunk or in a job merged to it, never in the file.
 
 A report on jig itself is `kind: feedback`, staged in the jig repo, whose header also names
-`from` (the reporting repo, required) and `jig_version`. When the jig repo isn't in `jig repos`,
-it waits in `feedback/` beside the repos list instead; `jig staging` lists that folder too, and
+`from` (the reporting repo) and `jig_version`, both required; one on another flavor's tool is staged
+in the repo that owns it, with that flavor's `<flavor>_version`. When that repo isn't in `jig repos`
+or has no staging folder, it waits in `feedback/` beside the repos list; `jig staging` lists that folder too, and
 resolves or drops files from it. A report resolves like a story: into a spec, the same file moved.
 
 While anything is staged, a report for this repo in that `feedback/` folder included,

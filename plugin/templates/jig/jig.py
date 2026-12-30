@@ -2659,6 +2659,8 @@ def read_staged(path: Path) -> tuple[dict, str, list[str]]:
         bad.append(f"kind {head['kind']!r} is not one of {', '.join(KINDS)}")
     if head.get("kind") == "feedback" and not head.get("from"):
         bad.append("no from: a report names the repo it came from")
+    if head.get("kind") == "feedback" and not any(v for k, v in head.items() if re.fullmatch(r"[a-z]+_version", k)):
+        bad.append("no <flavor>_version (jig_version for jig): a report names the copy of the tool it is on")
     if head.get("change") and head["change"] not in ("new", "update"):
         bad.append(f"change {head['change']!r} is not new or update")
     bad += [f"{k}: an item's folder is its state, so its header never says {k}; delete the line"

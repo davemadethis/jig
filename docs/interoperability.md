@@ -90,6 +90,53 @@ target's staging folder directly only when no launcher can be reached. Every sta
 privacy scan, which says where it found something and never repeats what it found, and then the
 target's own check.
 
+## Feedback
+
+A bug in a flavor's own tool, meaning its launcher, rules, hooks or skills, is reported to the repo that
+owns the tool, and fixed there. Two slash skills do it:
+
+- `/<flavor>:feedback` runs only when the owner asks. A session that finds such a bug says what broke
+  and never starts the skill itself. The skill investigates the tool, stages one report, and leaves the
+  repo it ran in as it was, `git status` included.
+- `/<flavor>:fix` runs on trunk in the repo that owns the tool, and nowhere else. It checks each claim
+  against the tool there, and asks whether the fix would help another repo that uses the feature as the
+  flavor's rules describe it. Each report ends as a spec or a drop with its reason shown, or stays
+  staged with a note of what is missing to reproduce it. The reporting repo is never edited: it gets
+  the fix by its own `update`.
+
+A report is a staged file named `feedback-<date>-<slug>.md`. Its name holds no repo, person or session,
+since a spec's `Source:` line quotes it. Where a flavor's own privacy rule allows a repo's name there,
+no reader depends on it. Its header holds:
+
+| Key | Value |
+|---|---|
+| `kind` | `feedback` |
+| `change` | `new` |
+| `target` | the repo that owns the tool |
+| `destination` | a fix in that repo |
+| `source` | the date, and that a repo on the flavor sent it |
+| `from` | the reporting repo: its name inside the target's family, its privacy token outside it |
+| `<flavor>_version` | the first 12 hex digits of `git hash-object` on the tool's launcher, such as `jig_version` |
+
+A reporting repo is in the target's family when both name the same `head`, or when its `head` is the
+target. `staging check` refuses a report that lacks `from`, `target` or a `<flavor>_version`, naming
+the key, and judges the rest as it does any staged file.
+
+The target is the repo registered under the name or alias of the flavor the reporting repo runs: `jig`,
+`cjig` or `fjig`. `--target <reponame>` names another in its place. The report goes into the target's
+staging folder, or to the target's own staging command where it has one.
+
+When the target isn't registered, or has no staging folder, the report waits in `feedback/` beside
+`repos.json`, never in a temp folder. A missing staging folder is reported and not created. `staging`
+in any repo lists what waits there, and `/<flavor>:fix` takes from it the reports whose `target` is its
+repo.
+
+`/<flavor>:feedback` also works in a repo of another flavor. It finds the repo's dotfolder and reports on
+that flavor's tool, unless `--target` says otherwise.
+
+A flavor may also ship `feedback` as a command. It takes the report on standard input, with
+`--slug <slug>`, `--target <reponame>` and `--body-file -`, and does what the skill does.
+
 ## Cites
 
 A repo that relies on text in another repo says so in `<dir>/product/cites.json`, a list with one row
@@ -211,9 +258,9 @@ Each command and flag has one name and no alias. The commands are:
 | `survey` | `--json` |
 | `update` | |
 
-The slash skills are `/<flavor>:rig`, `decide`, `hubnode`, `stage`, `worker`, `reviewer`,
-`investigator`, `init`, `feedback` and `fix`. A flavor that calls one of these commands or skills
-something else renames it.
+The slash skills are `/<flavor>:rig`, `decide`, `walkthrough`, `usher`, `hubnode`, `stage`, `worker`,
+`reviewer`, `investigator`, `init`, `feedback` and `fix`. Every flavor ships them all. A flavor that
+calls one of these commands or skills something else renames it.
 
 `sync` is outside the surface. Bringing trunk into a job's branch is a step of that job, inside one
 repo.
@@ -225,10 +272,20 @@ find its dotfolder and dispatch to its launcher.
 held decisions. A decision card is drawn only when the owner calls a command that draws it, never by a session
 on its own. The command only reads: it prints a decision record or an idea, and its history.
 
-A flavor may also ship an `usher` skill, which is not in the required list. It reads `usher.json`,
-beside `repos.json`, with the keys `template` and `secrets_cli`, and every writer keeps the keys it
-doesn't know. A flavor without the skill loses nothing else, and `repos.json` and every config stay
-as they are.
+`/<flavor>:walkthrough` runs only when the owner types it, and a session never starts it. It takes
+the last list of steps the session gave the owner and shows one step a turn, with two answers:
+
+- `Done, next step` brings the next step. It is never the owner's word for a merge, push, release,
+  publish, drop or config change.
+- `It didn't work` asks what happened, in plain text with no buttons or panel, unless the owner has
+  already said. The steps left are then revised.
+
+The skill itself changes nothing in the repo.
+
+`/<flavor>:usher` guides the owner through bringing a repo in line with a template repo they keep, all
+of it or only the parts they choose. It reads `usher.json`, beside `repos.json`, with the keys
+`template` and `secrets_cli`. Writing that file keeps the keys the writer doesn't know, and leaves
+`repos.json` and every repo's config as they are.
 
 ## Differences in jig
 
@@ -253,6 +310,11 @@ jig meets the contract except for these points.
   privacy scan runs at commit and at push. It refuses text only where anyone can read the repo's
   remote, and it prints the text it found. The hook refuses an orphan folder on trunk, for the files
   git tracks. `hold` and `unhold` are action words of `jig roadmap`.
+- **Feedback.** jig has no `feedback` command. `/jig:feedback` writes into the target's staging folder
+  itself, never through the target's staging command, so neither a privacy scan nor the target's
+  check runs. `jig staging check` refuses a report whose target isn't
+  registered, as it does any staged file, so a report waiting in `feedback/` for that reason is listed
+  but doesn't pass it.
 - **Cites.** `jig cites stamp <cite>` writes a row's `hash` and `at`. It also writes `guarded`, the blob
   id of each file under the row's `guards`, and jig refuses a row with any other key. `behind` counts
   release tags only. A heading that is in the file more than once is `missing`. In a cited repo of

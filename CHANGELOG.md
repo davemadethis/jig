@@ -19,6 +19,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - `/jig:coordinator` keeps a subnode for a family's head and for each member on this machine, started on your yes, which reads that repo fresh, gives its position and talks with its hubnode. It starts from what `jig links --all` prints, and settles nothing for a family whose head isn't on this machine.
 - `jig links`: what ties a repo to others and isn't settled, in both repos: cited text not re-read, waits on another repo's item with both states, rings of waits, waits on nothing, moves left half done, one item in two repos and a roadmap entry in none. `--all` covers every repo tied to this one. `jig rig` and `jig status` open with its count.
 - `jig rig`, `jig status` and `jig survey` print one line when a repo has drifted enough to be worth a tune-up, naming why: a long always-loaded file, ruleset or source file, a page with no home, three open jobs on one file, or 45 days without a commit. Set `tuneup_snooze_until` in `.jig/process/config.json`, at most 60 days ahead, to quiet it.
+- The contract between flavors of jig says how a bug in a flavor's own tool is reported and fixed (`docs/interoperability.md`, Feedback). `/jig:feedback` in a repo on another flavor reports on that flavor's tool, and `--target <repo>` sends the report to the repo you name. A target with no staging folder no longer stops a report: it waits in `feedback/` beside your repos list. `jig staging` refuses a report with no `<flavor>_version` line, `jig_version` for jig.
 
 ### Changed
 
@@ -27,6 +28,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - The worker answers each Done when item, with the command and what it printed, before it starts any review, and builds what isn't met first. Its report to the reviewer gives the checks by item, and the reviewer holds an item the report doesn't show as not done. Instructions someone follows, a page's steps or a skill, are proved by following them in a throwaway copy.
 - `/jig:retro` asks about the deferred findings in one message that names each: a question per job for the should-fixes still in the code, and any optional by which something private could get out, or work or data be lost; then one question for all the rest. You answer it by number, and one reason may let the others go.
 - Jobs holding reserved numbers merge as they are ready, not in number order. R6 refuses a number below trunk's highest, at the job's sync, its gate and its merge: the job takes another from `jig reserve` and renumbers its step. `jig merge` names each open job's number it passed, with the `jig reserve` to run.
+- `/jig:walkthrough` is slash-only: Claude can't start it, so type it yourself. Its "Done, next step" is never your word for a drop, just as it isn't for a merge or a push. The interoperability contract now asks every flavor for both `walkthrough` and `usher`, and says what each does.
 
 ### Fixed
 
