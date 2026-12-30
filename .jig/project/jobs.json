@@ -1,7 +1,7 @@
 {
   "interop-growth-contract": {
     "spec": ".jig/project/specs/interop-growth-contract.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
