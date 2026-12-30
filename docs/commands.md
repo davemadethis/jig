@@ -72,7 +72,7 @@ The [inventory](#inventory) at the end lists every command, action word, flag an
 ## Release and feedback
 
 - `/jig:release` builds and tags a version, the way this repo ships. The first time, it writes the release script with you. **Owner-only.**
-- `/jig:feedback` reports a bug in jig itself. It looks into the cause the way `/jig:investigator` does, and stages the report in the jig repo without patching your copy. **Owner-only.**
+- `/jig:feedback` reports a bug in jig itself. It looks into the cause the way `/jig:investigator` does, and stages the report in the jig repo without patching your copy. In a repo on another flavor of jig, it reports on that flavor's tool instead. `--target <repo>` sends the report to the repo you name. **Owner-only.**
 - `/jig:fix`, in the jig repo, turns staged feedback into specs.
 
 ## The checker

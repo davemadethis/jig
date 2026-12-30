@@ -28,7 +28,7 @@ Its folder says it is staged, so no line does. Where jig runs, `jig item id <fil
 hold` or `jig staging resolve` gives it one. An id once written is kept as it is.
 
 A `feedback` file, written by `/jig:feedback`, also carries `from:` (the reporting repo) and
-`jig_version:`. When the jig repo isn't registered it waits in the `feedback/` folder beside your
+`jig_version:`, or another flavor's `<flavor>_version:`. When the repo it is for isn't registered it waits in the `feedback/` folder beside your
 repos list (`jig repos` prints where), which `jig staging` lists too.
 
 ## Staging a file

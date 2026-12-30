@@ -40,6 +40,10 @@ Add one shared feedback contract to `docs/interoperability.md` (the page `intero
 - `Interpreted:` **Validation.** `staging check` accepts `kind: feedback` and requires `from:` and `target:`, plus the `<flavor>_version` key; a destination outside the target and an unknown kind are refused as for any staged file.
 - `Interpreted:` **CLI helper, optional.** `<cli> feedback` may exist as a standard command that takes the report on standard input (`--slug`, `--target`, `--body-file -`) and writes it by the rules above. A flavor that ships it must behave as the skill does. `jig` doesn't need one: `/jig:feedback` and `staging check` already cover the workflow, and `jig` adds none by this spec.
 - `Interpreted:` **Nothing else changes for `jig`.** Its skills, `from:` rule, `jig_version` and fallback folder stay as they are; the contract adds the `--target` routing and the cross-flavor behaviour above.
+- `Interpreted:` **A target with no staging folder** (settled with the hubnode, 2026-12-30). The skill says the folder is missing, suggests that repo's update, creates nothing there, and writes the report to `feedback/`.
+- `Interpreted:` **The version key is matched by its form** (the same). Any key of the form `<flavor>_version` passes `staging check`, with no list of flavors.
+- `Interpreted:` **An unlisted target stays refused by `staging check`** (the same), so a report waiting in `feedback/` for one is listed and doesn't pass it. Differences in jig says so.
+- `Interpreted:` **Where the smoke cases are** (the same). The report's cases are in the `feedback` section, not `staging`; the fixtures in `waiting` and `entries` get a version key.
 
 ## Done when
 
