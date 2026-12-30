@@ -40,7 +40,7 @@ CALL = re.compile(rf"\b(\w+)({PARENS})")
 MACRO_NAME = re.compile(r"[A-Z][A-Z0-9_]*|__\w+")
 # A call that is a declaration's type: by its name, by the `(*` after it, or by standing first.
 TYPE_CALL = re.compile(rf"\b(?:_Atomic|_*typeof(?:_unqual)?_*){PARENS}|\b\w+{PARENS}(?=\s*\(\s*\*)")
-FIRST_CALL = re.compile(rf"^(\s*(?:(?:const|volatile)\s+)*)(?:\w+{PARENS}\s*)+(?=\w)")
+FIRST_CALL = re.compile(rf"^(\s*(?:(?:const|volatile)\s+)*)(?:\w+{PARENS}\s*)+(?=[\w*])")
 MACRO_LINES = re.compile(rf"\s*(?:\w+{PARENS}\s*)+")
 TAGGED = re.compile(rf"\b(?:struct|union|enum)\b\s*(?:\w+{PARENS}\s*)*\w*\s*$")
 TYPE_WORDS = ("const", "volatile", "void", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "bool")
@@ -56,7 +56,7 @@ class Unreadable(Exception):
 
 def is_prototype(name: str, args: str) -> bool:
     """Whether NAME's parentheses ARGS, in a declaration with no value, hold parameters, not a macro's arguments."""
-    args = re.sub(r"\bsizeof\s*\([^()]*\)", "0", args)
+    args = re.sub(r"\b(?:sizeof|_*[Aa]lignof_*)\s*\([^()]*\)", "0", args)
     if PARAMETERS.search(args):
         return True
     # Only numbers and strings are a macro's; for any other word the text doesn't say, so the name's case does.
