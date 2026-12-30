@@ -20,7 +20,7 @@ from jig.board.board import (
 from jig.board.map import (
     MAP_UNMOVED, SYSTEMS, SYSTEMS_DEFAULTS, map_unmoved, read_systems_text, systems_board,
     systems_json)
-from jig.family.family import keys_commit, load_para
+from jig.family.family import keys_commit, load_para, unmoved_family
 from jig.systems.owners import ending_findings, listing_ending
 from jig.pages.findings import (
     approved_moves, carry_out, finding_id, findings_record, settle, state_tag)
@@ -233,6 +233,13 @@ def cmd_update(root: Path, args) -> int:
     if (keys := [key for key in GONE_BOARD_KEYS if key in data]) and (when := keys_commit(root, data)):
         warnings.append(f"by hand: commit the update first, then the keys below, {when}")
     warnings += [f"by hand: {CONFIG}'s `{key}`: {GONE_BOARD_KEYS[key]}" for key in keys]
+    # Which pages are at home and which form the glossary takes turn on what the repo is, a metarepo or
+    # not, and that is settled by the commit that takes a removed family key out.
+    unsettled = bool(unmoved_family(data))
+    if unsettled:
+        warnings.append("the pages and the glossary are read once those keys are gone, so run update again after "
+                        f"the commit that deletes them: until then no page moves and no answer in {CONFIG} "
+                        "findings is dropped")
     # With no stored next number, a counter's pattern is the only way to know what is taken.
     blind = [k for k, v in (data.get("reserve") or {}).items()
              if not (isinstance(v, dict) and v.get("pattern") and v.get("files"))]
@@ -261,10 +268,11 @@ def cmd_update(root: Path, args) -> int:
     warnings += [f"hook {h} isn't jig's: install-hooks keeps it, running first, as {h}.local"
                  for h in foreign_hooks() if h in HOOKS]
     # The owner's recorded yeses to a page's move (`findings` in the config).
-    carried, gone_ids, held = approved_moves(root, files, data, read)
+    carried, gone_ids, held = ([], [], []) if unsettled else approved_moves(root, files, data, read)
     rec = findings_record(data)
     review = agents_lines(root, here.parent / "AGENTS.md")
-    review += home_findings(root, files, data, [f for f, _ in review])
+    if not unsettled:
+        review += home_findings(root, files, data, [f for f, _ in review])
     review += [(f, f"{e} has no Touches line: add one under its status line, naming the pages "
                 f"it touches, a term as `{GLOSSARY} § <term>`, or {NONE_FORM} ({RULES_DIR}/rules-decisions.md, Decision records)")
                for f, e in untouched_entries(root, trunk)]
@@ -276,12 +284,13 @@ def cmd_update(root: Path, args) -> int:
     review += [(CONFIG, step) for step in visibility_step(data)]
     review += procedure_lines(root, files, here.parent / "AGENTS.md")
     review += overlapping_skills(root, files)
-    review += project_review(root, files, rec)
+    if not unsettled:
+        review += project_review(root, files, rec)
     review += [(f"ending:{e['ref']}", f"an ending of product files no system claims ({', '.join(e['files'][:3])}"
                 f"{' …' if len(e['files']) > 3 else ''}): code, as {listing_ending(e['ref'], data)}, or the owner's "
                 f"exception that it isn't" + state_tag(e, rec))
                for e in ending_findings(files, data)]
-    if problems := glossary_out_of_form(root):
+    if not unsettled and (problems := glossary_out_of_form(root)):
         review.append((GLOSSARY, f"isn't in the one form ({RULES_DIR}/rules-docs.md, Documentation), and update "
                        f"re-forms nothing: {'; '.join(problems)}. Rebuild it by hand: `# {GLOSSARY_TITLE}` "
                        f"first, then `# {BASIC_TERMS}`, a product per #, a feature per ##, a term per ###"))

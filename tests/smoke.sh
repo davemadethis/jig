@@ -11313,7 +11313,7 @@ expect_pass both
 # A family just after each repo committed its update, planted with the hooks off: the head's config and
 # roadmap as an older jig left them. The head is a full one: two products, the second its member's, at an
 # earlier type than the first; a page, a decision record; its own staged doc, waiting on its member's.
-OH="$T/old-head"; pcnew "$OH" && git add -A && git commit -qm init && tometa oh >/dev/null
+OH="$T/old-head"; pcnew "$OH" && git add -A && git commit -qm init && tometa oh eco >/dev/null
 printf '\n### Pair\n\nBinds: Widget, Gadget\n\nA pair.\n\n# Widget\n\nRepo: none\nKind: software\n\nThe widget.\n\n# Gadget\n\nRepo: om\nKind: software\n\nThe gadget.\n' >> docs/glossary.md
 printf '# Shared\n\nShared is.\n' > docs/shared.md; mkdir -p .jig/product/decisions; srec "one rule" | sed 's/^# ?\./# 1./' > .jig/product/decisions/0001-one-rule.md
 git add -A && git -c core.hooksPath=/dev/null commit -qm board
@@ -11324,12 +11324,19 @@ stage plan.md this feature-request new .jig/project/specs/plan.md 'want a\n'; ph
 msg="families: a member's staged doc held in its head's roadmap commits"
 expect_pass git commit -qm "hold plan"
 cfgset kind '"para"' && git add -A && git -c core.hooksPath=/dev/null commit -qm planted
-cd "$OH" && cfgset kind '"meta"' && cfgdel docs_only && oldholds && git add -A && git -c core.hooksPath=/dev/null commit -qm planted
+# In it, a page at home in its genre, which a code repo's layout would move, and one that breaks the page
+# contract, which only a head's layout says; the owner has answered both.
+cd "$OH" && mkdir -p docs/eco/shared && printf '# Shared\n\nShared is.\n' > docs/eco/shared/shared.md && printf 'x\n' > docs/eco/shared/data.csv && printf '# Other\n\nOther is.\n' > docs/eco/other.md
+cfgset findings '{"page:docs/eco/shared/shared.md": "approved", "contract:docs/eco/other.md": "deferred: later"}'
+cfgset kind '"meta"' && cfgdel docs_only && oldholds && git add -A && git -c core.hooksPath=/dev/null commit -qm planted
 msg="families: the head's update says: the update, then once each pararepo has committed its own, the config and the rename in one commit"
 out=$($UP 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'commit the update first, then the keys below, in one commit with the rename of each .holds. to .entries. in .* (in a family.s head, once each pararepo has committed its update)'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="families: a head on the old keys, its glossary holding a Binds: term, is told nothing about its glossary"
 expect_pass sh -c "grep -q '^Binds: ' docs/glossary.md && ! echo \"\$0\" | grep -q 'docs/glossary.md: '" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="families: there, update lists none of its pages and says to run it again once the keys are gone; --apply moves no page and drops no answer"
+out2=$($UP --apply 2>&1); st=$(git status --porcelain)
+expect_pass sh -c "for o in \"\$0\" \"\$1\"; do echo \"\$o\" | grep -q 'the pages and the glossary are read once those keys are gone, so run update again' && ! echo \"\$o\" | grep -q 'docs/' || exit 1; done; test -z \"\$2\"" "$out" "$out2" "$st"; [ "$fail" = 0 ] || echo "$out$out2$st"
 msg="families: the member's update says: the update, then the config after the head's rename, and so does its hook"
 cd "$OM"; out=$($UP 2>&1); printf 'x\n' > x.txt && git add x.txt; out2=$(git commit -qm x 2>&1); rc=$?; git rm -qf x.txt
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'commit the update first, then the keys below, in a commit after oh.s that renames each .holds. to .entries.' && echo \"\$1\" | grep -q 'By hand first, in a commit after oh.s that renames each'" "$out" "$out2"; [ "$fail" = 0 ] || echo "$out$out2"
@@ -11348,6 +11355,8 @@ expect_pass sh -c "test $rc$rc2 = 00 && git -C '$OH' grep -q '^after: ' HEAD -- 
 msg="families: once that head's config is moved, update still says nothing of its glossary, and reports one really out of form"
 cd "$OH"; out=$($UP 2>&1); printf '\n# Loose\n\nNo kind.\n' >> docs/glossary.md; out2=$($UP 2>&1); git checkout -q -- docs/glossary.md
 expect_pass sh -c "! echo \"\$0\" | grep -q 'docs/glossary.md: ' && echo \"\$1\" | grep -q 'docs/glossary.md: isn.t in the one form'" "$out" "$out2"; [ "$fail" = 0 ] || echo "$out$out2"
+msg="families: and then it lists that head's page in no genre, keeps the deferral, proposes no move, and no longer says to run it again"
+expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/shared.md: a metarepo page in no genre folder' && ! echo \"\$0\" | grep -q 'git mv\|run update again\|contract:docs/eco/other.md: the finding no longer fires'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="families: one reader: outside links_of, and family_problems and visibility_step which judge them, jig.py reads no family key from a config"
 expect_pass sh -c "! awk '/^def (links_of|family_problems|visibility_step)\\(/{f=1} /^def /&&!/^def (links_of|family_problems|visibility_step)\\(/{f=0} !f' '$P/jig/jig.py' | grep -nE 'get\\(\"(head|family|visibility|publics)\"|\\[\"(head|family|visibility|publics)\"\\]' | grep -v 'tiers\.get(\"family\"'"
 }

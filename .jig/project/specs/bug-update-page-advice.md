@@ -28,8 +28,8 @@ Read and run at bb7e5003, the head of `bug-update-one-commit`, in throwaway clon
 - [seen] There, it also leaves out what is true: ten pages off the page contract show only once the keys are gone.
 - [seen] In the second, whose pages sit elsewhere, no wrong move is printed. A page in its genre is listed as having no home, and 13 findings show only once the keys are gone.
 - [seen] The moves come from `home_findings`, not from `project_review`, which the review named.
-- [assumed] An answer the owner recorded as `approved` for such a move is carried out by `jig update --apply`: `approved_moves` reads the same findings, and the guard that leaves a head's moves to a job is `is_meta`, false there. From reading the code; the worker shows it in a run first.
-- [assumed] There, `--apply` also drops recorded answers: `approved_moves` returns each approval and deferral whose finding no longer fires, `carry_out` deletes them from the config, and a finding true only of a head doesn't fire yet. From reading the code, as above.
+- [seen] An answer the owner recorded as `approved` for such a move is carried out by `jig update --apply`: `approved_moves` reads the same findings, and the guard that leaves a head's moves to a job is `is_meta`, false there. Run at 1c803719 in a throwaway head holding `kind: meta`: `--apply` moved `docs/eco/shared/shared.md` to `docs/shared/shared.md`, out of its declared genre.
+- [seen] There, `--apply` also drops recorded answers: `approved_moves` returns each approval and deferral whose finding no longer fires, `carry_out` deletes them from the config, and a finding true only of a head doesn't fire yet. In the same run it dropped `contract:docs/eco/other.md`, recorded as deferred.
 - [seen] `bug-update-one-commit` already holds back the glossary's form with the test `unmoved_family` makes, and nothing says to run update again.
 
 ## Done when
