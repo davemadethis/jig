@@ -4,11 +4,11 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from jig.base.paths import HANDOFFS, ROADMAP, RULES_DIR, STAGING, TEMPLATES
+from jig.base.paths import CONFIG, HANDOFFS, ROADMAP, RULES_DIR, STAGING, TEMPLATES
 from jig.base.git import added_lines, git, in_index, main_root, matches, read_raw, show_at
 from jig.base.files import read_text
-from jig.board.board import Board, trunk_show
-from jig.family.family import load_meta, load_para, meta_checkout, unrenamed, unrenamed_head
+from jig.board.board import Board, config_of, docs_only, trunk_show
+from jig.family.family import load_para, meta_checkout, unrenamed, unrenamed_head
 from jig.items.items import ITEM_ID, STAGED_CITE, is_spec, item_id_of
 from jig.roadmap.plan import (
     ENTRY, Snapshot, item_index, phase_key, planned_by, roadmap_holders, roadmap_records)
@@ -72,7 +72,8 @@ def entries_rules(board: "Board", paths: list[str], guarded: list[str]) -> list[
     carried, forwarded = carried_items(snap), forwarded_items(snap)
     # An item this commit deletes ends by its message, which the commit-msg hook reads.
     leaving = leaving_held(board)
-    meta = load_meta(board.trunk) is not None
+    # Judged by the config this commit leaves, so the commit that makes a head docs-only may hold its members' items.
+    meta = docs_only(config_of(in_index(CONFIG)) if CONFIG in paths else board.data)
     for e, hs in sorted(owner.items()):
         # A spec may be held by several scopes, once in each; a staged doc, one nascent piece of
         # work, has one place in the plan.

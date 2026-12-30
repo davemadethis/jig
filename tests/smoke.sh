@@ -11183,6 +11183,7 @@ OH="$T/old-head"; pcnew "$OH" && git add -A && git commit -qm init && tometa oh 
 printf '{"products": [], "phases": [{"name": "alpha", "scopes": [{"id": "a", "text": "A"}]}], "no_phase": []}\n' > .jig/project/roadmap.json && git add -A && git commit -qm roadmap
 OM="$T/old-member"; pcnew "$OM" && git add -A && git commit -qm init && topara oh "$OH" >/dev/null && git add -A && git commit -qm board && $J repos add "$OM" --name om >/dev/null
 stage plan.md this feature-request new .jig/project/specs/plan.md 'want a\n'; phold "$OH" alpha/a .jig/project/staging/plan.md >/dev/null 2>&1
+(cd "$OH" && stage own.md this feature-request new .jig/project/specs/own.md 'own\n' && $J roadmap hold alpha/a .jig/project/staging/own.md && git commit -qm "hold own") >/dev/null 2>&1
 msg="families: a member's staged doc held in its head's roadmap commits"
 expect_pass git commit -qm "hold plan"
 cfgset kind '"para"' && git add -A && git -c core.hooksPath=/dev/null commit -qm planted
@@ -11198,10 +11199,13 @@ cd "$OH" && cfgset docs_only true && git add -A && git -c core.hooksPath=/dev/nu
 cd "$OM" && cfgdel kind && git add -A; out=$(git commit -qm config 2>&1); rc=$?; undo
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'plan.md can.t be read as held: commit here after oh has renamed each .holds. to .entries.' && ! echo \"\$0\" | grep -q 'git rm --cached'" "$out"; [ "$fail" = 0 ] || echo "$out"
 cd "$OH" && git reset -q --hard HEAD~1
+msg="families: a repo not yet docs-only, its commit leaving the config alone, is refused a roadmap holding another repo's item"
+newentries && git add -A; out=$(git commit -qm rename 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'which no item on main carries'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="families: followed as printed, the head's config and rename in one commit, then the member's config, no hook refuses"
 cfgdel kind && cfgset docs_only true && newentries && git add -A; out=$(git commit -qm "keys and rename" 2>&1); rc=$?
 cd "$OM" && cfgdel kind && git add -A; out="$out$(git commit -qm config 2>&1)"; rc2=$?
-expect_pass test "$rc$rc2" = 00; [ "$fail" = 0 ] || echo "$out"
+expect_pass sh -c "test $rc$rc2 = 00 && git -C '$OH' ls-files | grep -q staging/own.md && test \$(grep -cE '^ +\"[0-9A-Z]{26}\"' '$OH/.jig/project/roadmap.json') = 2"; [ "$fail" = 0 ] || echo "$out"
 msg="families: one reader: outside links_of, and family_problems and visibility_step which judge them, jig.py reads no family key from a config"
 expect_pass sh -c "! awk '/^def (links_of|family_problems|visibility_step)\\(/{f=1} /^def /&&!/^def (links_of|family_problems|visibility_step)\\(/{f=0} !f' '$P/jig/jig.py' | grep -nE 'get\\(\"(head|family|visibility|publics)\"|\\[\"(head|family|visibility|publics)\"\\]' | grep -v 'tiers\.get(\"family\"'"
 }

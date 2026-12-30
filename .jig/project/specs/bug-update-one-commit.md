@@ -42,7 +42,7 @@ Every hand step jig prints for an update can be followed as printed: no hook ref
 
 ## Out of scope
 - Converting the file: a format change ships a check and hand steps.
-- Letting through anything the hooks refuse today: only what their messages say changes.
+- Letting through anything the hooks refuse today, but one: the commit that makes a repo docs-only is judged as a docs-only repo's, so its roadmap may hold other repos' items. Otherwise only what their messages say changes.
 
 ## Touches
 - `plugin/templates/jig/jig.py`, or the modules it is built from once `jig-modules` has merged: `items_by_hand` and the config-key warnings in `update`, `unmoved_family`, and both messages of `entries_rules`
@@ -57,6 +57,7 @@ Every hand step jig prints for an update can be followed as printed: no hook ref
 ## Decisions
 - Interpreted: "the small fixes" is the roadmap's scope of reported fixes, and "the split" is `jig-modules`.
 - Interpreted: the smoke plants the state just after the update's own commit: this release's `jig.py`, an old config key and a roadmap with `holds`. Committing the update under the older hook is [seen] in the Givens, and no older `jig.py` enters the tests.
+- `entries_rules` reads docs-only from the config the commit leaves, when the commit changes the config: else no order of commits passes in a head whose roadmap holds its own staged doc and a member's item. The owner, 2026-12-29, on the hubnode's pick of this: "Take all your picks".
 - Interpreted: a pararepo's run reads the head's roadmap through its config's `head`, since it reads as an orthorepo until the head's config says `docs_only: true`.
 - Interpreted: a repo already on 0.24.0 that still holds a removed key gets no case of its own: every commit there is refused, the update's too, and the refusal names the right first step.
 
