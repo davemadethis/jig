@@ -14,5 +14,32 @@
       "src/jig/decisions/reading.py"
     ],
     "reserved": {}
+  },
+  "three-folder-boundary": {
+    "spec": ".jig/project/specs/three-folder-boundary.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "docs/interoperability.md",
+      "docs/commands.md",
+      "CHANGELOG.md",
+      "tests/smoke.sh",
+      "plugin/templates/jig/jig.py",
+      "src/jig/registry/registry.py",
+      "src/jig/registry/names.py",
+      "src/jig/survey/survey.py",
+      "src/jig/update/update.py",
+      "src/jig/commands/main.py",
+      "src/jig/board/board.py",
+      "src/jig/family/family.py",
+      "src/jig/hooks/rules.py",
+      "docs/registry.md",
+      "docs/survey.md",
+      "docs/board.md",
+      "docs/update.md",
+      "plugin/templates/jig/process/rules/rules-repos.md"
+    ],
+    "reserved": {}
   }
 }
