@@ -39,7 +39,7 @@
   },
   "interop-feedback-contract": {
     "spec": ".jig/project/specs/interop-feedback-contract.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -55,7 +55,8 @@
       "plugin/skills/stage/SKILL.md",
       "plugin/skills/fix/SKILL.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "interop-walkthrough-and-usher-required": {
     "spec": ".jig/project/specs/interop-walkthrough-and-usher-required.md",
