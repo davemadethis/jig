@@ -50,7 +50,8 @@
       "src/jig/pages/checks.py",
       "docs/family.md",
       "docs/designers.md",
-      "docs/board.md"
+      "docs/board.md",
+      "src/jig/privacy/search.py"
     ],
     "reserved": {}
   },
