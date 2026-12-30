@@ -103,6 +103,8 @@ JSON_TEMPLATES = {"phase.json": "phase", "scope.json": "scope", "no-phase-item.j
 EXPORT = f"{DIR}/product/exports.json"
 # Where the list was: nothing reads it, and update and survey name one left behind.
 OLD_EXPORT = f"{DIR}/process/export.json"
+# The line every git hook jig writes carries: a hook without it is someone else's to keep.
+HOOK_MARKERS = ("# jig hook",)
 
 DERIVE = f"{DIR}/process/scripts/derive.sh"
 CHECK = f"{DIR}/process/scripts/check.sh"
@@ -16016,6 +16018,22 @@ def replace_tree(loc: Path, files: dict, e: Entry) -> list[str]:
     return [f for f in was if f not in files]
 
 
+def hooks_but_jigs(loc: Path, to: Path) -> None:
+    """Fill the folder TO with a hook for each the checkout LOC runs, but jig's own: a wrapper that
+    runs it where it is, and in place of one jig wrote, the repo's own that jig's would run first."""
+    hooks = Path(git("rev-parse", "--path-format=absolute", "--git-path", "hooks", cwd=str(loc)))
+    for h in sorted(hooks.iterdir()) if hooks.is_dir() else []:
+        if not h.is_file() or h.name.endswith((".sample", ".local")) or not os.access(h, os.X_OK):
+            continue
+        if any(m in read_text(h, errors="replace") for m in HOOK_MARKERS):
+            h = h.with_name(f"{h.name}.local")
+            if not os.access(h, os.X_OK):
+                continue
+        wrapper = to / h.name.removesuffix(".local")
+        write_text(wrapper, f"#!/bin/sh\nexec {shlex.quote(h.as_posix())} \"$@\"\n")
+        wrapper.chmod(0o755)
+
+
 def export_write(root: Path, board: "Board", t: Target, tag: str | None) -> int:
     """Build a target's files from a release tag, scan them, build them, and commit them in its
     checkout, tagged; never push (rules-export.md, The export)."""
@@ -16072,29 +16090,36 @@ def export_write(root: Path, board: "Board", t: Target, tag: str | None) -> int:
               "doesn't build on its own. Nothing is written.", file=sys.stderr)
         return 2
     record_pass(files, e, git("rev-parse", f"{tag}^{{commit}}"))
+    head = git("rev-parse", "-q", "--verify", "HEAD", cwd=str(loc))
     gone = replace_tree(loc, files, e)
     who = {"GIT_AUTHOR_NAME": ident["name"], "GIT_AUTHOR_EMAIL": ident["email"],
            "GIT_COMMITTER_NAME": ident["name"], "GIT_COMMITTER_EMAIL": ident["email"]}
     env = plain_env(**who)
     # Unsigned: a signature made with the owner's own key can carry their real address.
     unsigned = ["-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false"]
-    # A private target's hooks judge its own work, by its own map and records, which no export may
-    # change to suit them: they are off for this commit, whose files the export has searched itself.
-    hooks = ["-c", f"core.hooksPath={os.devnull}"] if e.visibility == "private" else []
     # Staged by name: with the target's .gitignore replaced, `git add -A` could take in files it hid.
     # What goes is taken out first, or a name changed only in case would stay beside the new one.
     index = {"--force-remove": gone, "--add": sorted(files)}
-    for cmd in (["git", "update-index", "--force-remove", "-z", "--stdin"],
-                ["git", "update-index", "--add", "--replace", "-z", "--stdin"],
-                ["git", *unsigned, *hooks, "commit", "-q", "--allow-empty", "-m", f"release {tag}"],
-                ["git", *unsigned, "tag", "-a", tag, "-m", tag]):
-        p = subprocess.run(cmd, cwd=loc, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           input="".join(f"{f}\0" for f in index.get(cmd[2], ())))
-        if p.returncode:
-            # The target's hooks may refuse the commit: it had no changes, so its last one is how it was.
-            if "tag" not in cmd:
-                git("reset", "-q", "--hard", cwd=str(loc))
-            die(f"{' '.join(cmd[:2])} in {loc}: {p.stderr.strip()}", 2)
+    with tempfile.TemporaryDirectory(prefix="jig-hooks-") as tmp:
+        hooks = []
+        if e.visibility == "private":
+            # jig's checks there hold that repo's own work to its map and records, which the export may
+            # not change to suit them, so they alone are skipped (rules-export.md, A private target).
+            hooks_but_jigs(loc, Path(tmp))
+            hooks = ["-c", f"core.hooksPath={Path(tmp).as_posix()}"]
+        for cmd in (["git", "update-index", "--force-remove", "-z", "--stdin"],
+                    ["git", "update-index", "--add", "--replace", "-z", "--stdin"],
+                    ["git", *unsigned, *hooks, "commit", "-q", "--allow-empty", "-m", f"release {tag}"],
+                    ["git", *unsigned, "tag", "-a", tag, "-m", tag]):
+            p = subprocess.run(cmd, cwd=loc, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               input="".join(f"{f}\0" for f in index.get(cmd[2], ())))
+            if p.returncode:
+                # A hook of the target's own may refuse either: it had no changes, so its last commit is how it was.
+                if not head:
+                    git("update-ref", "-d", "HEAD", cwd=str(loc))
+                git("reset", "-q", "--hard", *([head] if head else []), cwd=str(loc))
+                step = "tag" if "tag" in cmd else "commit"
+                die(f"refused: git {step} in {loc}: {p.stderr.strip()}\nNothing is written.", 2)
     print(f"exported {tag} to {loc} as {git('rev-parse', '--short=12', 'HEAD', cwd=str(loc))}, tagged {tag}, "
           f"under {ident['name']} <{ident['email']}>; nothing is pushed.")
     print(git("show", "--stat", "--format=", "HEAD", cwd=str(loc)))
@@ -18969,8 +18994,6 @@ def live_python(text: str) -> str | None:
 
 HOOKS = ("pre-commit", "pre-merge-commit", "pre-push", "post-checkout", "post-merge",
          "commit-msg")
-# The line every hook jig writes carries: a hook without it is someone else's to keep.
-HOOK_MARKERS = ("# jig hook",)
 
 
 def foreign_hooks() -> list[str]:

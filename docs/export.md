@@ -11,7 +11,10 @@ can publish several products, each from its own folder. `.jig/` is always privat
 remotes nobody else can read.
 
 A target can also be a private repo that exists to receive the export. The export leaves its `.jig/` and its
-own agent instructions alone, and replaces every other tracked file. That repo's git hooks don't run on the export's commit.
+own agent instructions alone, and replaces every other tracked file. The export's commit skips the
+hooks jig installed there. That repo's other hooks run, and a refusal from one stops the export.
+A line added by hand to a hook file jig installed is skipped with that file: a check of the repo's own goes in
+`<hook>.local` beside it, which runs.
 
 ## Writing a release to a target
 

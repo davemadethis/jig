@@ -11790,7 +11790,7 @@ expect_pass test -z "$a$b"
 (pcnew "$PR/vault" && git config user.name "$PGH" && git config user.email "$PNR" && chmod +x .jig/process/scripts/*.sh && git add -A && git commit -qm init && $J init --visibility private && cfgset family '"vaultfam"' && mkdir -p .jig/project/specs old/deep
  printf '{"systems": {"own": {"page": "docs/own.md", "code": ["own/**"], "tests": ["own/t.py"]}}}\n' > .jig/product/systems.json
  printf '# Its spec\n' > .jig/project/specs/x.md; printf 'Its own words.\n' > AGENTS.md; printf 'gone\n' > old/deep/gone.txt; printf 'hidden.txt\n' > .gitignore
- git add -A; git -c core.hooksPath=/dev/null commit -qm own; printf 'local\n' > hidden.txt) >/dev/null 2>&1
+ git add -A; git -c core.hooksPath=/dev/null commit -qm own; printf '#!/bin/sh\necho ran >> "%s"\n' "$T/ran" > .git/hooks/pre-commit.local; chmod +x .git/hooks/pre-commit.local; printf 'local\n' > hidden.txt) >/dev/null 2>&1
 mkdir -p "$PR/vault-kin"
 (cd "$PR/vault-kin" && git init -q -b main && git config user.name "$PGH" && git config user.email "$PNR" && mkdir -p .jig/process && printf '{"visibility": "private", "head": "vault", "trunk": "main"}\n' > .jig/process/config.json && git add -A && git commit -qm own)
 $J repos add vault "$PR/vault" >/dev/null; $J repos add vault-kin "$PR/vault-kin" >/dev/null
@@ -11800,8 +11800,8 @@ msg="export_targets: a private target is scanned from its own side: its family s
 was=$(own); printf 'see vault-kin\n' > a/src/x.txt; printf 'y = 1\n' > a/src/y.py; keep "$TOV"; git add -A; git commit -qm "to vault" >/dev/null 2>&1; r0=$?; git tag -a v0.11.0 -m v0.11.0
 out=$($J export twin-a 2>&1); rc=$?; hid=$(code test -f "$PR/vault/hidden.txt"); rm -f "$PR/vault/hidden.txt"; printf 'see ember-kit\n' > a/src/x.txt; ptag v0.12.0; out2=$($J export twin-a 2>&1); rc2=$?
 expect_pass sh -c "test $r0$rc = 00 && test $rc2 = 2 && echo \"\$1\" | grep -q 'a/src/x.txt:1: ember-kit (repo)'" "$out" "$out2"
-msg="export_targets: into a private target jig set up, its .jig/ and AGENTS.md stay byte for byte, every other tracked file is replaced, its changelog and code its map doesn't claim included, the folders that empties go, and a file it ignored isn't taken in"
-expect_pass sh -c "test \"\$0\" = \"\$1\" && test \"\$2\" = 'AGENTS.md README.md docs/engine.md src/x.txt src/y.py ' && test -f '$PR/vault/.jig/project/specs/x.md' && test -x '$PR/vault/.git/hooks/pre-commit' && test ! -e '$PR/vault/old' && test $hid = 0" "$was" "$(own)" "$(git -C "$PR/vault" ls-tree -r --name-only v0.11.0 | grep -v '^\.jig/' | tr '\n' ' ')"
+msg="export_targets: into a private target jig set up, its .jig/ and AGENTS.md stay byte for byte, every other tracked file is replaced, its changelog and code its map doesn't claim included, past jig's hooks and not its own, the folders that empties go, and a file it ignored isn't taken in"
+expect_pass sh -c "test \"\$0\" = \"\$1\" && test \"\$2\" = 'AGENTS.md README.md docs/engine.md src/x.txt src/y.py ' && test -f '$PR/vault/.jig/project/specs/x.md' && grep -q 'jig hook' '$PR/vault/.git/hooks/pre-commit' && test \"\$(cat '$T/ran')\" = ran && test ! -e '$PR/vault/old' && test $hid = 0" "$was" "$(own)" "$(git -C "$PR/vault" ls-tree -r --name-only v0.11.0 | grep -v '^\.jig/' | tr '\n' ' ')"
 msg="export_targets: a private target off its trunk is refused"
 printf 'z\n' > a/src/x.txt; ptag v0.13.0; git -C "$PR/vault" switch -q -c side; out=$($J export twin-a 2>&1); rc=$?; git -C "$PR/vault" switch -q main
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'on its trunk, main'" "$out"
@@ -11811,6 +11811,13 @@ expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"holds src/z.txt, whi
 msg="export_targets: a name changed only in case leaves one file in the target"
 rm "$PR/vault/src/z.txt"; git mv a/src/z.txt a/src/Z.txt; ptag v0.15.0; $J export twin-a >/dev/null 2>&1; git mv a/src/Z.txt a/src/z.txt; ptag v0.16.0; $J export twin-a >/dev/null 2>&1
 expect_pass sh -c "git -C '$PR/vault' ls-tree -r --name-only v0.15.0 | grep -qx src/Z.txt && test \"\$(git -C '$PR/vault' ls-tree -r --name-only v0.16.0 | grep -i 'src/z')\" = src/z.txt && $J export --check twin-a v0.16.0"
+msg="export_targets: a refusal from a private target's own hook, beside jig's or with no jig there, at the commit or the tag, leaves it as it was"
+stays() { h=$(git -C "$1" rev-parse HEAD); out=$($J export twin-a 2>&1); rc=$?; test $rc = 2 && echo "$out" | grep -q "$2" && test "$(git -C "$1" rev-parse HEAD)" = "$h" && test -z "$(git -C "$1" status --porcelain)$(git -C "$1" tag -l "$3")" || echo "$1 $3: $out"; }
+printf 'z\n' >> a/src/x.txt; ptag v0.17.0; printf '#!/bin/sh\necho no-local >&2; exit 1\n' > "$PR/vault/.git/hooks/pre-commit.local"; s1=$(stays "$PR/vault" no-local v0.17.0); rm "$PR/vault/.git/hooks/pre-commit.local"
+keep "d['twin-a'].update(target='vault-kin', visibility='private')"; ptag v0.18.0; k="$PR/vault-kin/.git/hooks"; mkdir -p "$k"; printf '#!/bin/sh\necho no-kin >&2; exit 1\n' > "$k/pre-commit"; chmod +x "$k/pre-commit"; s2=$(stays "$PR/vault-kin" no-kin v0.18.0); rm "$k/pre-commit"
+printf '#!/bin/sh\nif [ "$1" = prepared ] && grep -q refs/tags/; then echo no-tag >&2; exit 1; fi\n' > "$k/reference-transaction"; chmod +x "$k/reference-transaction"; s3=$(stays "$PR/vault-kin" no-tag v0.18.0); rm "$k/reference-transaction"
+expect_pass test -z "$s1$s2$s3"
+keep "$TOV"; ptag v0.19.0
 msg="export_targets: the entry is refused once its private target turns public"
 sed -i.bak 's/"private"/"public"/' "$PR/vault/.jig/process/config.json" && rm "$PR/vault/.jig/process/config.json.bak" && git -C "$PR/vault" -c core.hooksPath=/dev/null commit -qam open
 out=$($J export twin-a 2>&1); rc=$?; printf 'z2\n' > a/src/x.txt; git add -A; out2=$(git commit -qm x 2>&1); rc2=$?; undo

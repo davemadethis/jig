@@ -66,6 +66,8 @@ JSON_TEMPLATES = {"phase.json": "phase", "scope.json": "scope", "no-phase-item.j
 EXPORT = f"{DIR}/product/exports.json"
 # Where the list was: nothing reads it, and update and survey name one left behind.
 OLD_EXPORT = f"{DIR}/process/export.json"
+# The line every git hook jig writes carries: a hook without it is someone else's to keep.
+HOOK_MARKERS = ("# jig hook",)
 
 DERIVE = f"{DIR}/process/scripts/derive.sh"
 CHECK = f"{DIR}/process/scripts/check.sh"

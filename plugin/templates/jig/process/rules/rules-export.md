@@ -51,8 +51,8 @@ A job that adds a file selects it or keeps it in, on its own branch. A public is
 this repo's name in a file it gets is a find like any other repo's: write what the public calls itself.
 
 **A private target** is a repo that exists to receive the export. Its `.jig/` and `AGENTS.md` are
-its own, and the export never writes, replaces or removes either; it replaces every other tracked file,
-and that repo's hooks don't run on its commit.
+its own, and the export never writes, replaces or removes either; it replaces every other tracked file.
+Its commit skips jig's own hooks there; every other hook runs, and one's refusal stops the export.
 
 ## The export
 
