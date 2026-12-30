@@ -15,7 +15,7 @@ from jig.base.files import read_text, shell_word
 from jig.base.markdown import squeeze
 from jig.board.board import GONE_BOARD_KEYS, Board, config_at, config_here, is_meta
 from jig.board.map import SYSTEMS
-from jig.family.family import family_record, unmoved_family
+from jig.family.family import family_record
 from jig.items.items import (
     OLD_ENTRY_IN_JSON, RETIRED_ITEM_KEYS, ULID, body_top, is_item, is_spec, item_header, new_item_id)
 from jig.workflows.roles import FLOWS, HUBNODE_STEPS, ROLES, flow_steps, step_owner
@@ -208,9 +208,8 @@ def spec_scopes(text: str) -> list[str]:
 
 def glossary_out_of_form(root: Path) -> list[str]:
     """The problems ROOT's glossary has in the one form: reported, never re-formed, since its
-    rebuild is the owner's. Not judged while the config holds a removed family key: which form is the
-    repo's, a metarepo's or not, is settled by the commit that takes the key out."""
-    if not (root / GLOSSARY).is_file() or unmoved_family(config_here(root)):
+    rebuild is the owner's."""
+    if not (root / GLOSSARY).is_file():
         return []
     return [p for _, p in glossary_problems(read_raw(root / GLOSSARY), is_meta(root))]
 

@@ -17,20 +17,5 @@
       "plugin/templates/jig/process/rules/rules-staging.md"
     ],
     "reserved": {}
-  },
-  "bug-update-page-advice": {
-    "spec": ".jig/project/specs/bug-update-page-advice.md",
-    "state": "gated",
-    "after": [],
-    "owns": [],
-    "shares": [
-      "plugin/templates/jig/jig.py",
-      "src/jig/update/update.py",
-      "src/jig/update/review.py",
-      "tests/smoke.sh",
-      "CHANGELOG.md"
-    ],
-    "reserved": {},
-    "check": "batch"
   }
 }
