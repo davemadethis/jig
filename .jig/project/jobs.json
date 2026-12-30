@@ -58,7 +58,7 @@
   },
   "interop-walkthrough-and-usher-required": {
     "spec": ".jig/project/specs/interop-walkthrough-and-usher-required.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
