@@ -1,7 +1,7 @@
 {
   "unified-exports": {
     "spec": ".jig/project/specs/unified-exports.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
