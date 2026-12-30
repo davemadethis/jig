@@ -51,6 +51,8 @@ Each was reproduced in a throwaway repo at ac2d73eb.
 ## Decisions
 - Interpreted: what the remote already holds is published, and refusing it undoes nothing, so the first judgment starts there. This loosens M4: before the first release, a direct commit that reached the remote with the hook skipped is accepted from then on.
 - Interpreted: a docs-only repo has no database, since M1 lets it hold no code.
+- Interpreted: `docs/commands.md`, `rules-systems.md` and the database, drafter, update and help skills keep "sets `data`": each says what to do when working on tables, and a docs-only repo has none. So does the `jig schema check` line in `docs/data.md`, a command that runs there as before.
+- Interpreted: the remote is the one trunk is set to push to, else the first `git remote` lists, as the privacy search picks it.
 - The three fixes share one spec because each is a few lines, as they were staged.
 
 ## Roles
