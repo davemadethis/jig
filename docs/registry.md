@@ -11,6 +11,12 @@ jig shares them.
 [designer](designers.md)'s folder is. A name that matches only once its punctuation is dropped is
 refused, with the listed name it is near: two near-identical names have sent work to the wrong repo.
 
+`jig repos` reads what each listed repo [declares](interoperability.md#declaration), and prints its
+flavor. `dotfolder` finds the folder that says it, whichever flavor's it is, and writes nothing there.
+A repo whose config lacks a required key, or that has two flavors' dotfolders, is marked in the list
+with what to do by hand. `jig repos add` refuses it. A repo with no config is listed and added all the
+same. One marked repo stops nothing in the others.
+
 ## Folders kept somewhere else
 
 `JIG_PATHS`, an environment variable, tells every command where this host keeps the folders the repos list names, for a session that sees them mounted somewhere else (a cloud session linked to your computer, a container): `<your path>=<its folder here>`, pairs separated by `;`, beside `JIG_CONFIG`, which names the list itself. A path that is here is used as it is. A path given as a mount that a pair covers is saved in the list as your own. `repos`, `designer` and `sketcher` print each pair in force, and the last two refuse to make a folder in place of one of yours that can't be found.

@@ -19,6 +19,7 @@ STAMP = 19
 BOARD_DEFAULTS = {
     "version": STAMP,
     "name": "",            # init and update fill it with the folder name; staging's targets match it
+    "flavor": "jig",       # which jig the repo runs (docs/interoperability.md, Declaration)
     # Who may read the repo (rules-repos.md): in every config. What ties it to other repos
     # (docs_only, head, family) is written only where it holds.
     "visibility": None,
@@ -206,6 +207,14 @@ def config_here(root: Path) -> dict:
 def docs_only(conf: dict) -> bool:
     """Whether a repo holds docs and no code, as its config says."""
     return conf.get("docs_only") is True
+
+
+def missing_keys(conf: dict, flavor: str = "jig") -> dict[str, str]:
+    """{key: its hand step} for each of the four keys every flavor's config must hold that CONF lacks."""
+    need = {"name": "the repo's name", "flavor": f"`{flavor}`", "version": "the version of its layout",
+            "trunk": "the trunk branch's name"}
+    return {k: f"`{k}` is missing: set it to {v}, by hand, in a commit on its trunk"
+            for k, v in need.items() if conf.get(k) in (None, "")}
 
 
 def visibility_step(conf: dict) -> list[str]:

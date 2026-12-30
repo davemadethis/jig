@@ -11,6 +11,8 @@ what bringing a repo onto jig would take, and later how you catch what has drift
   [page contract](pages.md#the-page-contract) or on the wrong level.
 - Code in no [system](systems.md), systems with no tests, and pages that cover no code.
 - Paths a page names that trunk no longer has.
+- A missing one of the [three folders](interoperability.md#three-folders), and a required key the config
+  lacks.
 - Checks the repo's config asks for and its `check.sh` doesn't run, such as `jig schema check`.
 - How parallel work is coordinated today, and what each part of that becomes in jig.
 

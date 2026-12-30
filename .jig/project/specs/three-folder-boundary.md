@@ -50,6 +50,11 @@ Amend the canonical interoperability contract (`docs/interoperability.md`, from 
   - `jig repos` reads a registered repo's name and flavor from `<dir>/process/config.json`, refusing one with a required key missing and naming the key. It prints `meta`, `para` or `ortho` as `family-declaration.md` derives them.
   - `jig survey` lists a repo whose `<dir>` lacks one of the three folders, or whose `config.json` lacks a required key, and reads `<dir>/product/systems.json` only.
 
+- `Interpreted:` The specs the Givens call queued have merged, and so has `unified-exports`: the export list is `.jig/product/exports.json`, and an exported public carries no config. The hook already refused `kind`, `type` and `members`, and survey already read the systems map at `.jig/product/` alone and listed the old place, so this spec adds no code for either.
+- `Interpreted:` "Refusing" a repo with a required key missing is `jig repos add`. Plain `jig repos` marks that repo's row with the key and its hand step and exits 0, `jig init` run again and `jig update` name the step, and no other command stops, so one repo that is behind never breaks another's commands. The commit hook doesn't ask for the four keys. A listed path with two dotfolders is handled the same way, and a repo with no config is taken as before.
+- `Interpreted:` `<dir>` is found by one read-only function in the registry, for `jig repos` alone; `cross-flavor-interop` reuses it.
+- `Interpreted:` There is no `init` smoke section: init's cases are in `board_split` and `rules`.
+
 ## Done when
 
 - [ ] `docs/interoperability.md` states the three-folder boundary, the standardized contents of each folder, the `config.json` key list, and that every other file in `<dir>/process/` is flavor-private.

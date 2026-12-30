@@ -9,11 +9,12 @@ from pathlib import Path
 
 from jig.base.paths import (
     CHANGELOG, CONFIG, DATA_RULES, DECISIONS, DIR, FIRMWARE_CHECK, FIRMWARE_RULES, GLOSSARY,
-    HANDOFFS, JOBS, LOG, OLD_EXPORT, ROADMAP, RULES_CAP, RULES_DIR, is_record)
+    HANDOFFS, JOBS, LOG, OLD_EXPORT, PROCESS_DIR, PRODUCT_DIR, PROJECT_DIR, ROADMAP, RULES_CAP, RULES_DIR, is_record)
 from jig.base.git import at_rev, git, matches, tracked
 from jig.base.files import read_text
 from jig.base.markdown import clip, unfenced
-from jig.board.board import Board, export_unmoved, firmware_repo, has_database, is_meta
+from jig.board.board import (
+    Board, config_here, export_unmoved, firmware_repo, has_database, is_meta, missing_keys)
 from jig.board.map import SYSTEMS
 from jig.items.specs import path_spans
 from jig.systems.owners import (
@@ -246,9 +247,10 @@ def cmd_survey(root: Path, args) -> int:
         chk.is_file() and any(Path(FIRMWARE_CHECK).name in l and not l.lstrip().startswith("#")
                               for l in read_text(chk, errors="replace").splitlines()))
     # The spec template and the ledgers are made on first use, so their absence is no gap.
-    for name in ("AGENTS.md", "CLAUDE.md", f"{DIR}/process/scripts/check.sh", f"{DIR}/process/scripts/setup.sh",
+    for name in ("AGENTS.md", "CLAUDE.md", PRODUCT_DIR, PROJECT_DIR, PROCESS_DIR, f"{DIR}/process/scripts/check.sh", f"{DIR}/process/scripts/setup.sh",
                  f"{DIR}/jig.py", RULES_DIR, CONFIG, SYSTEMS, JOBS):
         report["present"][name] = (root / name).exists()
+    report["config_missing"] = missing_keys(config_here(root)) if (root / CONFIG).is_file() else {}
     common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
     hook = common / "hooks" / "pre-commit"
     report["present"]["git hooks"] = hook.exists() and "jig hook" in read_text(hook)
@@ -350,6 +352,8 @@ def cmd_survey(root: Path, args) -> int:
     print("jig pieces present: " + (", ".join(k for k, v in report["present"].items() if v) or "none"))
     if missing:
         print("                 missing: " + ", ".join(missing))
+    for step in report["config_missing"].values():
+        print(f"{CONFIG}: {step}")
     if report["frozen"]:
         print(f"\nFrozen systems, whose code changes only on the owner's waiver ({RULES_DIR}/rules-jobs.md, R9): "
               + ", ".join(report["frozen"]))

@@ -33,6 +33,23 @@ that holds `process/config.json` is the repo's dotfolder. Two or more are refuse
 none, the path is no flavor's repo: it is skipped, and that is not a failure. This look is the only
 way a dotfolder is found.
 
+## Three folders
+
+A dotfolder holds three folders, and what another repo may read in each is fixed:
+
+| Folder | Holds | Another repo may read |
+|---|---|---|
+| `<dir>/product/` | what is true of the product | `decisions/`, `ideas/` and, where the repo keeps them, `systems.json`, `exports.json`, `cites.json` and `promises.md` |
+| `<dir>/project/` | the work and what comes in | `staging/`, `notes/<slug>.md`, and `documents/<slug>.md` with `documents/documents.json` |
+| `<dir>/process/` | the settings and the flavor's own files | `config.json` alone |
+
+Everything else in the three is private to the flavor, and no other flavor depends on it. In
+`project/` that covers its specs, jobs and roadmap. In `process/` it covers every file but
+`config.json`: rules, roles, scripts, templates, state and handoffs.
+
+Beside the three, the dotfolder holds the [launcher](#launcher), and may hold a `.gitignore` and a
+`worktrees/` folder that git ignores. A file is read in its folder here and nowhere else.
+
 ## Declaration
 
 A repo says what it is in `<dir>/process/config.json`. Four keys are required:
@@ -53,7 +70,7 @@ The rest are optional:
 | `family` | the family's name, in its head only |
 | `held` | `true` in a docs-only repo whose text other repos hold at a tag |
 | `visibility` | `public` or `private`: who may read the repo |
-| `tuneup_snooze_until` | the date until which the repo's tune-up advice stays quiet |
+| `tuneup_snooze_until` | the date until which the repo's tune-up advice stays quiet, as `YYYY-MM-DD`, at most 60 days ahead |
 | `firmware` | `true` in a repo that builds firmware |
 | `data` | the repo's database settings |
 
@@ -295,13 +312,16 @@ jig meets the contract except for these points.
   and by its privacy [token](glossary.md#token). A name that matches nothing is refused with a pointer
   to `jig repos`, which lists the names. jig also writes a [designer](glossary.md#designer)'s folder
   into an entry, as `designer` and `product_designers`.
-- **Dotfolder.** jig looks for `.jig` only, and refuses to forward a staged file to a repo without one.
-  `jig repos` lists such a repo as an ortho.
-- **Declaration.** jig neither writes nor reads `flavor`, and never writes `tuneup_snooze_until`. The hook
+- **Dotfolder.** Only `jig repos` looks for all three. Its list and `jig repos add` read the config of
+  whichever flavor's dotfolder is there. Every other command looks for `.jig` only, and jig refuses to
+  forward a staged file to a repo without one. `jig repos` lists a repo with no dotfolder as an ortho.
+- **Declaration.** `jig repos add` refuses a repo whose config lacks one of the four required keys. The
+  list marks such a repo, and no other command stops for it: the commit hook doesn't ask for the
+  four. jig never writes `tuneup_snooze_until`. The hook
   refuses a snooze that is no date or more than 60 days ahead. jig requires `visibility`, refuses a
   key under `data` that isn't one of its own, and has further keys of its own.
   A repo whose head isn't on the machine is called a para, whatever its head is. Where the head runs
-  another flavor, jig reads none of its config: it calls the member an ortho, and the hook refuses any
+  another flavor, jig reads none of the head's config: it calls the member an ortho, and the hook refuses any
   `data.schema` the member sets.
 - **Launcher.** The hooks run trunk's copy of `jig.py`. A command typed in a checkout runs the copy
   that checkout holds.

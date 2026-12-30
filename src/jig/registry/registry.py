@@ -9,7 +9,7 @@ from pathlib import Path
 from jig.base.paths import CONFIG
 from jig.base.git import die, git
 from jig.base.files import read_text, shell_word, write_text
-from jig.board.board import Board
+from jig.board.board import Board, config_of, missing_keys
 from jig.registry.names import REPO_TOKEN, name_in, token_names
 
 
@@ -173,6 +173,30 @@ def repo_identity(path: Path) -> set[str]:
         return {json.loads(read_text(f)).get("name", "")} - {""} if f.exists() else set()
     except ValueError:
         return set()
+
+
+FLAVORS = ("jig", "cjig", "fjig")
+
+
+def dotfolder(loc: Path) -> tuple[str, str]:
+    """The dotfolder of the repo checked out at LOC, whichever flavor's: the one that holds
+    process/config.json. ("", "") when none does, and ("", why) when more than one does."""
+    found = [f".{f}" for f in FLAVORS if (loc / f".{f}" / "process" / "config.json").is_file()]
+    if len(found) > 1:
+        return "", (f"{' and '.join(found)} each hold process/config.json, and a repo runs one flavor: "
+                    "remove the folder of each it doesn't run")
+    return (found[0] if found else ""), ""
+
+
+def declared(loc: Path) -> tuple[dict, list[str]]:
+    """What the repo at LOC says of itself in its dotfolder's config, and what is wrong with it: two
+    dotfolders, or a required key missing. ({}, []) for a repo with no config."""
+    folder, why = dotfolder(loc)
+    if not folder:
+        return {}, [why] if why else []
+    path = f"{folder}/process/config.json"
+    conf = config_of(read_text(loc / path, errors="replace"))
+    return conf, [f"{path}: {step}" for step in missing_keys(conf, folder[1:]).values()]
 
 
 def repo_entry(name: str) -> dict | None:

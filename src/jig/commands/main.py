@@ -13,12 +13,12 @@ from pathlib import Path
 
 from jig.base.paths import CITES, CONFIG, IDEAS
 from jig.base.git import die, git, main_root, repo_root
-from jig.board.board import Board, KIND_NAMES, STATES, VISIBILITIES, config_here
+from jig.board.board import Board, KIND_NAMES, STATES, VISIBILITIES
 from jig.board.map import SYSTEMS
 from jig.registry.names import name_in, repo_token, token_key
 from jig.registry.registry import (
-    board_follows, checkout_of, host_path, is_checkout, load_repos, path_map, print_path_map, refuse_own_names,
-    refuse_taken, repo_identity, repo_names, repo_path, repos_alias, repos_file, repos_which,
+    board_follows, checkout_of, declared, host_path, is_checkout, load_repos, path_map, print_path_map, refuse_own_names,
+    refuse_taken, repo_names, repo_path, repos_alias, repos_file, repos_which,
     save_repos, shown_path, stored_path, unknown_repo, warn_near_duplicates)
 from jig.family.family import (
     family_heads, family_line, family_record, kind_of, links_of, listed_config)
@@ -127,7 +127,8 @@ def cmd_repos(root: Path, args) -> int:
     here = here.resolve()
     mine = [n for n, e in repos.items() if checkout_of(e).resolve() == here]
     # An unreadable checkout's kind isn't known: with no config to read it would look like an orthorepo.
-    kind = lambda e: kind_of(config_here(checkout_of(e))) if os.path.isdir(checkout_of(e)) else "?"
+    # Nor is one's with two dotfolders.
+    kind = lambda e, conf, wrong: "?" if not os.path.isdir(checkout_of(e)) or wrong and not conf else kind_of(conf)
     if args.action == "add":
         if path_map() and not repos_file().exists():
             die(f"refused: JIG_PATHS is set and there is no list at {repos_file().as_posix()}, so this would start a "
@@ -140,7 +141,11 @@ def cmd_repos(root: Path, args) -> int:
                 f"its {CONFIG} says", 2)
         else:
             path = host_path(args.kind).resolve() if args.kind else here
-            name = args.name or (sorted(repo_identity(path)) or [path.name])[0]
+            name = args.name
+        conf, wrong = declared(path)
+        name = name or conf.get("name") or path.name
+        if wrong:
+            die(f"refused: {path.as_posix()} can't be added:\n  " + "\n  ".join(wrong), 2)
         kept: dict = {}
         for old in [n for n, e in repos.items() if n != name and is_checkout(e, path)]:
             kept.update(repos.pop(old))             # one entry per checkout; re-adding replaces
@@ -156,7 +161,7 @@ def cmd_repos(root: Path, args) -> int:
         # Written with "/" on every OS: the list is the person's, read and copied between machines.
         repos[name] = {**kept, **(own or {}), "path": stored_path(path)}
         save_repos(repos)
-        print(f"{name} ({kind(repos[name])}) → {shown_path(repos[name]['path'])}")
+        print(f"{name} ({kind(repos[name], conf, wrong)}) → {shown_path(repos[name]['path'])}")
         if getattr(args, "follow", True):
             board_follows(repos, name)
         warn_near_duplicates(repos, name)
@@ -195,7 +200,12 @@ def cmd_repos(root: Path, args) -> int:
         return repos_which(args.kind)
     print_path_map()
     for name, e in sorted(repos.items()):
-        print(f"  {name:<24} {kind(e):<5} {shown_path(e['path'])}{'   ← here' if name in mine else ''}")
+        conf, wrong = declared(checkout_of(e))
+        print(f"  {name:<24} {kind(e, conf, wrong):<5} {shown_path(e['path'])}{'   ← here' if name in mine else ''}")
+        if conf.get("flavor"):
+            print(f"  {'':<24} flavor: {conf['flavor']}")
+        for w in wrong:
+            print(f"  {'':<24} refused: {w}")
         if repo_names(e):
             print(f"  {'':<24} aliases: {', '.join(sorted(repo_names(e)))}")
         if tok := repo_token(name):

@@ -524,6 +524,18 @@ The parts are in `src/old/`, the entry is `src/gone.py:12`, and `src/never.py` i
 ```
 MD
 git add -A && git commit -qm init
+msg="survey: with the three folders, the four keys and the map in place, none is listed"
+expect_pass hrsurvey "assert r['config_missing'] == {} and all(r['present'][p] for p in ('.jig/product', '.jig/project', '.jig/process', '.jig/product/systems.json')), (r['config_missing'], r['present'])"
+msg="survey: a missing folder and a missing required key are listed, the key with its hand step"
+cp .jig/process/config.json "$T/gone.json"; mv .jig/project "$T/gone.project"
+python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); [d.pop(k) for k in ('flavor', 'trunk')]; json.dump(d, open(f, 'w'))"
+out=$($J survey 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qE '^ +missing: .*.jig/project(,|\$)' && echo \"\$0\" | grep -q '^.jig/process/config.json: .flavor. is missing: set it to .jig.' && echo \"\$0\" | grep -q '^.jig/process/config.json: .trunk. is missing' && ! echo \"\$0\" | grep -qE '.(name|version). is missing'" "$out"
+mv "$T/gone.project" .jig/project; cp "$T/gone.json" .jig/process/config.json
+msg="survey: a map only at its old place is listed as a leftover, and what it says is not read"
+mv .jig/product/systems.json "$T/gone.map"; printf '{"systems": {"pay": {"code": ["src/**"], "frozen": true}}}\n' > .jig/process/systems.json
+expect_pass hrsurvey "assert r['frozen'] == [] and not r['present']['.jig/product/systems.json'] and any(h['path'] == '.jig/process/systems.json' for h in r['homes']), (r['frozen'], r['homes'])"
+rm .jig/process/systems.json; mv "$T/gone.map" .jig/product/systems.json
 msg="survey: a page whose paths are all on trunk is not listed"
 expect_pass hrsurvey "assert r['gone_paths'] == [], r['gone_paths']"
 git rm -qr src/gone.py src/old && git commit -qm drop
@@ -584,6 +596,14 @@ msg="update: an up-to-date repo says so even with a worktree open"
 git worktree add -q --detach "$T/up-extra0" HEAD 2>/dev/null
 expect_pass test "$($UP 2>&1 | head -1)" = "up to date"
 git worktree remove --force "$T/up-extra0"
+msg="update: a config with no flavor is a step left to do by hand, and update writes none"
+python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d.pop('flavor'); json.dump(d, open(f, 'w'), indent=2)"
+cp .jig/process/config.json "$T/noflavor.json"; out=$($UP 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | head -1 | grep -q '^1 left to do by hand' && echo \"\$0\" | grep -q '^  .jig/process/config.json: .flavor. is missing: set it to .jig.' && cmp -s .jig/process/config.json '$T/noflavor.json'" "$out"
+msg="init: run again where the config has no flavor, it passes, names the hand step and leaves the config alone"
+out=$($J init --no-hooks 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^.jig/process/config.json: .flavor. is missing: set it to .jig.' && cmp -s .jig/process/config.json '$T/noflavor.json'" "$out"
+git checkout -q -- .jig/process/config.json
 printf '# behind\n' >> .jig/jig.py && git commit -qam behind   # the refusals below need a plan
 
 # An open job meets the new jig at its next commit (the hooks run trunk's copy): no refusal.
@@ -716,8 +736,8 @@ git add -A && git commit -qm init && $J init --visibility private >/dev/null
 msg="init: config.json holds the settings, no jobs and no log; jobs.json is empty"
 expect_pass python3 -c "
 import json, sys; sys.path.insert(0, '.jig'); import jig; c = json.load(open('.jig/process/config.json')); j = json.load(open('.jig/project/jobs.json'))
-assert sorted(c) == sorted(['version', 'name', 'visibility', 'trunk', 'common', 'append_files', 'reserve', 'release', 'reference_files']), c
-assert c['version'] == jig.STAMP and j == {} and c['visibility'] == 'private', (c, j)"
+assert sorted(c) == sorted(['version', 'name', 'flavor', 'visibility', 'trunk', 'common', 'append_files', 'reserve', 'release', 'reference_files']), c
+assert c['version'] == jig.STAMP and c['flavor'] == 'jig' and c['name'] and c['trunk'] == 'main' and j == {} and c['visibility'] == 'private', (c, j)"
 python3 - <<'EOF'
 import json; c = json.load(open('.jig/process/config.json'))
 c['reserve'] = {'section': {'pattern': r'^## (\d+) ', 'files': ['docs/**']}, 'loose': {}}
@@ -2387,9 +2407,36 @@ msg="repos: with an entry named jig, it doesn't say reports wait in a folder"
 expect_refuse sh -c "$J repos | grep -q 'tool reports wait'"
 msg="repos: a repo whose own name is jig, under an alias, counts as the jig repo"
 $J repos rename tools >/dev/null && $J repos alias tools jig --remove >/dev/null
-JD="$T/jigdev"; mkdir -p "$JD/.jig/process" && echo '{"name": "jig"}' > "$JD/.jig/process/config.json"
+JD="$T/jigdev"; mkdir -p "$JD/.jig/process" && echo '{"name": "jig", "flavor": "jig", "version": 19, "trunk": "main"}' > "$JD/.jig/process/config.json"
 $J repos add jigdev "$JD" >/dev/null
 expect_refuse sh -c "$J repos | grep -q 'tool reports wait'"
+# A repo says its name and flavor in its dotfolder's config, whichever flavor's.
+decl() {  # decl <repo> <folder> <config>: a repo with that dotfolder
+  mkdir -p "$T/decl/$1/$2/process" && printf '%s\n' "$3" > "$T/decl/$1/$2/process/config.json"; }
+decl far .cjig '{"name": "farname", "flavor": "cjig", "version": 3, "trunk": "main", "docs_only": true, "their_key": 1}'
+decl half .jig '{"name": "half", "version": 19, "trunk": "main"}'
+decl both .jig '{"name": "both", "flavor": "jig", "version": 19, "trunk": "main"}'
+decl both .fjig '{"name": "both", "flavor": "fjig", "version": 1, "trunk": "main"}'
+mkdir -p "$T/decl/plain"
+msg="repos add: a repo of another flavor is added under the name its own config gives, and nothing in it changes"
+cp -R "$T/decl/far" "$T/decl/far.was"; out=$($J repos add "$T/decl/far" 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '^farname (meta) → ' && diff -r '$T/decl/far' '$T/decl/far.was'" "$out"
+msg="repos rename: a repo of another flavor gets its new listed name, and nothing in it changes"
+expect_pass sh -c "$J repos rename farname far >/dev/null && $J repos which far >/dev/null && diff -r '$T/decl/far' '$T/decl/far.was' && $J repos rename far farname >/dev/null"
+msg="repos add: a repo with no config is added as before"
+expect_pass sh -c "$J repos add '$T/decl/plain' | grep -q '^plain (ortho) → '"
+msg="repos add: a config without a required key is refused, naming each missing key and its hand step, and the list is untouched"
+cp "$JIG_CONFIG" "$T/decl/list.was"; out=$($J repos add "$T/decl/half" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q '.jig/process/config.json: .flavor. is missing: set it to .jig.' && ! echo \"\$0\" | grep -qE '.(name|version|trunk). is missing' && cmp -s '$JIG_CONFIG' '$T/decl/list.was'" "$out"
+msg="repos add: two dotfolders are refused, naming both"
+out=$($J repos add "$T/decl/both" 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q '.jig and .fjig each hold process/config.json' && cmp -s '$JIG_CONFIG' '$T/decl/list.was'" "$out"
+msg="repos: a listed repo that is behind, or has two dotfolders, is marked, and every other row still prints with its flavor"
+python3 -c "import json; f='$JIG_CONFIG'; d=json.load(open(f)); d.update({n: {'path': '$T/decl/'+n, 'their_key': 1} for n in ('half', 'both')}); json.dump(d, open(f, 'w'))"
+out=$($J repos 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -A1 '^  half ' | grep -q 'refused: .*.flavor. is missing' && echo \"\$0\" | grep -A1 -E '^  both +[?] ' | grep -q 'refused: .jig and .fjig' && echo \"\$0\" | grep -A1 -E '^  farname +meta ' | grep -q 'flavor: cjig' && echo \"\$0\" | grep -A1 -E '^  jigdev +ortho ' | grep -q 'flavor: jig' && echo \"\$0\" | grep -qE '^  plain +ortho '" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="repos: a repo behind stops no other command, and a write keeps the keys jig doesn't know"
+expect_pass sh -c "$J repos which half >/dev/null && $J repos alias half hf >/dev/null && $J status >/dev/null && python3 -c \"import json; e = json.load(open('$JIG_CONFIG'))['half']; assert e['their_key'] == 1 and e['aliases'] == ['hf'], e\""
 
 # The board's name follows the listed name, on trunk, staged for the owner to commit.
 export JIG_CONFIG="$T/repos-board.json"
@@ -2423,6 +2470,11 @@ msg="repos add off trunk: registered, the board unchanged, the line names its na
 git switch -q -c x; out=$($J repos add --name other)
 expect_pass sh -c "test $(bname) = tools && python3 -c \"import json; assert 'other' in json.load(open('$JIG_CONFIG'))\" && echo \"\$0\" | grep -q 'still says tools' && echo \"\$0\" | grep -q ' on main'" "$out"
 git switch -q main
+msg="repos: a listed repo that is behind, another listed repo's list, staging and commit work"
+python3 -c "import json; f='$JIG_CONFIG'; d=json.load(open(f)); d['half'] = {'path': '$T/decl/half'}; json.dump(d, open(f, 'w'))"
+stage near.md other spec new .jig/project/specs/near.md
+out=$({ $J repos && $J staging check .jig/project/staging/near.md && $J staging && echo x > near.txt && git add near.txt && git commit -qm near; } 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'refused: .*.flavor. is missing' && echo \"\$0\" | grep -q near.md" "$out"; [ "$fail" = 0 ] || echo "$out"
 # The report: a renamed folder whose stale entry blocks the re-add.
 export JIG_CONFIG="$T/repos-moved.json"
 OL="$T/mv/old"; mkdir -p "$OL" && cd "$OL" && git init -q -b main && git config user.email t@t && git config user.name t

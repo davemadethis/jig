@@ -15,8 +15,8 @@ from jig.base.paths import (
 from jig.base.git import die, git, git_common, main_root, tracked
 from jig.base.files import copy_text, lf_bytes, read_text, script_cmd, shell_word, write_text
 from jig.board.board import (
-    BOARD_DEFAULTS, BOARD_OPTIONAL, GONE_BOARD_KEYS, STAMP, data_repo, export_unmoved, firmware_repo, is_meta,
-    save_board, visibility_step)
+    BOARD_DEFAULTS, BOARD_OPTIONAL, GONE_BOARD_KEYS, STAMP, config_here, data_repo, export_unmoved, firmware_repo, is_meta,
+    missing_keys, save_board, visibility_step)
 from jig.board.map import (
     MAP_UNMOVED, SYSTEMS, SYSTEMS_DEFAULTS, map_unmoved, read_systems_text, systems_board,
     systems_json)
@@ -55,6 +55,8 @@ def cmd_init(root: Path, args) -> int:
     path = root / CONFIG
     if path.exists():
         print(f"{CONFIG} already exists")
+        for step in missing_keys(config_here(root)).values():
+            print(f"{CONFIG}: {step}")
     else:
         data = json.loads(json.dumps(BOARD_DEFAULTS))
         data["trunk"] = args.trunk
@@ -282,6 +284,7 @@ def cmd_update(root: Path, args) -> int:
     review += check_levels_review(root)
     # Items convert by hand: the dry run's list is the migration's check.
     by_hand = items_by_hand(root, load_para(trunk, root) is not None) + family_by_hand(root, trunk)
+    by_hand += [(CONFIG, step) for step in missing_keys(data).values()]
     review += by_hand
     review += [(CONFIG, step) for step in visibility_step(data)]
     review += procedure_lines(root, files, here.parent / "AGENTS.md")

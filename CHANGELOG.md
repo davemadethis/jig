@@ -13,6 +13,8 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Added
 
+- **Breaking:** a repo's config says which jig it runs, as `flavor`. `jig init` writes it. In a repo set up before, add `"flavor": "jig"` to `.jig/process/config.json` by hand, in one trunk commit. Until then `jig repos add` refuses the repo, `jig repos` marks it, and `jig update` and `jig survey` name the key. Nothing else stops.
+- `jig repos` prints each repo's flavor, and reads a repo that runs `cjig` or `fjig` too. `docs/interoperability.md` says which three folders every flavor keeps and what another repo may read in each. `jig survey` lists a missing one.
 - An export can go to a private repo that exists to receive it. The export leaves that repo's `.jig/` and its agent instructions alone, and searches the files from its side, so its family's names stay plain. An entry's `visibility` must be its target's own.
 - An entry of `.jig/product/exports.json` selects by `systems` as well as `paths`, and `forbid_patterns` refuses an export whose text matches one, never printing it.
 - `jig export --check --json` prints each export's result, with every find by file, line and kind. `jig gate` runs an export's `standalone_check` when the files it would export have changed since it last passed.
