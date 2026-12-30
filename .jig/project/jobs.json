@@ -33,7 +33,7 @@
   },
   "bug-docs-only-and-designer-folder": {
     "spec": ".jig/project/specs/bug-docs-only-and-designer-folder.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -49,7 +49,8 @@
       "plugin/templates/jig/process/rules/rules-release.md",
       "docs/data.md"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "bug-update-one-commit": {
     "spec": ".jig/project/specs/bug-update-one-commit.md",
