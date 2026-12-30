@@ -90,7 +90,10 @@
       "src/jig/release/release.py",
       "src/jig/queue/queue.py",
       "src/jig/jobs/open.py",
-      "src/jig/systems/owners.py"
+      "src/jig/systems/owners.py",
+      "plugin/templates/jig/process/rules/rules-handoff.md",
+      "plugin/skills/adopt/SKILL.md",
+      "plugin/skills/usher/SKILL.md"
     ],
     "reserved": {}
   }
