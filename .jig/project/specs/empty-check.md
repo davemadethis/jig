@@ -24,10 +24,12 @@ A check script that runs no check is a failed check: jig refuses it before it st
 
 ## Done when
 **From empty-check:**
-- [ ] A `check.sh` that runs no command, the unedited template's included, fails wherever jig runs one or asks for its result: the stop hook, `jig queue` when it is given `check.sh`, a gate, `jig checked`, a release. It is refused before it starts, in one line that names both fixes: add a command, or declare `nothing_to_check`. `jig status` shows it as failed (smoke, one case each).
-- [ ] The template's `check.sh`, run by hand and unedited, exits 2 with the same line (smoke).
+- [ ] An empty `check.sh` is one whose lines, comments and blank lines aside, are those of a template jig ships or shipped. It fails wherever jig runs one or asks for its result: the stop hook, `jig queue` when it is given `check.sh`, a gate, `jig checked`, a release. It is refused before it starts, in one line that names both fixes: add a command, or declare `nothing_to_check`. `jig status` shows it as failed (smoke, one case each).
+- [ ] The template's `check.sh` ends its quick part with a line that exits 2 with the same words, to delete once a command runs above it, so the unedited template fails run by hand too (smoke).
+- [ ] A check with a command in its quick part and none added under `--full` is not empty: `--full` runs both parts, and the quick part ran (smoke).
+- [ ] `jig update`'s dry run names a repo's empty check, before it applies, with both fixes (smoke).
 - [ ] A repo with nothing to check declares it once, with a reason, as `nothing_to_check` in `.jig/process/config.json`. jig then shows "nothing to check" and the reason in place of a pass, asks for no check, and refuses none (smoke).
-- [ ] `jig survey` lists a `check.sh` that runs no command (smoke).
+- [ ] `jig survey` lists an empty `check.sh` (smoke).
 
 **From no-silent-skip:**
 - [ ] The template's `check.sh` has one helper that fails when a named tool is absent and prints how to install it. Every example step in the template uses it.
@@ -55,7 +57,8 @@ A check script that runs no check is a failed check: jig refuses it before it st
 - `docs/hooks.md` (the page that describes `check.sh`), `docs/commands.md`, `marketing/FEATURES.md`
 
 ## Alternatives considered
-- Show an empty check as empty, neither a pass nor a failure, as this spec first said: rejected by the owner, 2026-12-30. The stager's worry, that a repo with nothing to check would write a fake one to pass, is answered by `nothing_to_check`. [seen]
+- Show an empty check as empty, neither a pass nor a failure, as this spec first said: rejected, reading the owner's words of 2026-12-30 as Decisions gives them. The stager's worry, that a repo with nothing to check would write a fake one to pass, is answered by `nothing_to_check`. [assumed]
+- Read `check.sh` to judge whether it runs anything: rejected, since a repo may write it in any language, and a wrong guess would lock a working repo out of its own check. Only an exact match with a template is refused. [seen]
 - Have jig run each step itself, so it knows what ran: rejected by the stager, since it moves every repo's check into jig, which grows it. [assumed]
 - Change only the template: rejected, since the repos with the fault have their own scripts. [seen]
 
@@ -64,8 +67,8 @@ A check script that runs no check is a failed check: jig refuses it before it st
 - Interpreted: the marker is `# optional: <reason>` on the step's line; the code ruleset sets no marker syntax.
 - Interpreted: a pattern plus the helper is good enough to find a silent skip, as the stager read; a skip no pattern sees is still caught when the step's tool is used through the helper.
 - Interpreted: the owner's "if this even starts, thats a failure" is about the empty check, not this job: an empty check fails, and jig stops it before it runs.
-- Interpreted: a registered repo that still runs the unedited template fails its next check after it updates, until it adds a command or declares `nothing_to_check`. `jig update` lists that before it applies.
-- Interpreted: the "serious edit" the owner suggested on 2026-12-05 is `trim`; these land in the build, before `check-records`, as the roadmap orders them, and add to the record `jig checked` writes today.
+- Interpreted: a registered repo that still runs the unedited template fails its next check after it updates, until it adds a command or declares `nothing_to_check`.
+- Interpreted: the "serious edit" the owner suggested on 2026-12-05 is `trim`; this lands before `check-records` and adds to the record `jig checked` writes today.
 - Interpreted: the two staged specs are one job: both change the template check, survey and the check record, and the owner placed them together.
 - The owner, 2026-12-30, on a wave of the work that speeds up checks, ahead of the build wave: "it's goal is to build everything that could speed up checks". It is built first in that wave, before `check-records`, and no longer waits for `skills-point-only`.
 - Corrected on the owner's word, 2026-12-29, "make all the spec corrections once the split has merged": it lands before `check-records`, the files it was missing, and the suite once per batch.

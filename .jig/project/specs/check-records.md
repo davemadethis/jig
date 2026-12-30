@@ -27,7 +27,6 @@ Source: a repo on jig / 2026-11-25 (staged as feedback-2026-11-25-handoff-churn.
 Source: the owner, 2026-11-24, on a staged request since resolved: "I definitely dont think we need the whole suite every time. What process could we use to narrow it down to a minimum?"
 Source: the owner, 2026-11-25 and 2026-11-28, on a staged request since resolved: "I'm pretty fucking pissed that you did full smokes before reviews when gate runs full suite anyway"; "go ahead and pull "no full suite mid-build" out and into group 1".
 Source: the owner, 2026-12-30: "/jig:stage a spec to `jig` for nudging the batch choice" (staged as nudge-batch-at-gate.md)
-Source: the owner, 2026-12-30, on running only what changed in every repo: "so not just jig but every repo would catch up on their test organization, right?"
 
 Build after `empty-check`
 
@@ -44,11 +43,12 @@ A check records what ran, at which commit, passed or failed. A job's gate runs t
 **What's owed.**
 - [ ] `jig next` and `jig gate <job>` name one list, from the systems map: the changed systems' tests, then those of the systems that depend on them directly. A system reached only through another is left to the trunk check (smoke).
 - [ ] `jig gate <job>` prints that list to run on the merged checkout, and `jig mark <job> gated` accepts those parts' records at that commit (smoke).
+- [ ] No gate passes on nothing. Where a changed code file is in no system, or a changed system names no tests, the gate owes the complete check instead and says which file or system is why. `jig checked --part` refuses a system that names no tests (smoke, one case each).
 - [ ] The complete suite runs on trunk: `jig next` names the trunk check as the hubnode's step while any merge since the last complete check is owed one, and `jig release` refuses until trunk's tip has it (as `batch_merges` does today, now for every merge) (smoke).
-- [ ] That step says how many merges the one check covers. No gate asks for a complete check, so no repo has to choose batching or be nudged to: `--batch` goes, with its mark and its text (smoke).
+- [ ] That step says how many merges the one check covers. Every merge shares it, so no repo has to choose batching or be nudged to: `--batch` goes, with its mark, its `Check: batch` line and its text (smoke).
 - [ ] A change that can't break a test spends no check. Its paths are those the systems map lists as no system's code:
-  - jig's own records: handoff notes, deferred files, specs, decision records, retros;
-  - doc pages.
+  - jig's own records: everything under `.jig/project/`, handoff notes, deferred files, decision records and ideas, retros;
+  - doc pages and `CHANGELOG.md`.
 
   A tip that differs from a checked commit only in those keeps the check, needing only the quick `check.sh`. `jig gate`, `jig mark gated`, `jig merge` and `jig release` all accept it, so a job gated before such a commit merges on the owner's word with no re-check and no `gated --same-as` (smoke).
 - [ ] `jig merge` takes the job's tip when it differs from the gated commit only in such paths. A gated commit behind the tip carrying a reserved number is credited to its job, so R6 never refuses the job's own merge (smoke).
@@ -56,18 +56,21 @@ A check records what ran, at which commit, passed or failed. A job's gate runs t
 - [ ] `jig queue --full` refuses outside a gate checkout (`gate-<job>`) or a detached check worktree (`check-<name>`), naming the checker (smoke).
 
 **Results reused by their inputs.**
-- [ ] A part's pass is recorded with a hash of its inputs, and this is the one definition of it in jig: the path and content of every tracked file matched by the `code` of its system and of every system that one depends on, directly or through others; by its own `tests`; and by `harness`, a list of globs a repo keeps at the top of `systems.json` for what every test runs on (the runner, shared helpers, `check.sh`, a lockfile). It is taken from the checkout the check runs in, so another job's merged change counts. Any later run that needs that part on the same inputs reads the record instead of running it. That covers a gate, the trunk check, the pre-release check, a rerun after a sync, and evidence for a note. `jig checked` prints which parts it reused and which it ran (smoke).
-- [ ] The hash errs toward running. A repo that lists no `harness` reuses nothing, and is told so once. A tracked file beside a listed test that no system and no `harness` glob claims counts as changed. A harness change invalidates every part (smoke, one case each).
-- [ ] A `tests` entry that is a section's name and matches no file is covered only if its file is in `harness`, or the part is not reused. jig's own `systems.json` lists `tests/smoke.sh` there, so in this repo a test edit reruns every part until `tests-by-module` splits that file (smoke).
-- [ ] `check.sh`'s quick checks are reused the same way, keyed by the files they read, so a worker rerunning them on unchanged code reads the record (smoke).
-- [ ] The complete check on trunk reruns only the parts whose inputs changed since their last recorded pass, and `jig release` accepts that as complete (smoke).
+- [ ] A part's pass is recorded with a hash of its inputs, taken from the checkout the check ran in: the path and content of every tracked file
+  - in the `code` of its system, and of every system that one depends on, directly or through others;
+  - in its own `tests`;
+  - that no system claims (the runner, shared helpers, `check.sh`, a lockfile), except the paths above that spend no check.
 
-**The release's catch for skipped steps.**
-- [ ] Before a release, one review reads only the changes that skipped a step under `handoff-review-flow`'s routes: docs, tests, comments and formatting. Skill and rule text is never on that list, since it always gets its lighter review. `jig release` lists them from the waived records since the last release, and refuses until that review is recorded (`jig reviewed --release`). It reads the waived list, not the release's whole diff (smoke).
+  A part with a `tests` entry that matches no file, a section of a larger suite, takes every tracked file but those excepted paths. A `JIG_` variable other than the queue's own is an input too (smoke, one case for each kind of input changing and forcing a run).
+- [ ] That hash is one function. A later spec may add an input to it, and none writes a second.
+- [ ] jig names the parts still to run and the checker runs them: `jig checked` records, and never runs a check. `jig gate`, `jig next` and a rerun after a sync leave out each part that passed on the same inputs, naming it and the commit it passed at, and `jig mark <job> gated` accepts it (smoke).
+- [ ] jig's docs say what the hash can't see: a dependency the map leaves out, and anything outside the repo, such as a tool's version. A part is run again whenever someone asks for it, whatever is recorded.
+- [ ] The quick `check.sh` is kept by the whole working tree, the way the stop hook already keeps it, so a worker's run on an unchanged tree reads that record (smoke).
+- [ ] The complete check on trunk runs the whole of `check.sh --full`, every time. `system-check`, built next, lets it reuse parts.
 
 **Every part.**
 - [ ] `rules-workflow.md` (Two levels of check, the Workflow table), `rules-release.md`, the hubnode, worker and checker skills, `docs/workflows.md`, `docs/reviews.md`, `docs/release.md` and `docs/commands.md` describe the above. FLOWS: Job is `spec ⇢ work ⇢ review-work → handoff → gate → merge`, and Batch triggers on any merge owed a check.
-- [ ] `marketing/FEATURES.md` has rows for part records and the trunk check, results reused by their inputs, and the release's review of waived changes, before the code.
+- [ ] `marketing/FEATURES.md` has rows for part records and the trunk check, and results reused by their inputs, before the code.
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched test files pass while building. The gate runs the tests the change touches, and the complete suite runs once per batch. Both follow today's rules, since this job changes them.
 
 **From the 0.20.0 retro** (the owner, 2026-12-05: "take the triage's recommendations"):
@@ -75,38 +78,40 @@ A check records what ran, at which commit, passed or failed. A job's gate runs t
 
 ## Out of scope
 - Making the suite itself faster: `tests-by-module`'s stock setups.
-- Reviews and the handoff: `handoff-review-flow`.
+- Reviews and the handoff, and the release's review of skipped steps: `handoff-review-flow`.
+- Running one system's tests by a command jig knows, and the complete check reusing parts: `system-check`.
 - The machine's queue: `queue-machine-wide`.
 
 ## Touches
 - `plugin/templates/jig/jig.py`, through its modules: `cmd_checked`, `cmd_gate`, `cmd_mark`, `cmd_merge`, `cmd_release`, `cmd_queue`, `jig status`, `jig next`, FLOWS, R6
-- `plugin/templates/jig/process/rules/rules-workflow.md`, `rules-release.md`, `rules-jobs.md`, `rules-systems.md`
+- `plugin/templates/jig/process/rules/rules-workflow.md`, `rules-release.md`, `rules-jobs.md`, `rules-handoff.md`, `rules-systems.md`
 - `plugin/skills/hubnode`, `worker`, `checker` (their `SKILL.md`)
 - `.jig/process/scripts/release.sh`, `check.sh`, and the template's `plugin/templates/jig/process/scripts/check.sh`
 - `.jig/product/systems.json`
 - `AGENTS.md`, and the template's `plugin/templates/AGENTS.md`
 - `tests/` (the systems' test files)
-- `docs/workflows.md`, `docs/reviews.md`, `docs/release.md`, `docs/commands.md`, `marketing/FEATURES.md`
-- `plugin/skills/release`, `reviewer` (the release review)
+- `docs/workflows.md`, `docs/reviews.md`, `docs/release.md`, `docs/commands.md`, `docs/jobs.md`, `docs/glossary.md` (Batch), `marketing/FEATURES.md`
+- `plugin/skills/release`
 
 ## Alternatives considered
 - A complete check at every gate, as today: rejected by the owner's fork 1, check-on-trunk's way. [seen]
 - Exempt small changes by line count: rejected, since size doesn't predict breakage. A 3-line regex change was what lint caught. [seen: the evidence-strikes report]
 - Rerun the complete suite on trunk before every release regardless of records: rejected by the owner, 2026-12-01, asking that "every case of over-checking and over-testing" be caught. Nearly every part had already passed on its job's branch, and only inputs that changed need rerunning. [seen: the 33-minute pre-release check after three batch-gated merges]
-- A full review of the release's whole diff as the catch for skipped steps: rejected, since one job alone changed 46 files. The waived list is small and targeted. [seen]
 - Keep the owner's word as a forced complete record: rejected, because `checked.log` then claims a complete check that didn't run. [seen: the 0-second records of 2026-11-26 and 2026-11-29]
 
 ## Decisions
 - The owner, 2026-11-30, fork 1: "yes, adopt check on trunk's way."
 - The owner, fork 2: "yes, docs can't break a test."
 - The owner, on A: "agreed, settled."
-- The owner, 2026-12-01, asked whether a record of tests passing could apply to other stages ("Can the record of test passing be applied similarly to review, gate, other stages to reduce redundancies?"), what other changes could skip review and need a catch, and where clean-sync-like redundancies remain; then: "yes, write them all." This job takes the result cache and the release's review of waived changes; `handoff-review-flow` takes reviews keyed by content and the catches; `tests-by-module` takes the constants lint.
+- The owner, 2026-12-01, asked whether a record of tests passing could apply to other stages ("Can the record of test passing be applied similarly to review, gate, other stages to reduce redundancies?"), what other changes could skip review and need a catch, and where clean-sync-like redundancies remain; then: "yes, write them all." This job takes the result cache; `handoff-review-flow` takes reviews keyed by content, the catches and the release's review of waived changes; `tests-by-module` takes the constants lint.
 - Interpreted: the paths that spend no check are those the systems map lists as no system's code, so each repo's map decides, with no separate `paperwork_paths` key.
 - Interpreted: `.git/jig/checks.log` is JSON Lines, one object per run, appended and never rewritten: the format the greenfield table gives a check-run log (jig-?formats-1.0.0-greenfield, row 5), proposed there and not yet ruled, and the cheapest to read with the standard library.
 - The owner, 2026-12-30, on a wave of the work that speeds up checks, ahead of the build wave: "it's goal is to build everything that could speed up checks". It is built before `tests-by-module`, which the owner left in the build wave the same day: "I think we can leave this in the build wave". So it takes that spec's item on which tests a change runs.
 - The owner, 2026-12-30, agreed that this spec and `system-check` keep one way to remember results, not two. It is this spec's: one log, one hash. `system-check` adds a command to it.
 - Interpreted: the batching nudge is not built as its own piece. It would teach `jig gate` to offer a choice this job removes, since every merge here shares the one trunk check. Its config key goes with it.
-- Interpreted: `harness` is a list the repo writes, with no parsing of `check.sh` to guess it. jig proposes one line for it at `/jig:update`, and nothing is reused until the repo has it.
+- Interpreted: a file no system claims counts in every part's hash, so a repo lists nothing new for its runner and shared helpers. The cost is a rerun when such a file changes.
+- Interpreted: this repo gains the shorter gate and the one trunk check, and little reuse: its tests are sections of one suite that runs the whole built `jig.py`, so any code change reruns every part. Repos whose tests are separate files gain the reuse.
+- Interpreted: the release's review of waived changes moved to `handoff-review-flow`, whose routes write the waived list it reads; here it would have had nothing to read.
 - Corrected on the owner's word, 2026-12-29, "make all the spec corrections once the split has merged": a record covers a system; skill and rule text is never waived; the files it was missing; the suite once per batch.
 
 ## Roles
