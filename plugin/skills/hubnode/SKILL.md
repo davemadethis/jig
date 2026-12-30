@@ -391,13 +391,13 @@ yourself, as `/jig:release` says: the tag, then `publish.sh`'s push and publish.
 level in the release card with a one-line reason, from `.jig/process/rules/rules-release.md` § Versioning. The
 owner's yes releases it; don't ask the owner to pick it.
 
-In a private repo that exports (`visibility: private` with publics, `.jig/process/rules/rules-export.md`),
-`jig release` tags and stops before `publish.sh`. For each public, one at a time, start the
+In a private repo that exports (`.jig/product/exports.json` has an entry, `.jig/process/rules/rules-export.md`),
+`jig release` tags and stops before `publish.sh`. For each entry, one at a time, start the
 publisher (`/jig:publisher`) in the checkout `jig checkout publish <tag>` makes: it runs
-`jig export <public> <tag>`, reads the public diff and reports, and its last step,
-`jig export --check <public> <tag>` passing, removes the checkout. Show the owner its report;
-each public clone's push, and then `publish.sh`, wait for the owner's word. A refused export is
-fixed in the private repo and released again: never edit a public clone.
+`jig export <export> <tag>`, reads the target's diff and reports, and its last step,
+`jig export --check <export> <tag>` passing, removes the checkout. Show the owner its report;
+each target's push, and then `publish.sh`, wait for the owner's word. A refused export is
+fixed in the private repo and released again: never edit the target's checkout.
 
 ## A family
 

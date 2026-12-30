@@ -4,7 +4,7 @@
 # to compaction is told again: a node read once at the start is gone by the time the session
 # drifts. Prints nothing where there is no hubnode or subnode work: no .jig/, or, in the trunk
 # checkout, no open job, nothing staged and no unread message. Any other worktree holds a
-# subnode. A public export's session is told that nothing runs there.
+# subnode.
 # Always exits 0, so it can never stop a session from starting.
 set -u
 cat >/dev/null 2>&1   # the event's JSON: the role is the same for every source
@@ -35,17 +35,6 @@ try:
     trunk = json.load(open(cfg, encoding="utf-8")).get("trunk", "main")
 except Exception:
     trunk = "main"
-# A public export (rules-export.md) is written by its private repo's export: no jobs, no hubnode,
-# no role. Its issues and pull requests are the owner's to read on the remote, never a session's.
-# Its config says only that it is public; one with a layout version is a public repo where jig runs.
-try:
-    conf = json.load(open(cfg, encoding="utf-8"))
-    public = conf.get("visibility") == "public" and "version" not in conf
-except Exception:
-    public = False
-if public:
-    print("jig: this is a public export, published from a private source. Nothing runs here.")
-    sys.exit(0)
 # The board as trunk has it: that is the one every rule reads.
 try:
     jobs = json.loads(show(".jig/project/jobs.json") or "{}")

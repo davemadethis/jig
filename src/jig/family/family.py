@@ -11,7 +11,7 @@ from typing import NamedTuple
 from jig.base.paths import CONFIG, ROADMAP, RULES_DIR
 from jig.base.git import git, main_root
 from jig.board.board import (
-    Board, REMOVED_FAMILY_KEYS, VISIBILITIES, config_at, config_of, docs_only, trunk_show,
+    Board, MOVED_EXPORT_KEYS, REMOVED_FAMILY_KEYS, VISIBILITIES, config_at, config_of, docs_only, trunk_show,
     visibility_step)
 from jig.registry.names import name_in
 from jig.registry.registry import load_repos, repo_path
@@ -70,7 +70,6 @@ class Links(NamedTuple):
     head: str | None
     family: str
     visibility: str | None
-    exports: tuple[str, ...]    # the publics it exports to; none unless private
 
 
 def links_of(conf: dict) -> Links:
@@ -78,8 +77,27 @@ def links_of(conf: dict) -> Links:
     conf = conf if isinstance(conf, dict) else {}
     one = lambda v: v.strip() if isinstance(v, str) else ""
     vis = conf.get("visibility") if conf.get("visibility") in VISIBILITIES else None
-    publics = conf.get("publics") if vis == "private" and isinstance(conf.get("publics"), list) else []
-    return Links(one(conf.get("head")) or None, one(conf.get("family")), vis, tuple(filter(None, map(one, publics))))
+    return Links(one(conf.get("head")) or None, one(conf.get("family")), vis)
+
+
+class Target(NamedTuple):
+    """An entry of the export list: its name, the `jig repos` name of the repo it writes, and who may read that."""
+    name: str
+    target: str
+    visibility: str
+
+
+def export_targets(raw: str) -> list[Target]:
+    """The entries of an export list's text, for whoever asks only which repos they write: one that
+    can't be read is left out, and jig export and the commit hook say why."""
+    try:
+        d = json.loads(raw) if raw and raw.strip() else {}
+    except ValueError:
+        return []
+    entries = d.get("exports") if isinstance(d, dict) else None
+    rows = [(n, *map(e.get, Target._fields[1:])) for n, e in entries.items() if isinstance(e, dict)
+            ] if isinstance(entries, dict) else []
+    return [Target(*row) for row in rows if all(isinstance(x, str) for x in row)]
 
 
 def unrenamed(raw: str | None) -> bool:
@@ -118,11 +136,18 @@ def unmoved_family(conf: dict) -> str:
             + "; ".join(f"`{k}`: {REMOVED_FAMILY_KEYS[k]}" for k in held))
 
 
+def shut_in(conf: dict) -> str:
+    """Why nothing may leave this repo, by a push, a release or an export, while its trunk's CONF
+    holds a key that said where it could go, else ""."""
+    held = [(k, why) for k, why in MOVED_EXPORT_KEYS.items() if conf.get(k)]
+    return unmoved_family(conf) or "; ".join(f"{CONFIG} on trunk still holds `{k}`: {why}" for k, why in held)
+
+
 def family_problems(conf: dict) -> list[str]:
     """Why a config's family keys can't be committed (rules-repos.md): judged from the config, and
     from its head's where that is on this machine."""
     out = visibility_step(conf)
-    head, family, vis, publics = (conf.get(k) for k in ("head", "family", "visibility", "publics"))
+    head, family, vis = (conf.get(k) for k in ("head", "family", "visibility"))
     named = lambda v: isinstance(v, str) and bool(v.strip())
     if conf.get("docs_only", True) is not True:
         out.append("`docs_only` must be true, or left out")
@@ -130,8 +155,6 @@ def family_problems(conf: dict) -> list[str]:
         out.append("`head` must be the head's name in `jig repos`, or left out")
     if family is not None and not named(family):
         out.append("`family` must be the family's name, or left out")
-    if publics is not None and not (isinstance(publics, list) and all(map(named, publics))):
-        out.append("`publics` must be a list of names in `jig repos`, or null")
     if vis is not None and vis not in VISIBILITIES:
         out.append(f"`visibility` must be public or private, not {json.dumps(vis)}")
     if head and family:
@@ -142,8 +165,6 @@ def family_problems(conf: dict) -> list[str]:
         out.append(f"`head` is {head}, which names a head of its own, {theirs}: a head has no head, so name that one")
     if head and docs_only(conf):
         out.append("`head` and `docs_only` are both set: a docs-only repo is its family's head")
-    if publics and vis != "private":
-        out.append("`publics` is set, and only a private repo exports to publics")
     return [f"{CONFIG}: {x}" for x in out]
 
 

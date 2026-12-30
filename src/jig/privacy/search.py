@@ -18,14 +18,15 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
-from jig.base.paths import CONFIG, DIR, RULES_DIR
+from jig.base.paths import CONFIG, DIR, EXPORT, RULES_DIR
 from jig.base.git import (
     as_text, die, diff_path, git, git_bytes, git_common, in_index, main_root, read_raw)
 from jig.base.files import python, read_json, read_text, write_text
 from jig.board.board import Board, config_of, trunk_show
 from jig.registry.names import TOOL_NAME, name_in, repo_token, token_key, token_key_file
 from jig.registry.registry import checkout_of, load_repos, repo_identity, repos_file
-from jig.family.family import family_heads, family_names_here, head_key, links_of
+from jig.family.family import (
+    export_targets, family_heads, family_names_here, head_key, links_of)
 from jig.family.names import entry_labels, entry_of, https_form, my_entry
 
 # What is pushed can't be taken back. Before a push, jig searches the commits the remote doesn't
@@ -83,8 +84,8 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
     mine_entry = my_entry(me)
     head = head_key(conf, mine_entry or "")
     my_family = (links_of(conf).family or fam.get(head, "")).casefold()
-    # Its publics are in no family, but anyone may read them, so their names give nothing away.
-    publics = {entry_of(p) for p in links_of(conf).exports}
+    # The publics it exports to are in no family, but anyone may read them, so their names give nothing away.
+    publics = {entry_of(e.target) for e in export_targets(trunk_show(me, EXPORT) or "") if e.visibility == "public"}
     mine, others = {me.name} | repo_identity(me), []
     for n, e in repos.items():
         if head in (n, family_heads()[n]) or n in publics:

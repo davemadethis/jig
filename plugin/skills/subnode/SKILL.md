@@ -35,7 +35,7 @@ version alone goes on.
 3. `jig rules`. If you are behind trunk and your role builds (the worker), `jig sync` and run the
    checks before changing anything.
 4. Load the role your brief names: `/jig:drafter`, `/jig:investigator`, `/jig:worker`, `/jig:reviewer`,
-   `/jig:checker`, in a release of a private repo that exports to publics `/jig:publisher`, or in a coordinator repo `/jig:coordinator`, for a family or one member of it. No role named (a session resumed after compaction, say): ask the hubnode which.
+   `/jig:checker`, in a release of a private repo that exports `/jig:publisher`, or in a coordinator repo `/jig:coordinator`, for a family or one member of it. No role named (a session resumed after compaction, say): ask the hubnode which.
 5. Say in three lines: the job, your role, and what you will do first.
 
 ## Report back

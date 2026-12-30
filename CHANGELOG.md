@@ -7,10 +7,15 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Removed
 
+- **Breaking:** `publics` is gone from a repo's config, and nothing reads `.jig/process/export.json`. A repo's exports are the entries of `.jig/product/exports.json`. In one trunk commit, write each entry there, its key as `target`, `public` as `paths`, `check` as `standalone_check`, with its `visibility`; then delete `publics` and the old file. Until then the repo pushes, releases and exports nothing, and `jig update` lists the step. A tag from before that commit can't be exported or checked again.
+- An export no longer writes a config into a public, and the next one removes the config there. A session opened in a public's clone is told nothing about it: the agent instructions the export writes there say it.
 - **Breaking:** `jig move` is gone, and with it the hook's checks on the changelog's `moved to` and `moved from` lines. Anything moves between any two repos by hand: a spec staged in the receiver with `moved-from: <repo>`, and the sender's own spec for the deletion, whose `after: <receiver>:<item id>` holds it back until the receiver's is done. `jig staging check` refuses the receiver's half while the sender holds no such spec. A decision record or an idea still leaves with its `moved to <repo>/<path>` line. The steps are in `rules-staging.md`, Moving between repos; a move `jig move` had begun is finished by them.
 
 ### Added
 
+- An export can go to a private repo that exists to receive it. The export leaves that repo's `.jig/` and its agent instructions alone, and searches the files from its side, so its family's names stay plain. An entry's `visibility` must be its target's own.
+- An entry of `.jig/product/exports.json` selects by `systems` as well as `paths`, and `forbid_patterns` refuses an export whose text matches one, never printing it.
+- `jig export --check --json` prints each export's result, with every find by file, line and kind. `jig gate` runs an export's `standalone_check` when the files it would export have changed since it last passed.
 - `/jig:coordinator` keeps a subnode for a family's head and for each member on this machine, started on your yes, which reads that repo fresh, gives its position and talks with its hubnode. It starts from what `jig links --all` prints, and settles nothing for a family whose head isn't on this machine.
 - `jig links`: what ties a repo to others and isn't settled, in both repos: cited text not re-read, waits on another repo's item with both states, rings of waits, waits on nothing, moves left half done, one item in two repos and a roadmap entry in none. `--all` covers every repo tied to this one. `jig rig` and `jig status` open with its count.
 - `jig rig`, `jig status` and `jig survey` print one line when a repo has drifted enough to be worth a tune-up, naming why: a long always-loaded file, ruleset or source file, a page with no home, three open jobs on one file, or 45 days without a commit. Set `tuneup_snooze_until` in `.jig/process/config.json`, at most 60 days ahead, to quiet it.

@@ -17,11 +17,12 @@ so a branch can't weaken the rules it's judged by.
   doesn't answer (C1), and, in a repo whose config sets `held`, a changed page with no line in the
   changelog (C2).
   In a private repo that [exports](export.md), a commit that leaves a tracked file in
-  neither or both of a public's `public` and `private` lists in `.jig/process/export.json` is
-  refused, naming each file, and so is a `public` glob matching `.jig/`, two publics whose
-  `root` folders are the same or nested, a `root` holding no tracked file, a public listed with no classification, or a classification for a repo it doesn't list. A config whose
+  neither or both of an entry's selection and its `private` list in `.jig/product/exports.json` is
+  refused, naming each file. So is an entry that can't be read (an unknown key, a system the map
+  doesn't hold, a pattern that is no regular expression), one that selects a file in `.jig/` or outside its `root`, two
+  whose `root` folders are the same or nested, and one whose `visibility` isn't its target's. A config whose
   [family](glossary.md#family) keys don't fit (`.jig/process/rules/rules-repos.md`) is refused too:
-  `head` beside `family` or `docs_only`, no `visibility`, `publics` on a repo that isn't private, and
+  `head` beside `family` or `docs_only`, no `visibility`, a `publics` key, and
   `kind`, `type`, `members`, `meta`, `paras`, `pair` and `side`, each named with its hand step; so is a
   `firmware` other than true. While trunk's config holds one of those seven, every other commit and
   every push is refused until they are gone.
@@ -73,8 +74,6 @@ minute. It has six hooks:
   [hubnode](glossary.md#hubnode) or [subnode](glossary.md#subnode), and which job. A session
   that lost its instructions to compaction is told again. It runs in any repo with a `.jig/`
   folder, and it only reads and prints.
-  A public export's clone (its config says `visibility: public` and nothing else, as the export writes it) is
-  named as one, published from a private source, where nothing runs, and nothing about jobs.
 
 ## Opting in
 

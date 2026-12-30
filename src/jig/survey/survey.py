@@ -9,11 +9,11 @@ from pathlib import Path
 
 from jig.base.paths import (
     CHANGELOG, CONFIG, DATA_RULES, DECISIONS, DIR, FIRMWARE_CHECK, FIRMWARE_RULES, GLOSSARY,
-    HANDOFFS, JOBS, LOG, ROADMAP, RULES_CAP, RULES_DIR, is_record)
+    HANDOFFS, JOBS, LOG, OLD_EXPORT, ROADMAP, RULES_CAP, RULES_DIR, is_record)
 from jig.base.git import at_rev, git, matches, tracked
 from jig.base.files import read_text
 from jig.base.markdown import clip, unfenced
-from jig.board.board import Board, firmware_repo, has_database, is_meta
+from jig.board.board import Board, export_unmoved, firmware_repo, has_database, is_meta
 from jig.board.map import SYSTEMS
 from jig.items.specs import path_spans
 from jig.systems.owners import (
@@ -254,6 +254,7 @@ def cmd_survey(root: Path, args) -> int:
     report["present"]["git hooks"] = hook.exists() and "jig hook" in read_text(hook)
 
     report["coordination"] = coordination_report(root)
+    report["export_unmoved"] = export_unmoved(root)
     report["docmap_present"] = bool(board.get("docmap"))
     # The fold-in asks about a page only when docmap names it, so a board page left out
     # of docmap is never checked against the code that targets that board.
@@ -366,6 +367,8 @@ def cmd_survey(root: Path, args) -> int:
     if report["firmware_check_missing"]:
         print(f"\nThis repo follows the firmware rules, and {DIR}/process/scripts/check.sh doesn't run "
               f"{Path(FIRMWARE_CHECK).name}: add its step ({RULES_DIR}/{FIRMWARE_RULES}, How a rule is held)")
+    if report["export_unmoved"]:
+        print(f"\n{OLD_EXPORT}: {report['export_unmoved']}")
     if report["long_rules"]:
         print(f"\nRulesets over {RULES_CAP} lines, each loaded whole by the roles that read it: a refine "
               "pass may cut what no role needs. Reported, never refused:")

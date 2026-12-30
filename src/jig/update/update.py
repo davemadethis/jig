@@ -10,12 +10,12 @@ from pathlib import Path
 
 from jig.base.paths import (
     CHANGELOG, CHECK, CONFIG, DATA_RULES, DEFERRED_DIR, DIR, FIRMWARE_CHECK, FIRMWARE_RULES,
-    GLOSSARY, JOBS, JSON_TEMPLATES, PROCESS_DIR, PRODUCT_DIR, PROJECT_DIR, PROMISES, RULES_DIR,
+    GLOSSARY, JOBS, JSON_TEMPLATES, OLD_EXPORT, PROCESS_DIR, PRODUCT_DIR, PROJECT_DIR, PROMISES, RULES_DIR,
     RULE_FILES, TEMPLATES, TEMPLATE_FILES, TOOL_FILES)
 from jig.base.git import die, git, git_common, main_root, tracked
 from jig.base.files import copy_text, lf_bytes, read_text, script_cmd, shell_word, write_text
 from jig.board.board import (
-    BOARD_DEFAULTS, BOARD_OPTIONAL, GONE_BOARD_KEYS, STAMP, data_repo, firmware_repo, is_meta,
+    BOARD_DEFAULTS, BOARD_OPTIONAL, GONE_BOARD_KEYS, STAMP, data_repo, export_unmoved, firmware_repo, is_meta,
     save_board, visibility_step)
 from jig.board.map import (
     MAP_UNMOVED, SYSTEMS, SYSTEMS_DEFAULTS, map_unmoved, read_systems_text, systems_board,
@@ -233,6 +233,8 @@ def cmd_update(root: Path, args) -> int:
     if (keys := [key for key in GONE_BOARD_KEYS if key in data]) and (when := keys_commit(root, data)):
         warnings.append(f"by hand: commit the update first, then the keys below, {when}")
     warnings += [f"by hand: {CONFIG}'s `{key}`: {GONE_BOARD_KEYS[key]}" for key in keys]
+    if left := export_unmoved(root):
+        warnings.append(f"by hand: {OLD_EXPORT}: {left}")
     # Which pages are at home and which form the glossary takes turn on what the repo is, a metarepo or
     # not, and that is settled by the commit that takes a removed family key out.
     unsettled = bool(unmoved_family(data))

@@ -26,7 +26,7 @@ At every start, read it fresh, and never state a member's state from memory.
 1. `jig repos` finds your family, the head and each repo here whose config names it as its `head`:
    its line gives its name (the head's `family`), head and members, each repo's entry what it is and
    its path, and the last line where your introductions are kept. Each member's config on its trunk
-   holds its `visibility` and `publics`. A member not on this machine is unknown to you: each
+   holds its `visibility`. A member not on this machine is unknown to you: each
    settlement says it covers only the members here. With the head not here, neither the family's name
    nor whether it is docs-only can be read: tell the owner which repo is missing, and settle nothing.
 2. Each member's trunk, roadmap and board, read from that repo: `git -C <path> log -1 <trunk>`,

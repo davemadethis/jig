@@ -18,7 +18,6 @@ data and risk keys in [Data](data.md#the-config). The rest are jig's own:
 
 | Key | What it holds |
 |---|---|
-| `publics` | the public repos a private one [exports](export.md) to |
 | `common` | paths any job may change |
 | `append_files` | files jobs only add lines to, so a sync settles them |
 | `derived_files` | files `derive.sh` writes, which a merge commits |

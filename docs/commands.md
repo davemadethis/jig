@@ -178,7 +178,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `update` | 0.3.0 | owner (`/jig:update`) | Refresh jig's own files from the installed plugin and list what the repo's files need by hand (dry run) |
 | `rig` | 0.14.0 | hubnode (`/jig:rig`) | The repo's picture: what can start, what waits on what and on the owner |
 | `privacy` | 0.20.0 | owner, hubnode | What a refused push holds and what to write instead, the owner's permit for one push, the history's finds |
-| `export` | next | hubnode, publisher | A private repo's export: write a release to one of its publics, or check each |
+| `export` | next | hubnode, publisher | A private repo's export: write a release to one of its targets, or check each |
 | `grant` | next | owner (`/jig:grant`) | The owner's word lent to one node for a bound, never for push, release or publish: started only by the owner's /jig:grant; --status, --review and --end are anyone's |
 | `hook` | 0.3.0 | the git hooks | What the git hooks call |
 
@@ -321,7 +321,8 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `privacy` | `--id` | 0.20.0 | Identity: its number |
 | `privacy` | `--name` | 0.20.0 | Identity: another name of the owner's |
 | `privacy` | `--email` | 0.20.0 | Identity: another address of the owner's |
-| `export` | `--check` | next | Compare each public's clone at the tag with the export |
+| `export` | `--check` | next | Compare each target's checkout at the tag with the export |
+| `export` | `--json` | next | With `--check`: each export's result as JSON, its files searched too |
 | `grant` | `--for` | next | For a duration: 30m, 4h, 2d |
 | `grant` | `--until` | next | Until an ISO time, as 2026-12-18T17:00 |
 | `grant` | `--wave` | next | Until each spec of the scope's wave has ended |
@@ -355,7 +356,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `/jig:init` | 0.3.0 | owner only | Set up the jig system in the current repo |
 | `/jig:introduce` | next | owner only | Introduce this session to the sessions the owner tags, so they message each other directly - a hubnode and its family's coordinator, or a coordinator and every hubnode of its family - starting that coordinator where none runs, from the coordinator repo's hubnode |
 | `/jig:investigator` | 0.18.0 | owner, or the model when the task calls for it | The investigator - investigate a cause before any diff exists (whys, givens tagged seen or assumed, one layer up, workaround or correction) and end with the spec for what it found |
-| `/jig:publisher` | 0.22.0 | owner, or the model when the task calls for it | The publisher - in the release of a private repo that exports, export the release tag to a public's clone with jig export, read every changed line of the public diff, and report the diff, the scan and the build to the hubnode; never push |
+| `/jig:publisher` | 0.22.0 | owner, or the model when the task calls for it | The publisher - in the release of a private repo that exports, export the release tag to a target's checkout with jig export, read every changed line of its diff, and report the diff, the scan and the build to the hubnode; never push |
 | `/jig:relay` | 0.15.0 | owner only | Mark pasted text as a repo's hubnode's words, not the owner's, and open a thread that owes that hubnode a reply |
 | `/jig:release` | 0.3.0 | owner only | Release this repo with jig release - its own build and version bump from .jig/process/scripts/release.sh, then a vX.Y.Z tag, then what .jig/process/scripts/publish.sh sends out |
 | `/jig:repos` | 0.3.0 | owner only | List, register, rename, alias or remove the repos jig knows by name (~/.config/jig/repos.json), so staged files, inbox messages and pararepos can find them |
