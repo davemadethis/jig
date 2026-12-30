@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from typing import NamedTuple
 
-from jig.base.paths import DIR, GLOSSARY, HANDOFFS, JOBS, ROADMAP, SPECS, STAGING
+from jig.base.paths import DIR, GLOSSARY, HANDOFFS, JOBS, ROADMAP, SPECS
 from jig.base.git import git, main_root, show_at
 from jig.base.files import read_text
 from jig.board.board import Board, config_at, trunk_show
@@ -16,7 +16,7 @@ from jig.registry.registry import repo_path
 from jig.family.family import FamilyRecord, family_record, meta_checkout, meta_of
 from jig.items.specs import bug_for, spec_key
 from jig.items.items import (
-    ITEM_ID, after_names, after_repos, is_item_id, is_spec, item_header, item_id_of)
+    ITEM_ID, after_repos, is_item_id, is_spec, item_header, item_id_of)
 from jig.pages.glossary import glossary_products, term_owners
 from jig.roadmap.plan import (
     NO_PHASE, Snapshot, family_item_heads, item_heads, item_index, list_phase, meta_names,
@@ -35,15 +35,11 @@ def spec_waits(board: "Board", text: str) -> list[str]:
     snap, fam = Snapshot(board.trunk), family(main_root(), board.trunk)
     phases, items = roadmap_full(snap, fam) or ([], [])
     called = entry_names(phases, items)
-    out = {r: "its own `after:`" for r in waits_left(snap, fam, phases, items)(head, item_heads(snap))}
+    out = {r: "its own `after:`" for r in waits_left(snap, fam, phases, items)(head, item_heads(snap)).values()}
     for n in [n for n in after_repos(head) if n in out]:
         repo, state = n.partition(":")[0], repo_item_state(n)
         out[n] += f": {repo} is not reached, as `jig repos` lists no checkout of it here" if state == "not reached" \
             else f": {state} in {repo}"
-    # An unheld staged file is on no trunk: the folder says it is still to do.
-    tracked = {Path(f).name for f, _ in item_heads(snap).values()}
-    out.update({n: "its own `after:`" for n in after_names(head, {p["name"] for p in phases})
-                if n not in tracked and (main_root() / STAGING / n).is_file()})
     for p in phases:
         for s in p["scopes"]:
             if head.get("id") in [h["entry"] for h in s["entries"]]:
@@ -488,7 +484,7 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
     for h in [h for p in phases + [lp] for s in p["scopes"] for h in s["entries"]
               if h["entry"] in heads and h["state"] not in ("done", "cancelled")]:
         if waits := left(*heads[h["entry"]][1:]):
-            h["waits"] = waits
+            h["waits"] = list(dict.fromkeys(waits.values()))
     for s in lp["scopes"]:
         s["after"] = s["waits"] = s["entries"][0].get("waits", [])
     lp.pop("done", None)

@@ -86,7 +86,8 @@ def item_id_of(text: str) -> str:
 
 def with_item_header(text: str, updates: dict) -> str:
     """TEXT with UPDATES set in its header, `id` first, other keys in place; a text with no header
-    gets one. A key set to None is removed."""
+    gets one. A key set to None is removed. What a key holds over more lines is written back as
+    item_header read it, a second line of the key's own as one, for split_values to refuse still."""
     head, body, had = item_header(text)
     keys = list(head)
     for k, v in updates.items():
@@ -97,7 +98,11 @@ def with_item_header(text: str, updates: dict) -> str:
             if k not in keys:
                 keys.append(k)
     order = (["id"] if "id" in head else []) + [k for k in keys if k != "id" and k in head]
-    return "---\n" + "".join(f"{k}: {head[k]}\n" for k in order) + "---\n" + (body if had else text)
+    lines = []
+    for k in order:
+        first, *more = head[k].split("\n")
+        lines += [f"{k}: {first}", *(x if re.match(r"[\s-]", x) else f"{k}: {x}" for x in more)]
+    return "---\n" + "".join(f"{x}\n" for x in lines) + "---\n" + (body if had else text)
 
 
 def spec_item_defaults(path: str, text: str) -> dict:

@@ -194,13 +194,13 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
     key = "split-from" if verb == "split" else "joined-from"
     came = ", ".join(i for i, _ in olds)
     was, phases = [item_header(read_text(root / f))[0] for _, f in olds], plan_phases(root)
+    refuse_unsaved([c for c in afters_to_follow(olds, news, ["new"] * len(news)) if c[0] not in news])
     for f in news:
         text = read_text(root / f)
         head = item_header(text)[0]
-        # Each new item waits on what the old ones did, unless on one another.
-        on = [n for h in [head, *was] for n in header_list(h.get("after")) if not wait_names(n, olds, phases)]
+        on = joined_waits([head, *was], olds, phases)
         # A spec joined into before keeps the ids it came from: the new ones follow, each once.
-        updates = {**({"after": ", ".join(dict.fromkeys(on))} if on else {}), key: ", ".join(dict.fromkeys(header_list(head.get(key)) + [i for i, _ in olds]))}
+        updates = {**({"after": ", ".join(on)} if on else {}), key: ", ".join(dict.fromkeys(header_list(head.get(key)) + [i for i, _ in olds]))}
         if not head:
             updates.update(spec_item_defaults(f, text) if is_spec(f) else
                            {"kind": "feature-request", "target": "this", "change": "new",
@@ -220,7 +220,7 @@ def item_split(root: Path, verb: str, words: list[str], into: list[str]) -> int:
         for old, _ in olds:
             said += follow_ends(data, old, new_ids)
     paths = []
-    said += follow_afters(root, olds, news, new_ids, paths)
+    said += follow_afters(afters_to_follow(olds, news, new_ids), paths)
     for _, f in olds:
         if git("ls-files", "--", f):
             git("rm", "-q", "-f", "--", f, check=True)
@@ -262,35 +262,63 @@ def wait_names(entry: str, items: list[tuple[str, str]], phases) -> str:
     return "file" if after_file(entry, phases) and name in {Path(f).name for _, f in items} else ""
 
 
-def follow_afters(root: Path, olds: list[tuple[str, str]], news: list[str], new_ids: list[str],
-                  paths: list[str]) -> list[str]:
-    """Each other item's `after:` naming an old item, by its id or its file's name, made to name
-    each new one, as follow_ends does the roadmap's waits. The tracked files changed are staged and
-    added to PATHS. Returns what changed."""
-    said = []
-    phases, main = plan_phases(root), main_root()
-    files = {p.relative_to(root).as_posix(): p for d in (STAGING, SPECS) for p in (root / d).glob("*.md")}
-    # An untracked staged file is in the main checkout alone; what a job tracks changes in its own.
-    files.update({r: p for p in (main / STAGING).glob("*.md")
-                  if (r := p.relative_to(main).as_posix()) not in files and not git("ls-files", "--", r, cwd=str(main))})
-    for rel, f in sorted(files.items()):
-        text = read_text(f)
-        if rel in {o for _, o in olds} or not (was := header_list(item_header(text)[0].get("after"))):
+def joined_waits(heads: list[dict], items: list[tuple[str, str]], phases) -> list[str]:
+    """What an item taking in the work of the items with HEADS waits on: all they did, each once,
+    unless one of ITEMS, which are those items."""
+    return list(dict.fromkeys(n for h in heads for n in header_list(h.get("after")) if not wait_names(n, items, phases)))
+
+
+def afters_to_follow(olds: list[tuple[str, str]], news: list[str], new_ids: list[str],
+                     carried: "dict | None" = None) -> list[tuple[str, list[str]]]:
+    """Each other item whose `after:` names an old item, by its id or its file's name, as (its path,
+    the entries it should have): each new one named the same way, as follow_ends does the roadmap's
+    waits. CARRIED, where the new one is a spec already there that took the old one in, is the header
+    whose waits that spec takes on; it stands in none of the old one's places on the roadmap."""
+    out = []
+    root = main_root()
+    phases = plan_phases(root)
+    for p in sorted(p for d in (STAGING, SPECS) for p in (root / d).glob("*.md")):
+        rel = p.relative_to(root).as_posix()
+        head = item_header(read_text(p))[0]
+        was = header_list(head.get("after"))
+        if rel in {o for _, o in olds}:
+            continue
+        if carried is not None and rel in news:
+            if (now := joined_waits([head, carried], [*olds, *zip(new_ids, news)], phases)) != was:
+                out.append((rel, now))
             continue
         now: list[str] = []
         for n in was:
             at, sep, _ = n.rpartition("/")
             if (by := wait_names(n, olds, phases)) == "id":
-                now += [f"{at}{sep}{i}" for i in new_ids]
+                now += new_ids if carried is not None else [f"{at}{sep}{i}" for i in new_ids]
             elif by:
                 now += [Path(x).name for x in news]
             else:
                 now.append(n)
         now = list(dict.fromkeys(now))
         if now != was:
-            write_text(f, with_item_header(text, {"after": ", ".join(now)}))
-            if git("ls-files", "--", rel):
-                git("add", "--", rel, check=True)
-                paths.append(rel)
-            said.append(f"{rel} waits on {', '.join(now)}")
+            out.append((rel, now))
+    return out
+
+
+def refuse_unsaved(changes: list[tuple[str, list[str]]]) -> None:
+    """Refuse before CHANGES (afters_to_follow's) go into a commit that names whole files: an
+    unrelated edit in one would go in with them."""
+    if unsaved := [rel for rel, _ in changes if git("status", "--porcelain", "--untracked-files=no", "--", rel)]:
+        die(f"{', '.join(unsaved)} ha{'s' if len(unsaved) == 1 else 've'} uncommitted changes, and this commit would "
+            "rewrite the `after:` there: commit or discard them first", 1)
+
+
+def follow_afters(changes: list[tuple[str, list[str]]], paths: list[str]) -> list[str]:
+    """CHANGES (afters_to_follow's) written, an item left with no wait losing its `after:` line. The
+    tracked files changed are staged and added to PATHS. Returns what changed."""
+    said = []
+    for rel, now in changes:
+        f = main_root() / rel
+        write_text(f, with_item_header(read_text(f), {"after": ", ".join(now) or None}))
+        if git("ls-files", "--", rel):
+            git("add", "--", rel, check=True)
+            paths.append(rel)
+        said.append(f"{rel} waits on {', '.join(now) or 'nothing now'}")
     return said
