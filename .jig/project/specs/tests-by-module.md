@@ -53,7 +53,8 @@ jig's tests are one file per system. A change runs its systems' tests, and each 
 
 ## Touches
 - `tests/` (split by system; stock setups)
-- `plugin/templates/jig/jig.py` (`jig next`'s test list), through its module
+- `plugin/templates/jig/jig.py` (the systems map's `tests_run_all` key and the parts' hash), through its modules
+- `plugin/templates/jig/process/rules/rules-systems.md`, `docs/systems.md`
 - `.jig/process/scripts/check.sh` (the constants lint)
 - jig's `systems.json` (each system's tests)
 - `AGENTS.md` (Commands: smoke)

@@ -122,7 +122,7 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - Key reviews by commit, as today: rejected, because any new commit (a clean sync, a note fix) then reads as unreviewed and triggers a review of unchanged code. [seen: systems-map's handoff, blocked on a review of six docs lines]
 - Keep a review by the merged tree's hash: rejected, since any trunk change alters the tree, so every catch-up would ask for a review. [seen: `code-hunk-hash-validity`]
 - Skip the check too when the review stands: rejected, since an unchanged hunk can call code another job changed. [seen: `code-hunk-hash-validity`]
-- A `paperwork_paths` config key: rejected for the systems map's no-code paths, which `check-records` already uses. [assumed]
+- A `paperwork_paths` config key: rejected for the fixed list of paths `check-records` already uses. [assumed]
 
 ## Decisions
 - Interpreted: the release's review of waived changes came here from `check-records` on 2026-12-30, unchanged, since that spec is now built in an earlier wave and this one writes the list the review reads.
@@ -136,7 +136,7 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - From `review-cost` (the owner, 2026-11-25): "overcorrecting. one round of should-fix with the hubnode stays. what we need to cut back on are subsequent rounds without intervention … and the hubnodes freedom to take tons of optionals … my idea is no more optionals than there are should-fix."
 - The owner, 2026-12-25, on a worker starting its own investigator: "let them start one, then try it's fixes, but ask it to start the second in a new session, leading to a stall that I have to check". `wave-plan` builds it; the owner's yes the same day covered this spec's matching line.
 - Builds after records-and-ledgers, whose handoff template and deferred file it uses.
-- Interpreted: the narrow-gate report's issue 2 (a test-only fix to a gate failure) is answered by the test-only route here and `check-records`' `--rerun`: a new note is still written, at no review's cost.
+- Interpreted: the narrow-gate report's issue 2 (a test-only fix to a gate failure) is answered by the test-only route here and the reuse in `check-records` and `system-check`: a new note is still written, at no review's cost.
 - Answered: the test-only route's catch is the list of changed tests with their sources, in place of recording each section's PASS count. A test fixed to pass by an added setup line raises the count and removes nothing, so the count catch takes it unreviewed [seen: `feedback-2026-12-15-test-setup-masks-failure.md`, 25 → 26 pass]. A removed assertion or case is a changed file, so it needs its line too. This replaces the catch the owner approved on 2026-12-01 ("yes, write them all"). The owner, 2026-12-17, taking each recommended option: "Take all recommended".
 - The owner, 2026-12-29, since this spec and `code-hunk-hash-validity` both built a review kept by content, and that one's hash misses a line moved to another function: "build the review rule in the handoff and review job, and shrink the later spec".
 - Corrected on the owner's word, 2026-12-29, "make all the spec corrections once the split has merged": skill and rule text is never waived, where the note's template is, and a case the new hook makes impossible (code committed beside a partial note) is gone.
