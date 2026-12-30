@@ -65,7 +65,7 @@
   },
   "bug-repos-case": {
     "spec": ".jig/project/specs/bug-repos-case.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -75,7 +75,8 @@
       "src/jig/registry/registry.py",
       "src/jig/commands/main.py"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "bug-update-one-commit": {
     "spec": ".jig/project/specs/bug-update-one-commit.md",
