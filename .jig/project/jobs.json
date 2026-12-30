@@ -33,7 +33,8 @@
       "src/jig/workflows/roles.py",
       "src/jig/update/update.py",
       "src/jig/survey/survey.py",
-      "plugin/scripts/session-start.sh"
+      "plugin/scripts/session-start.sh",
+      "src/jig/hooks/install.py"
     ],
     "reserved": {}
   },
