@@ -716,7 +716,7 @@ git add -A && git commit -qm init && $J init --visibility private >/dev/null
 msg="init: config.json holds the settings, no jobs and no log; jobs.json is empty"
 expect_pass python3 -c "
 import json, sys; sys.path.insert(0, '.jig'); import jig; c = json.load(open('.jig/process/config.json')); j = json.load(open('.jig/project/jobs.json'))
-assert sorted(c) == sorted(['version', 'name', 'visibility', 'publics', 'trunk', 'common', 'append_files', 'reserve', 'release', 'reference_files']), c
+assert sorted(c) == sorted(['version', 'name', 'visibility', 'trunk', 'common', 'append_files', 'reserve', 'release', 'reference_files']), c
 assert c['version'] == jig.STAMP and j == {} and c['visibility'] == 'private', (c, j)"
 python3 - <<'EOF'
 import json; c = json.load(open('.jig/process/config.json'))
@@ -11369,18 +11369,18 @@ out=$($J init 2>&1); rc=$?
 msg="families: init with no --visibility refuses, naming the flag, and writes nothing: visibility is declared, never guessed"
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'jig init --visibility public. or .--visibility private' && test ! -e .jig/process/config.json" "$out"
 cd "$FO"
-msg="families: init writes the visibility --visibility sets, publics null, and no other family key"
-expect_pass python3 -c "import json; c = json.load(open('.jig/process/config.json')); assert (c['visibility'], c['publics']) == ('public', None) and not {'docs_only', 'head', 'family'} & set(c), c"
+msg="families: init writes the visibility --visibility sets, and no other family key"
+expect_pass python3 -c "import json; c = json.load(open('.jig/process/config.json')); assert c['visibility'] == 'public' and not {'docs_only', 'head', 'family', 'publics'} & set(c), c"
 frefuse "a docs_only that isn't true" "docs_only. must be true, or left out" docs_only false
 frefuse "a head that names no repo" "head. must be the head's name in .jig repos., or left out" head '["b"]'
 frefuse "head beside family" "head. and .family. are both set: only a family's head names the family" head '"b"' family '"bfam"'
 frefuse "a head that is the repo itself" "head. names this repo" head '"fam-o"'
 frefuse "head beside docs_only" "head. and .docs_only. are both set: a docs-only repo is its family's head" head '"b"' docs_only true
 frefuse "a visibility jig doesn't know" 'visibility. must be public or private, not "secret"' visibility '"secret"'
-frefuse "publics on a repo that isn't private" "only a private repo exports to publics" publics '["s"]'
+frefuse "the old list of publics, empty or not" "publics.: the repos this one exports to are the entries of .jig/product/exports.json" publics null
 msg="families: a config with an older jig's keys: jig update lists each hand step and converts nothing"
 cfgset kind '"para"' && cfgset type '"mono"' && cfgset members null && cfgset pair '"s"' && git add -A && git -c core.hooksPath=/dev/null commit -qm "older keys"; out=$($UP 2>&1)
-expect_pass sh -c "for w in 'kind.: .*docs_only: true' 'type.: .*delete the key' 'members.: .*names its .head.' 'pair.: list the public in .publics.'; do echo \"\$0\" | grep -q \"by hand: .*\$w\" || exit 1; done; grep -q '\"kind\"' .jig/process/config.json" "$out"; [ "$fail" = 0 ] || echo "$out"
+expect_pass sh -c "for w in 'kind.: .*docs_only: true' 'type.: .*delete the key' 'members.: .*names its .head.' 'pair.: give the public its entry in .jig/product/exports.json'; do echo \"\$0\" | grep -q \"by hand: .*\$w\" || exit 1; done; grep -q '\"kind\"' .jig/process/config.json" "$out"; [ "$fail" = 0 ] || echo "$out"
 
 # A repo whose head holds code, and that head: both orthorepos, and both hold code.
 msg="families: a repo whose head holds code is an orthorepo, keeps its own roadmap and commits code"
@@ -11402,8 +11402,8 @@ FP="$T/fam-p"; pcnew "$FP" && mkdir -p src && printf 'x\n' > src/x.txt && git ad
 topara fm "$FM" >/dev/null && git add -A && git commit -qm para-init
 $PJ repos add "$FP" --name fp >/dev/null
 git init -q -b main "$T/fam-site" && $PJ repos add fp-site "$T/fam-site" >/dev/null
-msg="families: a pararepo that is private and lists publics passes the hook, beside its head"
-cfgset publics '["fp-site"]' && printf '{"fp-site": {"public": ["src/**"], "private": [".gitignore", "AGENTS.md", "CLAUDE.md", "CHANGELOG.md", "docs/**"], "check": "test -f src/x.txt"}}\n' > .jig/process/export.json && git add -A
+msg="families: a pararepo that is private and exports passes the hook, beside its head"
+printf '{"exports": {"fp-site": {"target": "fp-site", "visibility": "public", "paths": ["src/**"], "private": [".gitignore", "AGENTS.md", "CLAUDE.md", "CHANGELOG.md", "docs/**"], "standalone_check": "test -f src/x.txt"}}}\n' > .jig/product/exports.json && git add -A
 expect_pass git commit -qm "TOOL: fp exports to fp-site"
 msg="families: and its export writes the public"
 printf '{"name": "Ann", "email": "1+ann@users.noreply.github.com", "names": [], "emails": []}\n' > "$T/identity.json"
@@ -11473,6 +11473,7 @@ expect_pass sh -c "! awk '/^def (links_of|family_problems|visibility_step)\\(/{f
 }
 
 # ---------------------------------------------------------------- export
+ptag() { git add -A && git commit -qm "$1" && git tag -a "$1" -m "$1"; }   # ptag <tag>: commit what's here and tag it
 sec_export() {
 # A private repo, its two publics' clones and a plain repo; every name here is made up. A remote whose
 # push goes through ext:: is read as one anyone can read; a folder is private.
@@ -11487,36 +11488,34 @@ printf 'dist/\n' > .gitignore
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 git init -q -b main "$PR/ember-site" && git -C "$PR/ember-site" config user.name "$PGH" && git -C "$PR/ember-site" config user.email "$PNR"
 $J repos add ember-store "$PR/ember-store" >/dev/null; $J repos add ember-site "$PR/ember-site" >/dev/null
-ptag() { git add -A && git commit -qm "$1" && git tag -a "$1" -m "$1"; }   # ptag <tag>: commit what's here and tag it
 pubhead() { git -C "$PR/ember-site" rev-parse -q --verify HEAD; }
-expj() { printf '{"ember-site": {"public": [%s], "private": ["AGENTS.md", "CLAUDE.md", ".gitignore", "CHANGELOG.md", "docs/**", "notes/**", "dist/**"]%s}}\n' "$1" "${2:+, $2}" > .jig/process/export.json; }
-pubs() { cfgset publics "${1:-[\"ember-site\"]}"; }
+expj() { printf '{"exports": {"ember-site": {"target": "ember-site", "visibility": "public", "paths": [%s], "private": ["AGENTS.md", "CLAUDE.md", ".gitignore", "CHANGELOG.md", "docs/**", "notes/**", "dist/**"]%s}}}\n' "$1" "${2:+, $2}" > .jig/product/exports.json; }
+expy() {  # expy <python on d, the entries of exports.json>
+  python3 -c "import json; f='.jig/product/exports.json'; w=json.load(open(f)); d=w['exports']
+$1
+json.dump(w, open(f,'w'), indent=2)"; }
 PUBS='"README.md", "VERSION", "src/**"'
 
-msg="export: a private repo that lists no public exports to nothing: it commits with no export.json, and jig export says so"
+msg="export: a private repo with no exports.json exports to nothing: it commits, and jig export says so"
 out=$($J export 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'exports to no public' && python3 -c \"import json; c = json.load(open('.jig/process/config.json')); assert c['visibility'] == 'private' and c['publics'] is None\"" "$out"
-msg="export: naming a first public with no export.json is refused"
-pubs && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'export.json, per public, and there is none'" "$out"
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'exports to nothing' && python3 -c \"import json; c = json.load(open('.jig/process/config.json')); assert c['visibility'] == 'private' and 'publics' not in c\"" "$out"
 msg="export: a file in neither list is refused, naming it"
-pubs && expj '"README.md", "src/**"' && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'in neither .public. nor .private.*: VERSION'" "$out"
+expj '"README.md", "src/**"' && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'neither selected nor in .private.*: VERSION'" "$out"
 msg="export: a file in both lists is refused, naming it"
-pubs && expj "$PUBS, \"notes/**\"" && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'in both .public. and .private.*: notes/secret.md'" "$out"
-msg="export: a public glob matching .jig/ is refused, whatever the private list says"
-pubs && expj "$PUBS, \".jig/process/*.json\"" && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'public glob .jig/process/\*.json matches .jig/'" "$out"
-msg="export: AGENTS.md in the public list is refused: the export writes it"
-pubs && expj "$PUBS, \"AGENTS.md\"" && sed -i.bak 's/"AGENTS.md", //' .jig/process/export.json && rm .jig/process/export.json.bak && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'AGENTS.md is public'" "$out"
-msg="export: a public listed with no classification is refused, and so is a classification for a repo not listed"
-pubs '["ember-site", "ember-wiki"]' && expj "$PUBS" && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
-pubs && expj "$PUBS" && python3 -c "import json; f='.jig/process/export.json'; d=json.load(open(f)); d['ember-wiki']=d['ember-site']; json.dump(d, open(f,'w'))" && git add -A; out2=$(git commit -qm x 2>&1); rc2=$?; undo
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no classification for ember-wiki' && test $rc2 != 0 && echo \"\$1\" | grep -q 'ember-wiki is no public this repo exports to'" "$out" "$out2"
+expj "$PUBS, \"notes/**\"" && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'both selected and in .private.*: notes/secret.md'" "$out"
+msg="export: a glob matching .jig/ is refused, whatever the private list says"
+expj "$PUBS, \".jig/process/*.json\"" && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'glob .jig/process/\*.json matches .jig/'" "$out"
+msg="export: AGENTS.md selected for a public is refused: the export writes it"
+expj "$PUBS, \"AGENTS.md\"" && sed -i.bak 's/"AGENTS.md", //' .jig/product/exports.json && rm .jig/product/exports.json.bak && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'AGENTS.md is selected'" "$out"
+msg="export: two entries that write one target are refused, naming both"
+expj "$PUBS" && expy "d['again'] = d['ember-site']" && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'ember-site and again have one .target., ember-site'" "$out"
 msg="export: a private repo with every file classified commits"
-pubs && expj "$PUBS" '"check": "sh src/app.sh"' && git add -A
+expj "$PUBS" '"standalone_check": "sh src/app.sh"' && git add -A
 expect_pass git commit -qm "export to ember-site"
 msg="export: a new file a later commit leaves unclassified is refused, naming it"
 printf 'x\n' > stray.txt && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
@@ -11537,8 +11536,8 @@ msg="export: the export refuses the private repo's own name: a public is in no f
 pex() { python3 - "$@" <<'PY2'
 import importlib.util, sys
 s = importlib.util.spec_from_file_location('j', '.jig/jig.py'); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
-spec = {'public': ['README.md'], 'private': [], 'allow': {}, 'check': 'true'}
-print(len(j.export_finds({'README.md': ('100644', sys.argv[1].encode())}, [], spec, j.export_terms(j.repo_root(), 'ember-site'))[0]))
+spec = j.Entry('ember-site', 'ember-site', 'public', '', ('README.md',), (), {}, 'true', ())
+print(len(j.export_finds({'README.md': ('100644', sys.argv[1].encode())}, [], spec, j.export_terms(j.repo_root(), spec))[0]))
 PY2
 }
 expect_pass test "$(pex 'see ember-store')" = 1
@@ -11547,15 +11546,15 @@ printf -- '-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n' > src/key.pem; ptag v0.0
 out=$($J export v0.0.3 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'src/key.pem:1: .*(key)'" "$out"
 msg="export: the export reads the release's notes: an email there refuses it"
-expj "$PUBS" '"check": "sh src/app.sh", "allow": {"src/key.pem": ["key"]}'; mkdir -p dist && printf 'write to %s\n' "$PML" > dist/notes-0.0.4.md && git add -f dist/notes-0.0.4.md; ptag v0.0.4
+expj "$PUBS" '"standalone_check": "sh src/app.sh", "allow": {"src/key.pem": ["key"]}'; mkdir -p dist && printf 'write to %s\n' "$PML" > dist/notes-0.0.4.md && git add -f dist/notes-0.0.4.md; ptag v0.0.4
 out=$($J export v0.0.4 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'dist/notes-0.0.4.md:1: $PML (email)' && ! echo \"\$0\" | grep -q key.pem" "$out"
 git rm -q dist/notes-0.0.4.md
 msg="export: the export refuses when check fails in a bare copy, a private file it needs missing"
-expj "$PUBS" '"check": "test -f notes/secret.md", "allow": {"src/key.pem": ["key"]}'; ptag v0.0.5
+expj "$PUBS" '"standalone_check": "test -f notes/secret.md", "allow": {"src/key.pem": ["key"]}'; ptag v0.0.5
 out=$($J export v0.0.5 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'exited 1 in a bare copy' && ! git -C '$PR/ember-site' rev-parse -q --verify HEAD" "$out"
-expj "$PUBS" '"check": "sh src/app.sh", "allow": {"src/key.pem": ["key"]}'
+expj "$PUBS" '"standalone_check": "sh src/app.sh", "allow": {"src/key.pem": ["key"]}'
 msg="export: a private mark in a public file that isn't markdown is reported, as nothing cuts it there"
 printf 'a\n<\041-- private -->\nb\n' > src/note.txt; ptag v0.0.7
 out=$($J export v0.0.7 2>&1); rc=$?
@@ -11597,9 +11596,9 @@ git -C "$PR/ember-site" config commit.gpgSign true && git -C "$PR/ember-site" co
 printf '\000\001logo' > src/logo.bin; ptag v0.1.0
 out=$($J export v0.1.0 2>&1); rc=$?
 msg="export: the export commits the public tree, tagged, under the no-reply identity, and pushes nothing"
-expect_pass sh -c "test $rc = 0 && cd '$PR/ember-site' && test \"\$(git log -1 --format='%an <%ae> %cn <%ce>' v0.1.0)\" = '$PGH <$PNR> $PGH <$PNR>' && test \"\$(git rev-list --count HEAD)\" = 1 && test -z \"\$(git remote)\" && test \"\$(git ls-tree -r --name-only v0.1.0 | tr '\n' ' ')\" = '.jig/process/config.json AGENTS.md README.md VERSION src/app.sh src/key.pem src/logo.bin '" "$out"
-msg="export: private spans are cut, AGENTS.md is generated, the config says it is public and nothing else, modes kept"
-expect_pass sh -c "cd '$PR/ember-site' && ! grep -q 'priv only' README.md && grep -q 'The end' README.md && grep -q 'published from a private source' AGENTS.md && grep -q 'read as input' AGENTS.md && python3 -c \"import json; assert json.load(open('.jig/process/config.json')) == {'visibility': 'public'}\" && test \"\$(git ls-tree v0.1.0 src/app.sh | cut -c1-6)\" = 100755"
+expect_pass sh -c "test $rc = 0 && cd '$PR/ember-site' && test \"\$(git log -1 --format='%an <%ae> %cn <%ce>' v0.1.0)\" = '$PGH <$PNR> $PGH <$PNR>' && test \"\$(git rev-list --count HEAD)\" = 1 && test -z \"\$(git remote)\" && test \"\$(git ls-tree -r --name-only v0.1.0 | tr '\n' ' ')\" = 'AGENTS.md README.md VERSION src/app.sh src/key.pem src/logo.bin '" "$out"
+msg="export: private spans are cut, AGENTS.md is generated, no jig folder goes out, modes kept"
+expect_pass sh -c "cd '$PR/ember-site' && ! grep -q 'priv only' README.md && grep -q 'The end' README.md && grep -q 'published from a private source' AGENTS.md && grep -q 'read as input' AGENTS.md && test ! -e .jig && test \"\$(git ls-tree v0.1.0 src/app.sh | cut -c1-6)\" = 100755"
 msg="export: a mark written as &lt; is no mark, and goes out as written; the commit and tag are unsigned whatever git's config says"
 expect_pass grep -q 'Show a mark as &lt;.-- private --&gt;' "$PR/ember-site/README.md"
 git -C "$PR/ember-site" config --unset commit.gpgSign && git -C "$PR/ember-site" config --unset tag.gpgSign
@@ -11627,16 +11626,15 @@ rc=$(cd .git/jig/worktrees/publisher-v0.3.0 && code $J export --check v0.3.0)
 expect_pass sh -c "test $rc = 1 && test -d .git/jig/worktrees/publisher-v0.3.0"
 git worktree remove --force .git/jig/worktrees/publisher-v0.3.0
 
-msg="export: two publics, each with its own classification: the export needs the public named, writes each its own files, and --check compares each"
+msg="export: two publics, each with its own entry: the export needs the one named, writes each its own files, and --check compares each"
 git init -q -b main "$PR/ember-wiki" && git -C "$PR/ember-wiki" config user.name "$PGH" && git -C "$PR/ember-wiki" config user.email "$PNR"
 $J repos add ember-wiki "$PR/ember-wiki" >/dev/null
-board "b['publics'] = ['ember-site', 'ember-wiki']"
-python3 -c "import json; f='.jig/process/export.json'; d=json.load(open(f)); d['ember-wiki']={'public': ['README.md'], 'private': ['AGENTS.md', 'CLAUDE.md', '.gitignore', 'CHANGELOG.md', 'docs/**', 'notes/**', 'dist/**', 'VERSION', 'src/**'], 'check': 'test -f README.md'}; json.dump(d, open(f,'w'))"
+expy "d['ember-wiki'] = {'target': 'ember-wiki', 'visibility': 'public', 'paths': ['README.md'], 'private': ['AGENTS.md', 'CLAUDE.md', '.gitignore', 'CHANGELOG.md', 'docs/**', 'notes/**', 'dist/**', 'VERSION', 'src/**'], 'standalone_check': 'test -f README.md'}"
 git add -A && git commit -qm "export to ember-wiki too"
 printf 'Wiki too.\n' >> README.md; ptag v0.4.0
 out=$($J export v0.4.0 2>&1); rc=$?
 $J export ember-site v0.4.0 >/dev/null 2>&1; $J export ember-wiki v0.4.0 >/dev/null 2>&1
-expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'name the one' && test \"\$(git -C '$PR/ember-wiki' ls-tree -r --name-only v0.4.0 | tr '\n' ' ')\" = '.jig/process/config.json AGENTS.md README.md ' && git -C '$PR/ember-site' ls-tree -r --name-only v0.4.0 | grep -qx src/app.sh && $J export --check v0.4.0" "$out"
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'name the one' && test \"\$(git -C '$PR/ember-wiki' ls-tree -r --name-only v0.4.0 | tr '\n' ' ')\" = 'AGENTS.md README.md ' && git -C '$PR/ember-site' ls-tree -r --name-only v0.4.0 | grep -qx src/app.sh && $J export --check v0.4.0" "$out"
 msg="export: --check with several publics and no tag refuses, asking for the tag"
 out=$($J export --check 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'name the tag'" "$out"
@@ -11646,16 +11644,11 @@ out=$(cd .git/jig/worktrees/publisher-v0.4.0 && $J export --check v0.4.0 2>&1); 
 expect_pass sh -c "test $rc = 0 && test \$(echo \"\$0\" | grep -c 'is the export of v0.4.0, file for file') = 2 && test ! -e .git/jig/worktrees/publisher-v0.4.0" "$out"
 msg="export: --check with several publics checks every one and reports each, one with no folder first among them included"
 snap=$(git rev-parse HEAD)
-board "b['publics'] = ['ember-docs', 'ember-site', 'ember-wiki']"
-python3 -c "import json; f='.jig/process/export.json'; d=json.load(open(f)); d['ember-docs']=d['ember-wiki']; json.dump(d, open(f,'w'))"
+expy "d.update({'ember-docs': {**d['ember-wiki'], 'target': 'ember-docs'}, **{k: d.pop(k) for k in list(d)}})"
 git add -A && git commit -qm "export to ember-docs too"
 out=$($J export --check v0.4.0 2>&1); rc=$?
 git reset -q --hard "$snap"
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qx 'ember-docs:' && echo \"\$0\" | grep -qx 'ember-wiki:' && test \"\$(echo \"\$0\" | grep -c 'is the export of v0.4.0, file for file')\" = 2" "$out"
-
-msg="export: session start in a public export says nothing runs there, names no role, and nothing about jobs"
-out=$(echo '{}' | CLAUDE_PROJECT_DIR="$PR/ember-site" bash "$P/../scripts/session-start.sh")
-expect_pass sh -c "echo \"\$0\" | grep -q 'public export' && echo \"\$0\" | grep -q 'Nothing runs here' && ! echo \"\$0\" | grep -q '/jig:' && ! echo \"\$0\" | grep -q job" "$out"
 
 msg="export: a private repo's release tags and stops before publish.sh, naming the publisher's step, then publish.sh"
 sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
@@ -11667,18 +11660,18 @@ git add -A && git commit -qm "release protocol"
 out=$($JREL --version 1.0.0 2>&1)
 expect_pass sh -c "git tag | grep -qx v1.0.0 && test ! -e '$T/pr-published' && echo \"\$0\" | grep -q 'export ember-site v1.0.0' && echo \"\$0\" | grep -q 'export ember-wiki v1.0.0' && echo \"\$0\" | grep -q '/jig:publisher' && echo \"\$0\" | grep -q 'publish.sh 1.0.0'" "$out"
 
-msg="export: pre-push refuses an exporting repo's push to a remote anyone can read, naming the remote and its visibility"
+msg="export: pre-push refuses an exporting repo's push to a remote anyone can read, naming the remote and the list"
 git init -q --bare "$PR/open.git"; git remote add open "$PR/open.git"
 git config remote.open.pushurl "ext::git receive-pack $PR/open.git" && git config protocol.ext.allow always
 out=$(git push -q open main 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'visibility private' && echo \"\$0\" | grep -q 'refused: open' && test -z \"\$(git -C '$PR/open.git' for-each-ref)\"" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'product/exports.json' && echo \"\$0\" | grep -q 'refused: open' && test -z \"\$(git -C '$PR/open.git' for-each-ref)\"" "$out"
 msg="export: with an older jig's family keys still on trunk, every way out refuses, naming the hand steps: a push, a release, an export and any other commit"
 cp .jig/process/config.json "$T/pr-config"
-python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d.pop('publics'); d.update(kind='ortho', type='meso', members=['ember-site']); json.dump(d, open(f,'w'), indent=2)"
+python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d.update(kind='ortho', type='meso', members=['ember-site']); json.dump(d, open(f,'w'), indent=2)"
 git add -A && git -c core.hooksPath=/dev/null commit -qm "an older config"
 w1=$(git push -q open main 2>&1); r1=$?; w2=$($JREL --version 1.1.0 2>&1); r2=$?; w3=$($J export ember-site v1.0.0 2>&1); r3=$?
 printf 'x\n' >> README.md; git add -A; w4=$(git commit -qm more 2>&1); r4=$?; git reset -q --hard
-expect_pass sh -c "test $r1 != 0 && test $r2 != 0 && test $r3 != 0 && test $r4 != 0 && for w in \"\$0\" \"\$1\" \"\$2\" \"\$3\"; do echo \"\$w\" | grep 'still holds .kind., .type., .members.' | grep -q 'a public a private repo exports to goes in .publics' || exit 1; done; test -z \"\$(git -C '$PR/open.git' for-each-ref)\" && ! git tag | grep -qx v1.1.0" "$w1" "$w2" "$w3" "$w4"
+expect_pass sh -c "test $r1 != 0 && test $r2 != 0 && test $r3 != 0 && test $r4 != 0 && for w in \"\$0\" \"\$1\" \"\$2\" \"\$3\"; do echo \"\$w\" | grep 'still holds .kind., .type., .members.' | grep -q 'a repo a private one exports to goes in .jig/product/exports.json' || exit 1; done; test -z \"\$(git -C '$PR/open.git' for-each-ref)\" && ! git tag | grep -qx v1.1.0" "$w1" "$w2" "$w3" "$w4"
 msg="export: the hand steps' own commit passes, and the push to a remote anyone can read is still refused, now as the repo that exports"
 cp "$T/pr-config" .jig/process/config.json; git add -A; out=$(git commit -qm "the family keys, by hand" 2>&1); rc=$?; w1=$(git push -q open main 2>&1); r1=$?
 expect_pass sh -c "test $rc = 0 && test $r1 != 0 && echo \"\$1\" | grep -q 'refused: open can be read by anyone' && test -z \"\$(git -C '$PR/open.git' for-each-ref)\"" "$out" "$w1"
@@ -11688,52 +11681,155 @@ git init -q --bare "$PR/open2.git"; git remote add open "$PR/open2.git"
 git config remote.open.pushurl "ext::git receive-pack $PR/open2.git" && git config protocol.ext.allow always
 expect_pass sh -c "git push -q open main && test -n \"\$(git -C '$PR/open2.git' for-each-ref)\""
 msg="export: init copies rules-export.md and rules-repos.md, and the skills and rules say what each part does"
-expect_pass sh -c "test -f .jig/process/rules/rules-export.md && test -f .jig/process/rules/rules-repos.md && test ! -e .jig/process/rules/rules-pairs.md && test ! -e .jig/process/templates/skill.md && cd '$R' && test -f plugin/skills/publisher/SKILL.md && test ! -e plugin/skills/scrubnode && grep -q 'jig export <public> <tag>' plugin/skills/hubnode/SKILL.md && grep -q 'publisher' plugin/skills/subnode/SKILL.md && ! grep -rqi 'scrubnode\|intake' plugin/skills/hubnode/SKILL.md plugin/skills/publisher/SKILL.md plugin/templates/jig/process/rules/rules-export.md"
+expect_pass sh -c "test -f .jig/process/rules/rules-export.md && test -f .jig/process/rules/rules-repos.md && test ! -e .jig/process/rules/rules-pairs.md && test ! -e .jig/process/templates/skill.md && cd '$R' && test -f plugin/skills/publisher/SKILL.md && test ! -e plugin/skills/scrubnode && grep -q 'jig export <export> <tag>' plugin/skills/hubnode/SKILL.md && grep -q 'publisher' plugin/skills/subnode/SKILL.md && ! grep -rqi 'scrubnode\|intake' plugin/skills/hubnode/SKILL.md plugin/skills/publisher/SKILL.md plugin/templates/jig/process/rules/rules-export.md"
 
+rm -f "$T/identity.json"
+}
+
+# What an entry can say, and a private target, each apart from the publics of sec_export.
+sec_export_targets() {
+PR="$T/pt"; mkdir -p "$PR"
+PGH=ann-dev PML=ann@example.test PNR="7+ann-dev@users.noreply.github.com"
+printf '{"name": "%s", "email": "%s", "names": ["Ann Example"], "emails": ["%s"]}\n' "$PGH" "$PNR" "$PML" > "$T/identity.json"
 # One private repo, two products, each published from its own folder.
 pcnew "$PR/twin" && git config user.name "$PGH" && git config user.email "$PNR" && chmod +x .jig/process/scripts/*.sh
 mkdir -p a/src b && printf '# Product A\n' > a/README.md && printf 'x\n' > a/src/x.txt && printf 'Agents of A.\n' > a/AGENTS.md && printf '# Product B\n' > b/README.md
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 $J repos add twin "$PR/twin" >/dev/null
+git init -q "$PR/ember-kit" && $J repos add ember-kit "$PR/ember-kit" >/dev/null
 for p in twin-a twin-b; do git init -q -b main "$PR/$p" && $J repos add $p "$PR/$p" >/dev/null; done
-# twin <a's root> <b's root> [<python edit of d>]: both publics' classifications.
+# twin <a's root> <b's root> [<python edit of d>]: both publics' entries.
 twin() { python3 -c "import json, sys
-d = {'twin-a': {'root': sys.argv[1], 'public': ['a/README.md', 'a/src/**'], 'private': ['a/AGENTS.md'], 'check': 'test -f README.md && test -f src/x.txt && test ! -e a && test ! -e b'},
-     'twin-b': {'root': sys.argv[2], 'public': ['**/*.md'], 'check': 'grep -q Product README.md && test ! -e src'}}
+d = {'twin-a': {'target': 'twin-a', 'visibility': 'public', 'root': sys.argv[1], 'paths': ['a/README.md', 'a/src/**'], 'private': ['a/AGENTS.md'], 'standalone_check': 'test -f README.md && test -f src/x.txt && test ! -e a && test ! -e b'},
+     'twin-b': {'target': 'twin-b', 'visibility': 'public', 'root': sys.argv[2], 'paths': [sys.argv[2] + '/**/*.md'], 'standalone_check': 'grep -q Product README.md && test ! -e src'}}
 ${3:-}
-json.dump(d, open('.jig/process/export.json', 'w'))" "$1" "$2"; }
-pubs '["twin-a", "twin-b"]'
-msg="export: two publics whose root folders are the same, or one inside the other, are refused at commit, naming both"
+json.dump({'exports': d}, open('.jig/product/exports.json', 'w'))" "$1" "$2"; }
+msg="export_targets: two publics whose root folders are the same, or one inside the other, are refused at commit, naming both"
 twin a a/ && git add -A; out=$(git commit -qm x 2>&1); rc=$?; twin a a/src && git add -A; out2=$(git commit -qm x 2>&1); rc2=$?
 expect_pass sh -c "test $rc != 0 && test $rc2 != 0 && echo \"\$0\" | grep -q 'twin-a (a) and twin-b (a) are the same' && echo \"\$1\" | grep -q 'twin-a (a) and twin-b (a/src) are the same or one inside'" "$out" "$out2"
-msg="export: a root that leaves the repo is refused, and so is a public glob matching the AGENTS.md at root's top"
-twin ../a b && git add -A; out=$(git commit -qm x 2>&1); twin a b "d['twin-a']['public'] += ['a/AGENTS.md']; d['twin-a']['private'] = []" && git add -A; out2=$(git commit -qm x 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'twin-a: .root. is a folder' && echo \"\$1\" | grep -q 'a/AGENTS.md is public'" "$out" "$out2"
-msg="export: a root that holds no tracked file is refused, so a renamed folder never empties its public"
+msg="export_targets: a root that leaves the repo is refused, and so is a public glob matching the AGENTS.md at root's top"
+twin ../a b && git add -A; out=$(git commit -qm x 2>&1); twin a b "d['twin-a']['paths'] += ['a/AGENTS.md']; d['twin-a']['private'] = []" && git add -A; out2=$(git commit -qm x 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'twin-a: .root. is a folder' && echo \"\$1\" | grep -q 'a/AGENTS.md is selected'" "$out" "$out2"
+msg="export_targets: a root that holds no tracked file is refused, so a renamed folder never empties its public"
 twin gone b && git add -A; out=$(git commit -qm x 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'twin-a: .root. gone holds no tracked file'" "$out"
-msg="export: with root, no file outside the folder needs a line in that public's classification, whatever its globs match"
+msg="export_targets: with root, no file outside the folder needs a line in that public's entry"
 twin a b && git add -A
 expect_pass git commit -qm "export to twin-a and twin-b"
-msg="export: a new file under one public's root is refused until that public classifies it, and the other needs no line"
+msg="export_targets: a new file under one public's root is refused until that public classifies it, and the other needs no line"
 printf 'n\n' > a/new.txt && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'twin-a: a/new.txt' && ! echo \"\$0\" | grep -q twin-b" "$out"
-msg="export: with root, each public gets its folder's files at its top level and nothing of the other's"
+msg="export_targets: with root, each public gets its folder's files at its top level and nothing of the other's"
 git tag -a v0.1.0 -m v0.1.0; $J export twin-a >/dev/null 2>&1; $J export twin-b >/dev/null 2>&1
 ptree() { git -C "$PR/$1" ls-tree -r --name-only "$2" | tr '\n' ' '; }
-expect_pass test "$(ptree twin-a v0.1.0)$(ptree twin-b v0.1.0)$(git -C "$PR/twin-a" show v0.1.0:README.md)$(git -C "$PR/twin-b" show v0.1.0:README.md)" = ".jig/process/config.json AGENTS.md README.md src/x.txt .jig/process/config.json AGENTS.md README.md # Product A# Product B"
-msg="export: a release that changed one public's files writes that one alone, says the other is unchanged, and --check passes for both"
+expect_pass test "$(ptree twin-a v0.1.0)$(ptree twin-b v0.1.0)$(git -C "$PR/twin-a" show v0.1.0:README.md)$(git -C "$PR/twin-b" show v0.1.0:README.md)" = "AGENTS.md README.md src/x.txt AGENTS.md README.md # Product A# Product B"
+msg="export_targets: a release that changed one public's files writes that one alone, says the other is unchanged, and --check passes for both"
 printf 'More of A.\n' >> a/README.md; ptag v0.2.0
 pre=$(code $J export --check v0.2.0); $J export twin-a >/dev/null 2>&1; out=$($J export twin-b 2>&1); rc=$?
 expect_pass sh -c "test $pre = 1 && test $rc = 0 && echo \"\$0\" | grep -q 'twin-b is unchanged since v0.1.0' && test \$(git -C '$PR/twin-a' rev-list --count v0.2.0) = 2 && test \$(git -C '$PR/twin-b' rev-list --count HEAD) = 1 && test \"\$(git -C '$PR/twin-b' tag)\" = v0.1.0 && $J export --check v0.2.0" "$out"
-msg="export: a find under root names the file as the private repo does, and allow reads that path"
+msg="export_targets: a find under root names the file as the private repo does, and allow reads that path"
 printf 'see twin\n' >> a/README.md; ptag v0.3.0; out=$($J export twin-a 2>&1)
 twin a b "d['twin-a']['allow'] = {'a/README.md': ['repo']}"; ptag v0.4.0
 expect_pass sh -c "echo \"\$0\" | grep -q '  a/README.md:3: twin (repo)' && $J export twin-a" "$out"
-msg="export: one public's failing check refuses its export alone"
+msg="export_targets: one public's failing check refuses its export alone"
 printf '# B\n' > b/README.md; printf 'y\n' >> a/src/x.txt; ptag v0.5.0
 out=$($J export twin-b 2>&1); rc=$?
 expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'twin-b doesn.t build on its own' && test \"\$(git -C '$PR/twin-b' tag)\" = v0.1.0 && $J export twin-a && git -C '$PR/twin-a' rev-parse -q --verify v0.5.0" "$out"
+
+msg="export_targets: the hook refuses each bad key of exports.json, naming it"
+badkey() { twin a b "$1" && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo; test $rc != 0 && echo "$out" | grep -q "$2" || echo "$2: $out"; }
+expect_pass test -z "$(badkey "d['twin-a']['layers'] = ['core']" 'twin-a: .layers. is not read'
+badkey "d['twin-a']['visibility'] = 'open'" 'twin-a: .visibility. must be public or private'
+badkey "d['twin-a']['systems'] = ['engine']" 'twin-a: .systems. names engine'
+badkey "d['twin-a']['forbid_patterns'] = ['ok', '(']" 'twin-a: .forbid_patterns. \[1\] is no regular expression'
+badkey "d['twin-a']['paths'] += ['b/README.md']" 'twin-a: glob b/README.md reaches outside .root. a'
+badkey "d['twin-a']['visibility'] = 'private'" 'twin-a: .visibility. is private, and its target twin-a is public: a repo with no .* counts as public'
+badkey "d['twin-a']['target'] = 'twin'" 'twin-a: .target. twin is this repo')"
+msg="export_targets: exports.json in a repo that isn't private is refused"
+cfgset visibility '"public"' && git add -A; out=$(git commit -qm x 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'only a repo whose .visibility. is private exports'" "$out"
+
+msg="export_targets: a selection by system writes the files its code and page globs match, below root as they do"
+mkdir -p a/docs && printf '# Engine\n' > a/docs/engine.md
+printf '{"systems": {"engine": {"page": "a/docs/engine.md", "code": ["a/src/**"], "tests": ["a/src/x.txt"]}}}\n' > .jig/product/systems.json
+twin a b "d['twin-a'].update(paths=['a/README.md'], systems=['engine'], allow={'a/README.md': ['repo']})"; ptag v0.6.0
+$J export twin-a >/dev/null 2>&1; bysys=$(ptree twin-a v0.6.0)
+twin a b "d['twin-a'].update(paths=['a/README.md', 'a/src/**', 'a/docs/engine.md'], allow={'a/README.md': ['repo']})"; ptag v0.7.0
+out=$($J export twin-a 2>&1)
+expect_pass sh -c "test \"\$1\" = 'AGENTS.md README.md docs/engine.md src/x.txt ' && echo \"\$0\" | grep -q 'twin-a is unchanged since v0.6.0'" "$out" "$bysys"
+
+# keep <python edit of d>: the twins' entries as they stand, edited.
+keep() { twin a b "d['twin-a'].update(paths=['a/README.md', 'a/src/**', 'a/docs/**'], allow={'a/README.md': ['repo']})
+${1:-}"; }
+msg="export_targets: a file matching a forbidden pattern refuses the export by file, line and the pattern's place, and nothing prints its text"
+printf 'one\nzebracanary@example.test and /Users/zebracanary\n' > a/src/x.txt
+keep "d['twin-a']['forbid_patterns'] = ['nothing here', 'zebra[a-z]+']"; ptag v0.8.0
+out=$($J export twin-a 2>&1); rc=$?; js=$($J export --check --json twin-a 2>&1); rj=$?
+expect_pass sh -c "test $rc = 2 && test $rj = 1 && echo \"\$0\" | grep -q '  a/src/x.txt:2: forbid_patterns\[1\]$' && echo \"\$1\" | grep -q '\"rule\": \"forbid_patterns\[1\]\"' && ! echo \"\$0\$1\" | grep -qi zebra && ! git -C '$PR/twin-a' tag | grep -qx v0.8.0" "$out" "$js"
+
+msg="export_targets: --check --json gives each export's result in the contract's shape, and exits 0 only when all are ok"
+printf 'y\n' > a/src/x.txt; keep; ptag v0.9.0
+jshape() { $J export --check --json > "$T/check.json" 2>/dev/null; rj=$?; python3 - "$T/check.json" "$rj" "$1" <<'PY2'
+import json, sys
+d = json.load(open(sys.argv[1])); es = d['exports']
+assert set(d) == {'exports'} and [e['name'] for e in es] == ['twin-a', 'twin-b'], d
+assert all(set(e) == {'name', 'visibility', 'target', 'ok', 'findings'} and e['ok'] == (not e['findings']) for e in es), d
+assert all(set(f) == {'file', 'line', 'rule'} for e in es for f in e['findings']), d
+assert [e['ok'] for e in es] == eval(sys.argv[3]) and (sys.argv[2] == '0') == all(e['ok'] for e in es), (sys.argv[2], d)
+PY2
+}
+twin a b "d['twin-a'].update(paths=['a/README.md', 'a/src/**', 'a/docs/**'], allow={'a/README.md': ['repo']}); d['twin-b']['standalone_check'] = 'test -f README.md'"; ptag v0.10.0
+$J export twin-a >/dev/null 2>&1; a=$(jshape "[True, False]" 2>&1); $J export twin-b >/dev/null 2>&1; b=$(jshape "[True, True]" 2>&1)
+expect_pass test -z "$a$b"
+
+# A private target: a repo on jig with its own board, spec and instructions, in a family with vault-kin.
+mkdir -p "$PR/vault" "$PR/vault-kin"
+(cd "$PR/vault" && git init -q -b main && git config user.name "$PGH" && git config user.email "$PNR" && mkdir -p .jig/process .jig/project/specs old/deep
+ printf '{"version": 19, "name": "vault", "visibility": "private", "trunk": "main", "family": "vaultfam"}\n' > .jig/process/config.json
+ printf '{}\n' > .jig/project/jobs.json; printf '# Its spec\n' > .jig/project/specs/x.md; printf 'Its own words.\n' > AGENTS.md
+ printf 'gone\n' > old/deep/gone.txt; printf 'hidden.txt\n' > .gitignore; git add -A; git commit -qm own; printf 'local\n' > hidden.txt)
+(cd "$PR/vault-kin" && git init -q -b main && git config user.name "$PGH" && git config user.email "$PNR" && mkdir -p .jig/process && printf '{"visibility": "private", "head": "vault", "trunk": "main"}\n' > .jig/process/config.json && git add -A && git commit -qm own)
+$J repos add vault "$PR/vault" >/dev/null; $J repos add vault-kin "$PR/vault-kin" >/dev/null
+own() { git -C "$PR/vault" ls-tree -r HEAD | grep -E "	(\.jig/|AGENTS\.md)"; }
+TOV="d['twin-a'].update(target='vault', visibility='private')"
+msg="export_targets: a private target is scanned from its own side: its family stays plain, any other repo refuses"
+was=$(own); printf 'see vault-kin\n' > a/src/x.txt; keep "$TOV"; git add -A; git commit -qm "to vault" >/dev/null 2>&1; r0=$?; git tag -a v0.11.0 -m v0.11.0
+out=$($J export twin-a 2>&1); rc=$?; printf 'see ember-kit\n' > a/src/x.txt; ptag v0.12.0; out2=$($J export twin-a 2>&1); rc2=$?
+expect_pass sh -c "test $r0$rc = 00 && test $rc2 = 2 && echo \"\$1\" | grep -q 'a/src/x.txt:1: ember-kit (repo)'" "$out" "$out2"; [ "$fail" = 0 ] || echo "$out"
+msg="export_targets: into a private target, its .jig/ and AGENTS.md stay byte for byte, every other tracked file is replaced, the folders that empties go, and a file it ignored isn't taken in"
+expect_pass sh -c "test \"\$0\" = \"\$1\" && test \"\$2\" = '.jig/process/config.json .jig/project/jobs.json .jig/project/specs/x.md AGENTS.md README.md docs/engine.md src/x.txt ' && test ! -e '$PR/vault/old' && test -f '$PR/vault/hidden.txt'" "$was" "$(own)" "$(ptree vault v0.11.0)"
+msg="export_targets: a private target off its trunk is refused"
+rm "$PR/vault/hidden.txt"; printf 'z\n' > a/src/x.txt; ptag v0.13.0; git -C "$PR/vault" switch -q -c side; out=$($J export twin-a 2>&1); rc=$?; git -C "$PR/vault" switch -q main
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q 'on its trunk, main'" "$out"
+msg="export_targets: a private target whose hook refuses the commit is left as it was"
+printf '#!/bin/sh\nexit 1\n' > "$PR/vault/.git/hooks/pre-commit"; chmod +x "$PR/vault/.git/hooks/pre-commit"; h=$(git -C "$PR/vault" rev-parse HEAD); $J export twin-a >/dev/null 2>&1; rc=$?
+expect_pass sh -c "test $rc = 2 && test \"\$(git -C '$PR/vault' rev-parse HEAD)\" = $h && test -z \"\$(git -C '$PR/vault' status --porcelain)\""
+rm "$PR/vault/.git/hooks/pre-commit"
+msg="export_targets: the entry is refused once its private target turns public"
+sed -i.bak 's/"private"/"public"/' "$PR/vault/.jig/process/config.json" && rm "$PR/vault/.jig/process/config.json.bak" && git -C "$PR/vault" commit -qam open
+out=$($J export twin-a 2>&1); rc=$?; printf 'z2\n' > a/src/x.txt; git add -A; out2=$(git commit -qm x 2>&1); rc2=$?; undo
+expect_pass sh -c "test $rc = 2 && test $rc2 != 0 && for w in \"\$0\" \"\$1\"; do echo \"\$w\" | grep -q '.visibility. is private, and its target vault is public' || exit 1; done" "$out" "$out2"
+
+msg="export_targets: jig gate runs a changed export's standalone_check through the queue, refuses when it fails, and skips one that hasn't changed"
+keep "d['twin-a']['standalone_check'] = 'test -n \"\$JIG_QUEUE_RUN\" && test ! -f src/bad.txt'"; git add -A; git commit -qm "back to twin-a" >/dev/null 2>&1
+$J open J1 --spec t --shares 'a/**' >/dev/null 2>&1; git add -A; git commit -qm "open J1" >/dev/null 2>&1
+jgate() { (cd .git/jig/worktrees/J1 && printf 'x\n' > "$1" && { [ -z "${2:-}" ] || git rm -q -f "$2"; } && git add -A && git commit -qm "$1" && $J reviewed && $J handoff && pcfold && git add -A && git commit -qm note) >/dev/null 2>&1; $J gate J1 2>&1; }
+out=$(jgate a/src/bad.txt); rc=$?; gone=$(test -e .git/jig/worktrees/gate-J1; echo $?)
+out2=$(jgate a/src/good.txt a/src/bad.txt); rc2=$?; out3=$($J gate J1 2>&1); rc3=$?
+expect_pass sh -c "test $rc$gone$rc2$rc3 = 1100 && echo \"\$0\" | grep -q 'twin-a doesn.t build on its own' && echo \"\$1\" | grep -q 'export twin-a: its standalone_check passed' && echo \"\$2\" | grep -q 'export twin-a: unchanged since .*not run' && echo \"\$2\" | grep -q 'export twin-b: unchanged since'" "$out" "$out2" "$out3"; [ "$fail" = 0 ] || printf '%s\n' "$out" "$out2" "$out3"
+
+msg="export_targets: a leftover publics list stops a push, a release and an export, and an empty one stops none of them"
+git init -q --bare "$PR/shut.git"; git remote add shut "$PR/shut.git"; BACK=$(git rev-parse HEAD)
+cfgset publics '["twin-a"]' && git add -A && git -c core.hooksPath=/dev/null commit -qm old
+w1=$(git push -q shut main 2>&1); r1=$?; w2=$($JREL --version 9.0.0 2>&1); r2=$?; w3=$($J export twin-a v0.10.0 2>&1); r3=$?
+cfgset publics null && git add -A && git -c core.hooksPath=/dev/null commit -qm old
+git push -q shut main >/dev/null 2>&1; r4=$?
+expect_pass sh -c "test $r1 != 0 && test $r2 != 0 && test $r3 != 0 && test $r4 = 0 && for w in \"\$0\" \"\$1\" \"\$2\"; do echo \"\$w\" | grep -q 'still holds .publics.: .*product/exports.json' || exit 1; done" "$w1" "$w2" "$w3"
+git reset -q --hard "$BACK"
+msg="export_targets: an export.json at the old place is listed by update and survey with its hand step, never read, and refused beside exports.json"
+printf 'not json' > .jig/process/export.json; git add -A; out=$(git commit -qm x 2>&1); rc=$?
+up=$($J update 2>&1); sv=$($J survey 2>&1); undo; rm -f .jig/process/export.json
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'holds .jig/product/exports.json and .jig/process/export.json' && for w in \"\$1\" \"\$2\"; do echo \"\$w\" | grep 'process/export.json' | grep -q 'delete this one' || exit 1; done" "$out" "$up" "$sv"
 rm -f "$T/identity.json"
 }
 
@@ -12881,6 +12977,7 @@ spaces
 privacy
 families
 export
+export_targets
 data
 items
 family_items

@@ -7,10 +7,10 @@ import re
 import sys
 from pathlib import Path
 
+from jig.base.paths import EXPORT
 from jig.base.git import die, main_root
 from jig.base.files import read_text
-from jig.board.board import Board, config_here
-from jig.family.family import links_of
+from jig.board.board import Board
 from jig.items.specs import spec_section
 
 # Who does each step. Every session is a node: the hubnode (the owner's) or a subnode, which
@@ -320,6 +320,6 @@ def cmd_roles(root: Path, args) -> int:
 def cmd_flows(root: Path, args) -> int:
     """Print each workflow's steps, the node or role that does each, and its links."""
     # The checkout's own config, as `jig roles` reads it: a repo with no board yet is on no side.
-    print(flow_lines(bool(links_of(config_here(main_root())).exports)))
+    print(flow_lines((main_root() / EXPORT).is_file()))
     print("→ goes to a session that exists; ⇢ starts a new one, or a reviewer's fresh context")
     return 0

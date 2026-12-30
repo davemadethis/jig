@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from jig.base.paths import CHANGELOG, CONFIG, DIR, JOBS
+from jig.base.paths import CHANGELOG, CONFIG, DIR, EXPORT, JOBS, OLD_EXPORT
 from jig.base.git import die, git, in_index, main_root, read_raw, show_at, worktrees_dir
 from jig.base.files import read_text, write_text
 from jig.board.map import (
@@ -19,10 +19,9 @@ STAMP = 19
 BOARD_DEFAULTS = {
     "version": STAMP,
     "name": "",            # init and update fill it with the folder name; staging's targets match it
-    # Who may read the repo, and the publics a private one exports to (rules-repos.md): in every
-    # config. What ties it to other repos (docs_only, head, family) is written only where it holds.
+    # Who may read the repo (rules-repos.md): in every config. What ties it to other repos
+    # (docs_only, head, family) is written only where it holds.
     "visibility": None,
-    "publics": None,
     "trunk": "main",
     "common": ["AGENTS.md", "docs/**", f"{DIR}/**"],
     "append_files": ["AGENTS.md", "CHANGELOG.md"],
@@ -41,21 +40,25 @@ VISIBILITIES = ("public", "private")
 REMOVED_FAMILY_KEYS = {
     "kind": "delete the key, and in a docs-only repo set `docs_only: true`",
     "type": "a family has no type: delete the key",
-    "members": "each member names its `head`, and the head sets `family`, the family's name; a public a "
-               "private repo exports to goes in `publics`; then delete the key",
+    "members": "each member names its `head`, and the head sets `family`, the family's name; a repo a "
+               f"private one exports to goes in {EXPORT}; then delete the key",
     "meta": "name that repo in `head`, then delete the key",
     "paras": "each of them names this repo in its own `head`; delete the key",
-    "pair": f"list the public in `publics`, its classification under its name in {DIR}/process/export.json, "
-            "then delete the key",
+    "pair": f"give the public its entry in {EXPORT} (rules-export.md), then delete the key",
     "side": "say `visibility`, public or private, then delete the key",
 }
+# The config's old list of export targets. An empty one holds nothing. One naming a repo stops every
+# way out until it moves: with no entry in EXPORT, jig wouldn't know this repo must not be pushed
+# where anyone can read.
+MOVED_EXPORT_KEYS = {"publics": f"the repos this one exports to are the entries of {EXPORT} (rules-export.md, The export "
+                                "list): give each there, then delete the key"}
 # Board keys a jig feature used that is gone: the commit hook refuses a config holding one, and
 # update names it, with the hand step.
 GONE_BOARD_KEYS = {"stubnodes": "a hubnode on a second machine is gone (remote control reaches the one hubnode): delete the key",
                    "pin": "a citing repo records the text it holds in its cites list (rules-docs.md, Cites): delete the key",
                    "contract_paths": "a row of the cites list guards the files that follow another repo's text "
                                      "(rules-docs.md, Cites): delete the key",
-                   **REMOVED_FAMILY_KEYS}
+                   **MOVED_EXPORT_KEYS, **REMOVED_FAMILY_KEYS}
 # Board keys jig reads but never writes: absent means jig's defaults, so update adds none of
 # them. Each new optional key goes here, or update calls it unknown.
 BOARD_OPTIONAL = (
@@ -170,6 +173,15 @@ def append_globs(board: "Board") -> list[str]:
     jobs' lines at one spot are the conflict sync resolves by itself. A record is a file of its
     own, so two jobs' records never meet."""
     return [*board.data.get("append_files", []), CHANGELOG]
+
+
+def export_unmoved(root: Path) -> str:
+    """The hand step for an export list still at OLD_EXPORT, else ""."""
+    if not (root / OLD_EXPORT).is_file():
+        return ""
+    return (f"the export list is {EXPORT}, and nothing reads this file: write each entry there, its key as `target`, "
+            "`public` as `paths`, `check` as `standalone_check`, with its `visibility` (rules-export.md, The export "
+            "list), and delete this one, in one trunk commit")
 
 
 def config_of(raw: str) -> dict:

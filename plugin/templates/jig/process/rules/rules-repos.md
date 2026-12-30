@@ -2,7 +2,7 @@
 
 What a repo is, and how it is tied to the repos it works with. What each tie does lives in its own
 ruleset: what a docs-only repo holds and how one repo relies on another's text in `rules-docs.md`
-(Cites), what one asks of another in `rules-staging.md`, how a private repo makes its publics in
+(Cites), what one asks of another in `rules-staging.md`, what a private repo exports in
 `rules-export.md`, and what text may name another repo in `rules-workflow.md` (What a push may hold).
 
 ## The config keys
@@ -16,26 +16,25 @@ only where they hold:
 | `head` | the `jig repos` name of the repo that heads its family | every member |
 | `family` | the family's name | the head |
 | `visibility` | `public` or `private`: who may read the repo | every repo |
-| `publics` | the publics it exports to (`rules-export.md`), else `null` | every repo; only a private one lists any |
 
-`jig init --visibility public|private` writes the last two. The visibility is the owner's
+`jig init --visibility public|private` writes the last. The visibility is the owner's
 declaration: with no `--visibility`, init refuses and writes nothing. The first three are written
 by hand, each in a commit on that repo's trunk.
 
-The commit hook refuses a value outside the table, a `visibility` that is missing, `publics` on a
-repo that isn't private, `head` beside `family`, naming this repo or
+The commit hook refuses a value outside the table, a `visibility` that is missing, `head` beside `family`, naming this repo or
 naming a repo with a head of its own (a head has no head), and `head` beside `docs_only`
 (a docs-only repo is its family's head). It refuses `kind`, `type`, `members`, `meta`, `paras`,
 `pair` and `side`, naming each one's hand step, and while trunk's config holds one, every other
 commit, every push, `jig release` and `jig export` refuse too: jig can't tell what the repo may
-hold or what may leave it. `jig update` lists those steps, and a missing `visibility`, and changes neither.
+hold or what may leave it. It refuses `publics` the same way, and one that lists a repo on trunk
+stops every push, release and export. `jig update` lists those steps, and a missing `visibility`, and changes neither.
 
 ## Family
 
 A **family** is a head and the repos whose configs name it. A repo is in at most one. Nothing
 lists the members: jig reads the config on the trunk of each repo in `jig repos`, on each call, so
 a machine that has the repos has the family, and a member not on this machine isn't known here.
-A public belongs to no family: its config is the export's, and says only `visibility: public`.
+A public belongs to no family, and needs no config.
 
 What a repo is called follows from those keys, and is written nowhere:
 

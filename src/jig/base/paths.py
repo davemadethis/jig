@@ -61,10 +61,11 @@ RULES_CAP = 200
 # Built from jig.py itself: the JSON records' one example, and the handoff note `jig handoff`
 # writes.
 JSON_TEMPLATES = {"phase.json": "phase", "scope.json": "scope", "no-phase-item.json": "no_phase"}
-# A private repo that exports (rules-export.md) is the source of truth of the publics its
-# export writes. The classification is a file under .jig/process/, so it lives only in the
-# private repo and a job may change it on its branch (R5 keeps the config trunk's).
-EXPORT = f"{DIR}/process/export.json"
+# The repos a private repo exports to, and what each gets (rules-export.md). A repo with this file
+# exports, and one without it doesn't. A job may change it on its branch (R5 keeps the config trunk's).
+EXPORT = f"{DIR}/product/exports.json"
+# Where the list was: nothing reads it, and update and survey name one left behind.
+OLD_EXPORT = f"{DIR}/process/export.json"
 
 DERIVE = f"{DIR}/process/scripts/derive.sh"
 CHECK = f"{DIR}/process/scripts/check.sh"

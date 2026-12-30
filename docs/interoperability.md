@@ -245,8 +245,7 @@ jig meets the contract except for these points.
   key under `data` that isn't one of its own, and has further keys of its own.
   A repo whose head isn't on the machine is called a para, whatever its head is. Where the head runs
   another flavor, jig reads none of its config: it calls the member an ortho, and the hook refuses any
-  `data.schema` the member sets. The public repos jig exports carry a config that holds only
-  `visibility`.
+  `data.schema` the member sets.
 - **Launcher.** The hooks run trunk's copy of `jig.py`. A command typed in a checkout runs the copy
   that checkout holds.
 - **Staging folder.** jig has no `stage` command. `jig staging resolve` forwards a file whose target

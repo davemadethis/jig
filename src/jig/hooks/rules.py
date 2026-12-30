@@ -7,8 +7,8 @@ import subprocess
 from pathlib import Path
 
 from jig.base.paths import (
-    CHANGELOG, CONFIG, DECISIONS_INDEX, DIR, FIRMWARE_RULES, GLOSSARY, JOBS, LOG, ROADMAP, is_idea,
-    is_record)
+    CHANGELOG, CONFIG, DECISIONS_INDEX, DIR, EXPORT, FIRMWARE_RULES, GLOSSARY, JOBS, LOG, ROADMAP,
+    is_idea, is_record)
 from jig.base.git import (
     at_rev, changed_paths, differing, git, in_index, is_main_worktree, main_root, matches,
     merging_commits, on_trunk, since_trunk, tracked, worktrees_dir)
@@ -130,13 +130,13 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
                            f"{FIRMWARE_RULES} on too, so false would turn nothing off")
         except ValueError as e:
             out.append(f"{CONFIG} is not JSON: {e}")
-    # A private repo that exports classifies every file it tracks, judged by the config this
-    # commit leaves, so the commit that names its first public is judged too (rules-export.md).
+    # A private repo that exports classifies every file it tracks for each entry of its list, judged
+    # by the config this commit leaves (rules-export.md).
     cfg = config_of(in_index(CONFIG, staged)) if CONFIG in paths else board.data
     if CONFIG not in paths and (unmoved := unmoved_family(cfg)):
         out.append(unmoved)    # a commit of the config itself is gone_key_rules' to refuse
-    if publics := links_of(cfg).exports:
-        out += classify_rules(staged, publics)
+    if raw := in_index(EXPORT, staged):
+        out += classify_rules(staged, raw, links_of(cfg).visibility)
     if SYSTEMS in paths and (raw := in_index(SYSTEMS, staged)):
         out += systems_problems(raw)
     # Genre folders are a metarepo's docs tree alone: judged by the config as this commit leaves it.

@@ -55,6 +55,18 @@ A private repo exports through `.jig/process/export.json`, a default-deny classi
 - `Interpreted:` **No old file is read.** `.jig/process/export.json` is not read, converted or mapped. `jig update`'s check lists one still there as a leftover, with the hand step: write `exports.json` (a `public` list becomes `paths`, `check` becomes `standalone_check`, the key becomes `target`, add `visibility`) and delete the old file in one trunk commit. A repo holding both is refused, naming both.
 - `Interpreted:` **Where the rules go.** `rules-export.md` states the schema, `root` and the private-target rule and ends no longer than it began (it loses the meso text); `rules-repos.md` shrinks with `family-declaration.md`. The export code follows the file-length ladder in `code-and-test-holders.md`.
 
+## As built
+
+- `Interpreted:` **Gate cases and the bounded run.** There is no `gate` smoke section, so the gate's cases are in `export`. No shared bounded-run helper exists, so a standalone check has no time limit, as in `jig export` before this.
+- `Interpreted:` **Where the gate runs it.** `reviews` can't call `export`, which depends on it, so `jig gate` runs the check from `commands`, in the gate's checkout, after the gate's own checks pass. No system gains a `depends`.
+- `Interpreted:` **The rules' length.** `rules-export.md` was 101 lines when this began, its meso text already gone, so it ends at 101 or fewer.
+- `Interpreted:` **A leftover `publics`.** `jig init` stops writing the key. One that lists a repo stops every push, release and export until the hand step is done. An empty one is refused only by a commit that changes the config.
+- `Interpreted:` **A public's config.** The interoperability contract lets a public carry none, so the export writes none and the next export removes the one there, with the folders that empties. The session-start line that read it goes too: the public's `AGENTS.md` says it.
+- `Interpreted:` **Entries.** Each target has one entry, and none may name this repo. A glob is outside `root` when a tracked file it matches is. A private target must be on its trunk branch. The hook compares `visibility` only when the target is on this machine; the export always does.
+- `Interpreted:` **Forbidden patterns** match the text as it goes out, after private spans are cut. They refuse alone, before the scan and the standalone check, since either could print the line. The place in the list counts from 0.
+- `Interpreted:` **`--check --json`** also runs the scan and the patterns, takes this repo's newest release tag when none is named, gives line 0 for a whole file, and only reads: it leaves the publisher's checkout.
+- `Interpreted:` **Older tags.** A release tag from before `exports.json` can't be exported or checked again.
+
 ## Done when
 
 - [ ] The hook validates `.jig/product/exports.json`: an unknown key, a bad `visibility`, a `systems` name not in the map, an invalid pattern, a selection outside `root`, a `visibility` that differs from the target's, and a `publics` key left in config are each refused, naming the key (smoke).
