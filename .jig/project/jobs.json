@@ -67,7 +67,8 @@
       ".jig/project/specs/tests-by-module.md",
       ".jig/project/specs/layers-and-layer-lint.md",
       ".jig/project/specs/flake-and-hermetic-guard.md",
-      ".jig/project/specs/standards-rulesets.md"
+      ".jig/project/specs/standards-rulesets.md",
+      ".jig/project/specs/handoff-review-flow.md"
     ],
     "reserved": {},
     "draft": true
