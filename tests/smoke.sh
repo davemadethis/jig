@@ -1354,6 +1354,31 @@ msg="meta: a push of a tag made by hand on it is refused, a version's or not, on
 git tag v0.3.0 && o1=$(git push -q origin v0.3.0 2>&1); r1=$?; git tag v0.4.0; git push -q origin main 2>/dev/null; r3=$?; git push -q origin v0.3.0 v0.4.0 2>/dev/null; r4=$?; git tag -d v0.3.0 v0.4.0 >/dev/null; git commit -q --allow-empty -m "release v0.5.0" 2>/dev/null; git tag v0.5.0
 git push -q origin v0.5.0 2>/dev/null; r5=$?; git push -q origin main 2>/dev/null; r6=$?; git tag -d v0.5.0 >/dev/null; git tag -a -m v0.5.0 v0.5.0; git push -q origin v0.5.0 2>/dev/null; r7=$?; git tag -d v0.5.0 >/dev/null; git tag byhand; o2=$(git push -q origin byhand 2>&1); r2=$?
 expect_pass sh -c "test $r1 != 0 && test $r2 != 0 && for r in $r3 $r4 $r5 $r6 $r7; do test \$r != 0 || exit 1; done && echo \"\$0\" | grep -q 'M4 .* is on v0.3.0 without a merge' && echo \"\$1\" | grep -q 'M4 .* is on byhand'" "$o1" "$o2"
+
+# A metarepo `jig release` never released, its one version tag made by hand.
+MH="$T/meta-hand"; pcnew "$MH" && git add -A && git commit -qm init && tometa hand >/dev/null && git add -A && git commit -qm "meta-init"
+direct() { printf "\n$1\n" >> docs/glossary.md && ulog "- $1" && git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
+merged() { git switch -q -c "$1" && printf "\n$1\n" >> docs/glossary.md && ulog "- $1" && git add -A && git commit -qm "$1" && git switch -q main && git merge -q --no-ff --no-edit "$1"; }
+git init -q --bare "$T/hand-remote.git" && git remote add origin "$T/hand-remote.git"
+direct early
+msg="meta M4: before the first release, with no trunk on the remote, a direct commit is refused from the start of history"
+out=$(git push origin main 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'M4 .* is on main without a merge (early)'" "$out"
+git tag v0.1.0 && git -c core.hooksPath=/dev/null push -q origin main v0.1.0 && merged m1
+msg="meta M4: before the first release, a direct commit the remote's trunk holds doesn't refuse a push after a merge"
+out=$(git push origin main 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && test \"\$(git ls-remote origin main | cut -f1)\" = \"\$(git rev-parse main)\"" "$out"; [ "$rc" = 0 ] || echo "$out"
+msg="meta M4: and one not yet pushed is refused by the push, the release and the push of a hand-made tag on it"
+direct late; o1=$(git push origin main 2>&1); r1=$?; o2=$(mrel); r2=$?; git tag v0.1.1; o3=$(git push origin v0.1.1 2>&1); r3=$?; o4=$(git push origin main 2>&1); r4=$?; o5=$(mrel); r5=$?
+expect_pass sh -c "for r in $r1 $r2 $r3 $r4 $r5; do test \$r != 0 || exit 1; done; for o in \"\$0\" \"\$@\"; do echo \"\$o\" | grep 'M4 ' | grep -q '(late)' && ! echo \"\$o\" | grep -q '(early)' || exit 1; done" "$o1" "$o2" "$o3" "$o4" "$o5"
+git tag -d v0.1.1 >/dev/null; git reset -q --hard origin/main
+msg="meta M4: with a second remote listed first and trunk tracking none, origin's copy is read"
+git init -q --bare "$T/hand-other.git" && git remote add a-other "$T/hand-other.git" && merged m2
+expect_pass git push -q -u origin main
+msg="meta M4: the remote trunk tracks is read before origin, and the release passes"
+git remote rename origin hub >/dev/null 2>&1; git remote add origin "$T/hand-other.git" && merged m3
+out=$(mrel); rc=$?
+expect_pass sh -c "test $rc = 0 && git tag | grep -qx v0.2.0" "$out"; [ "$rc" = 0 ] || echo "$out"
 }
 
 # ---------------------------------------------------------------- staging
@@ -10158,6 +10183,14 @@ expect_pass sh -c "test $r1$r2 = 00 && for o in \"\$0\" \"\$1\"; do echo \"\$o\"
 msg="sketcher: m --product gadget --name ideas makes sketches/ideas/record.md in gadget's folder"
 $PJ sketcher m --product gadget --name ideas >/dev/null
 expect_pass test -f "$T/_designers/m-gadget/sketches/ideas/record.md"
+
+msg="designer: a folder a JIG_PATHS pair names itself, its mount missing, is refused as a missing parent is, and nothing is made"
+mkdir -p "$T/mounts" && python3 -c "import json,sys; f=sys.argv[1]; d=json.load(open(f)); d['x']['designer']=sys.argv[2]; json.dump(d, open(f,'w'), indent=2)" "$JIG_CONFIG" "$T/away/x"
+cp "$JIG_CONFIG" "$T/rg-before.json"; out=$(JIG_PATHS="$T/away/x=$T/mounts/x" $PJ designer x 2>&1); rc=$?
+expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -q \"nothing is made: .*/away/x can't be read here (looked in .*/mounts/x)\" && test -z \"\$(ls -A '$T/mounts')\" && test ! -e '$T/away' && cmp -s '$JIG_CONFIG' '$T/rg-before.json'" "$out"
+msg="designer: with the mount there, it makes its parts in it"
+mkdir "$T/mounts/x"; JIG_PATHS="$T/away/x=$T/mounts/x" $PJ designer x >/dev/null 2>&1
+expect_pass sh -c "test -d '$T/mounts/x/record' && test ! -e '$T/away'"
 }
 
 sec_queue() {
@@ -11650,6 +11683,17 @@ dset "c['data'] = {'schema': 'shop'}" "own schema"; out=$($J rules --staged 2>&1
 expect_pass sh -c "echo \"\$0\" | grep -q '.data.schema. is \"shop\", and dmeta.s on its trunk is \"acme\"'" "$out"
 msg="data: in a pararepo its metarepo's schema name commits"
 expect_pass dset "c['data'] = {'schema': 'acme'}" "family schema"
+
+# A docs-only head that sets the schema for its members holds no database.
+cd "$DM"
+msg="data: a docs-only head that sets data.schema gets no survey line and no rules-data.md"
+o1=$($J survey 2>&1); r1=$?; o2=$($UP 2>&1); r2=$?; $UP --apply >/dev/null 2>&1; r3=$?
+expect_pass sh -c "test $r1$r2$r3 = 000 && ! echo \"\$0\" | grep -q 'schema check' && ! echo \"\$1\" | grep -q rules-data.md && test ! -e .jig/process/rules/rules-data.md" "$o1" "$o2"; [ "$r1$r2$r3" = 000 ] || echo "$r1 $r2 $r3"
+undo
+msg="D24: that head's exposure rises with no restore asked for, its other hazards still gated"
+dset "c['hazards'] = ['money']; c['exposure'] = 'invited people'" "TOOL: exposure"
+out=$($JREL --feature 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'money: exposure rises' && ! echo \"\$0\" | grep -q D24" "$out"
 }
 
 

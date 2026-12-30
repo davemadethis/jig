@@ -20,6 +20,8 @@ A repo takes the standard by setting `data` in `.jig/process/config.json`:
 | `url_env` | the variable holding the development database's URL; `DATABASE_URL` when unset |
 | `restored` | the day, YYYY-MM-DD, the database was last restored from its backup |
 
+A docs-only repo that sets `data` has no database: it only gives its family's `schema`.
+
 Beside it, two top-level keys say what the product could harm and who relies on it:
 `hazards`, a list from private data, credentials, money, legal limits, a physical device, an open
 network port, and deleting what cannot be restored; and `exposure`, one of the owner, invited
@@ -75,7 +77,7 @@ database holds is reported under D8, as a stale exemption.
 With no `pg_dump`, no URL in the variable, or a database it can't reach, the check fails and says
 what it lacks. It never passes having read nothing. `.jig/process/scripts/check.sh` carries its
 step commented in the quick part, so each stop runs it once uncommented. `jig survey` lists a repo
-that sets `data` and doesn't run it.
+with a database that doesn't run it.
 
 ## Destructive migrations
 
@@ -92,7 +94,7 @@ first. On Neon a restore point is a branch.
 
 ## Releases and restores
 
-A backup that has never been restored is a hope. In a repo that sets `data` and lists a hazard,
+A backup that has never been restored is a hope. In a repo with a database that lists a hazard,
 or is going public, `jig release` refuses a release whose `exposure` is above the one at the last release tag until
 `data.restored` holds a day after that tag (D24). Before the first release the exposure counts as
 the owner's alone.

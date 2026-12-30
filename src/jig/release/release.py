@@ -16,7 +16,7 @@ from jig.base.paths import (
 from jig.base.git import TAG_PATTERN, die, git, latest_tag, show_at, version_key
 from jig.base.files import python, read_text, script_cmd, write_text
 from jig.base.markdown import page_sections
-from jig.board.board import Board, EXPOSURES, HAZARDS, SEARCHED_HAZARDS, SIGNED_HAZARDS, config_of
+from jig.board.board import Board, EXPOSURES, HAZARDS, SEARCHED_HAZARDS, SIGNED_HAZARDS, config_of, has_database
 from jig.registry.registry import repos_file
 from jig.family.family import links_of, load_meta, load_para, unmoved_family
 from jig.pages.homes import is_entry
@@ -181,9 +181,8 @@ def hazard_gates(root: Path, cfg: dict, was: dict, last: str | None, notes: list
     if searched and (why := privacy_gate(root, notes)):
         out.append((", ".join(searched), f"{', '.join(searched)}: {rises}, and {why}"))
     # D24 (rules-data.md): a backup never restored is a hope.
-    data = cfg.get("data")
-    restored = (data.get("restored") or "") if isinstance(data, dict) else ""
-    if isinstance(data, dict) and (hazards or public) and not (restored and restored > since):
+    restored = cfg["data"].get("restored") or "" if has_database(cfg) else ""
+    if has_database(cfg) and (hazards or public) and not (restored and restored > since):
         out.append(("D24", f"D24 {rises}, and `data.restored` "
                     + (f"is {restored}, not after {last} ({since})" if restored else "is not set")
                     + f": restore the database from its backup once, then set `data.restored` to that day in {CONFIG} "
