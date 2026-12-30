@@ -20,7 +20,7 @@
   },
   "bug-password-in-message": {
     "spec": ".jig/project/specs/bug-password-in-message.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
