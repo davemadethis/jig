@@ -45,7 +45,7 @@
   },
   "bug-docs-only-and-designer-folder": {
     "spec": ".jig/project/specs/bug-docs-only-and-designer-folder.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
