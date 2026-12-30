@@ -20,7 +20,7 @@
   },
   "bug-update-one-commit": {
     "spec": ".jig/project/specs/bug-update-one-commit.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
