@@ -1,1 +1,69 @@
-{}
+{
+  "unified-exports": {
+    "spec": ".jig/project/specs/unified-exports.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "docs/commands.md",
+      "plugin/templates/jig/jig.py",
+      "docs/board.md",
+      "docs/export.md",
+      "docs/glossary.md",
+      "docs/hooks.md",
+      "docs/workflows.md",
+      "plugin/skills/coordinator/SKILL.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "plugin/skills/publisher/SKILL.md",
+      "plugin/skills/subnode/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-export.md",
+      "plugin/templates/jig/process/rules/rules-repos.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md",
+      "src/jig/base/paths.py",
+      "src/jig/board/board.py",
+      "src/jig/commands/main.py",
+      "src/jig/export/export.py",
+      "src/jig/family/family.py",
+      "src/jig/hooks/rules.py",
+      "src/jig/hooks/run.py",
+      "src/jig/privacy/search.py",
+      "src/jig/release/release.py",
+      "src/jig/workflows/roles.py",
+      "src/jig/update/update.py"
+    ],
+    "reserved": {}
+  },
+  "interop-feedback-contract": {
+    "spec": ".jig/project/specs/interop-feedback-contract.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "docs/commands.md",
+      "plugin/templates/jig/jig.py",
+      "docs/interoperability.md",
+      "plugin/skills/feedback/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "src/jig/staging/staging.py"
+    ],
+    "reserved": {}
+  },
+  "interop-walkthrough-and-usher-required": {
+    "spec": ".jig/project/specs/interop-walkthrough-and-usher-required.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "docs/commands.md",
+      "docs/interoperability.md",
+      "plugin/skills/walkthrough/SKILL.md"
+    ],
+    "reserved": {}
+  }
+}
