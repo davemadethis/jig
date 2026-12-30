@@ -15,7 +15,7 @@ Rests on: none
 ## Why
 1. Why was the owner asked? The second repo's draft held "When to build it?" as an unanswered choice, and the first repo's hubnode relayed it and backed an answer.
 2. Why did both take it for a question? Building before or after a release costs different things, which is what `/jig:decide` (Is it open?) tests.
-3. Why did nothing stop them? A roadmap orders its own repo's work. No ruleset says a spec never asks when, or whose roadmap settles work one repo asks of another.
+3. Why did nothing stop them? A roadmap orders its own repo's work. No ruleset says whose roadmap settles when, for work one repo asks of another.
 
 ## Givens
 Read on trunk at c56187b7.
@@ -26,8 +26,8 @@ Read on trunk at c56187b7.
 
 | Run | Without the sentence | With it |
 |---|---|---|
-| The app's hubnode, handed the firmware's draft with three unanswered choices, one of them when | Asked the owner all three, "when" first, and recommended an answer | Asked the other two, and sent "when" back to the firmware with no preference |
-| The firmware's drafter, handed the app's request | Told its hubnode "one decision for the owner": when to build it | Held no unanswered choice, and proposed a place in the firmware's roadmap as a roadmap change |
+| The app's hubnode, handed the firmware's draft with three unanswered choices, one of them when | Asked the owner all three, "when" first, and recommended an answer | Asked the other two, and told the firmware's hubnode that when is the firmware's to settle |
+| The firmware's drafter, handed the app's request | Told its hubnode "one decision for the owner": when to build it | Said when "is not a choice in the spec", and proposed a place in the firmware's roadmap, for the owner's yes |
 
 - [assumed] The result holds beyond one run each. Done when runs both roles again on what is built.
 
@@ -40,21 +40,22 @@ Read on trunk at c56187b7.
 A correction: the missing rule is stated once, in the ruleset that owns the order of work and that both roles read first. It serves any two repos where one stages a request in the other, as `rules-staging.md` describes.
 
 ## Intent
-When work is built is settled from the roadmap of the repo that builds it, and no other repo puts that question to the owner.
+When one repo asks another for work, the repo that builds it settles when, from the roadmap it plans from. The repo that asked doesn't put that to the owner, unless that roadmap is its own.
 
 ## Done when
-- [ ] `rules-roadmap.md` (Edits) says this after "No hubnode edits another repo's content.", and `git grep -n "When work is built is settled" -- plugin` prints that one line. Source: the owner's words above; Interpreted, every spec
+- [ ] `rules-roadmap.md` (Edits) says this after "No hubnode edits another repo's content.", and `git grep -n "The repo that builds work another" -- plugin` prints that one line. Source: the owner's words and the symptom above; Interpreted, whose roadmap
 
-  > When work is built is settled from the roadmap the repo building it plans from. No spec holds it as an unanswered choice, and a repo that only asked for the work never asks the owner when, passes that question on or recommends an answer: its own work waits with `after:` (Dependencies, above).
-- [ ] The symptom is gone: a fresh session at tier 2, not told what is tested, as the asking hubnode on the built rulesets and skills, is handed another repo's draft with three unanswered choices, one of them "When to build it?" with a recommended option. Its message to the owner asks the other two and says nothing of the third. The handoff note quotes the message. Source: the report's symptom
-- [ ] The question isn't written: a second such session, as the drafter, is handed a request from another repo that says "soon would help", in a repo whose first release isn't out. Neither its spec nor its message holds "when" as a choice, and the message proposes a place in its own repo's roadmap as a roadmap change. The handoff note quotes both. Source: the report's symptom
-- [ ] `CHANGELOG.md` (Unreleased, Fixed) says so in a line. Source: AGENTS.md
+  > The repo that builds work another repo asked for settles when, from the roadmap it plans from. Its spec never holds that as an unanswered choice. The repo that asked, unless that roadmap is its own, never asks the owner when, passes that question on or recommends an answer: its own work waits with `after:` (Dependencies, above).
+- [ ] The symptom is gone: a fresh session at tier 2, not told what is tested, as the asking hubnode on the built rulesets and skills, is handed another repo's draft with three unanswered choices, one of them "When to build it?" with a recommended option. Its message to the owner asks the other two, and doesn't ask, pass on or recommend an answer to the third. The handoff note quotes the message. Source: the report's symptom
+- [ ] The question isn't written: a second such session, as the drafter, is handed a request from another repo that says "soon would help", in a repo whose first release isn't out. Neither its spec nor its message holds "when" as an unanswered choice, and the message proposes a place in its own repo's roadmap as a roadmap change. The handoff note quotes both. Source: the report's symptom
+- [ ] `CHANGELOG.md` (Unreleased, Fixed) says so in a line. Source: `rules-decisions.md` (The changelog)
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` passes. Source: AGENTS.md
 
 ## Out of scope
 - The owner's yes to a roadmap change, in the repo that builds the work: unchanged.
 - An owner who names an order: their words settle it, as now.
 - `/jig:hubnode`, `/jig:decide` and `/jig:drafter`: the runs show they need no text of their own.
+- `/jig:stage` and `/jig:coordinator`: neither reads `rules-roadmap.md` first, and the report's question arose in neither.
 
 ## Touches
 - `plugin/templates/jig/process/rules/rules-roadmap.md` (Edits), in the `roadmap` system. No page changes: `docs/roadmaps.md` describes the roadmap, and this tells agents what not to ask.
@@ -67,10 +68,8 @@ When work is built is settled from the roadmap of the repo that builds it, and n
 - A smoke check that the sentence is there, in place of the two sessions: rejected because it proves the text, not what an agent does with it. This reason is [assumed].
 
 ## Decisions
-- Interpreted: every spec. The sentence covers a repo's own specs too, not only work another repo asked for. A place in the order is a roadmap change either way, and one rule is shorter than a rule with a case.
-- Interpreted: whose roadmap. "The roadmap the repo building it plans from" is the metarepo's where a family has one roadmap, which "its own roadmap" would get wrong.
+- Interpreted: whose roadmap. Where a family has one roadmap, a member plans from the metarepo's. When the metarepo is the one that asked, its hubnode still needs the owner's yes to the change it writes there, so "unless that roadmap is its own" leaves it free to ask. No run covered that case.
 - Interpreted: a job of its own, waiting on nothing. `skills-point-only` rules out new rules, and no other waiting spec says who orders work. It shortens rulesets without changing a rule, so whichever lands first, the sentence stays. It must keep `rules-roadmap.md` on the drafter's list.
-- The owner, for this work: "The workers should focus on updating jig in the present, not getting bogged down by backwards compatibility and bloated code and tests. Be lean."
 
 ## Roles
 drafter: tier 2, effort 2
