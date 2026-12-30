@@ -52,7 +52,8 @@
       "plugin/templates/jig/process/rules/rules-staging.md",
       "src/jig/staging/staging.py",
       "src/jig/items/attachments.py",
-      "plugin/skills/stage/SKILL.md"
+      "plugin/skills/stage/SKILL.md",
+      "plugin/skills/fix/SKILL.md"
     ],
     "reserved": {}
   },
