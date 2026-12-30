@@ -2648,9 +2648,9 @@ cfgset head '"zed-docs"' && cfgset data '{"schema": "shop"}' && git add -A; out=
 expect_pass sh -c "echo \"\$0\" | grep -q '.data.schema. is \"shop\", and zed-docs.s on its trunk is \"zed_1\"'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="repos: a repo on another flavor keeps its old names as aliases through two renames, its config untouched, and add refuses one that calls itself another's name"
 was=$(cat "$T/three/zed-app/.cjig/process/config.json" "$T/three/zed-app/.fjig/process/config.json" 2>/dev/null); $J repos rename zed-app zed-one >/dev/null; $J repos rename zed-one zed-two >/dev/null
-a="$($J repos which zed-app) $($J repos which zed-one)"; now=$(cat "$T/three/zed-app/.cjig/process/config.json" "$T/three/zed-app/.fjig/process/config.json" 2>/dev/null)
+Z=$(cd "$T/three/zed-app" && pwd -P); a="$($J repos which zed-app) $($J repos which zed-one)"; now=$(cat "$T/three/zed-app/.cjig/process/config.json" "$T/three/zed-app/.fjig/process/config.json" 2>/dev/null)
 conf_repo zed-copy .fjig main '{"name": "zed-docs", "flavor": "fjig", "version": 1, "trunk": "main"}' 2>/dev/null; $J repos remove zed-copy >/dev/null 2>&1; out=$($J repos add "$T/three/zed-copy" --name zed-copy 2>&1); rc=$?
-expect_pass sh -c "test '$a' = '$T/three/zed-app $T/three/zed-app' && test '$was' = '$now' && test $rc = 2 && echo \"\$0\" | grep -q 'calls itself zed-docs, which already names zed-docs'" "$out"; [ "$fail" = 0 ] || echo "$a$out"
+expect_pass sh -c "test '$a' = '$Z $Z' && test '$was' = '$now' && test $rc = 2 && echo \"\$0\" | grep -q 'calls itself zed-docs, which already names zed-docs'" "$out"; [ "$fail" = 0 ] || echo "$a$out"
 for r in brint-fw zed-docs zed-two; do $J repos remove $r >/dev/null; done
 msg="repos: with the head off this machine, jig rig and jig status say so and name it, and a member keeps no roadmap of its own"
 $J repos remove brint-docs >/dev/null; out=$($J rig 2>&1); out2=$($J status 2>&1)

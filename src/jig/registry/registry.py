@@ -277,7 +277,7 @@ def refuse_own_names(repos: dict, path: Path, mine: str) -> None:
         for lb, n in labels(repos):
             if n != mine and lb.casefold() == own.casefold():
                 die(f"{path} calls itself {own}, which already names {n}, {repos[n]['path']}: change "
-                    f"`name` in one checkout's {CONFIG}, or `jig repos remove {shell_word(n)}`", 2)
+                    f"`name` in one checkout's config, or `jig repos remove {shell_word(n)}`", 2)
 
 
 def repos_which(name: str | None) -> int:
