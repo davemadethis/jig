@@ -26,7 +26,7 @@ Each rule is stated once, in its ruleset. `jig.py` enforces, docs describe, and 
 - [ ] Each ruleset states only its own rules. A rule two rulesets both state lives in one of them, and the other points. What a rule's tiers mean is stated once, in a ruleset every repo has; `rules-data.md` and `rules-firmware.md` point to it.
 - [ ] `docs/` is the one place a rule is described a second time, for a person.
 - [ ] **Shorter rulesets** (from `refine-rules`): each ruleset is 200 lines or under, or carries a one-line reason for staying over (`wc -l`). No rule is added, dropped or changed in meaning: the handoff note lists, per file, each rule sentence before and after. Every citation of a moved section still resolves. `jig survey` reports no ruleset over 200 lines without its reason. `rules-docs.md` (552 lines) is split into smaller rulesets, whole sections moved out, so a session loads only the part it needs.
-- [ ] **"Gate" means `jig gate`** (from `gate-word`): the "hazard gates" a release checks become "hazard checks", and the last of the M1 to P4 checks (M1 and M4) are called rules, as R1 to R8 are, in the rulesets, the skills, `docs/data.md` and jig's printed messages. `grep -rniE 'gates?\b'` over the rulesets and skills finds the word only for `jig gate` and the gate step.
+- [ ] **"Gate" means `jig gate`** (from `gate-word`): the "hazard gates" a release checks become "hazard checks", and what is left of the M1 to P4 checks (M1, M2 and M4) are called rules, as R1 to R8 are, in the rulesets, the skills, `docs/data.md` and jig's printed messages. `grep -rniE 'gates?\b'` over the rulesets and skills finds the word only for `jig gate` and the gate step.
 - [ ] **`jig catch-up`** (from `rename-job-sync`): it merges trunk into a job's branch, which is today's job half of `jig sync`, unchanged. `jig sync` is removed outright: the parser has no such command, no alias stands in for it, and no message, rule, skill or page says it was there. Reading what another repo changed is `jig cites`. Every job-sync test runs through `catch-up`, the worker's `sync` step in `jig roles` and `jig flows` is renamed with it, and a search for "sync" as a jig word finds nothing in `jig.py`, the rulesets, the skills, `docs/` or `AGENTS.md` (smoke).
 - [ ] `marketing/FEATURES.md`'s rows still hold, and none describes a restated rule.
 - [ ] This job runs right after `tests-by-module`, as the owner placed it. A job after it writes its text to this job's rule: a skill points, a ruleset states.
@@ -49,12 +49,12 @@ Each rule is stated once, in its ruleset. `jig.py` enforces, docs describe, and 
 - `.jig/process/scripts/check.sh` (the repeat check)
 - `plugin/templates/jig/jig.py`, through its modules (`cmd_sync`, a new `cmd_catch_up`, printed messages)
 - `docs/`: the pages that name `jig sync` (`board.md`, `commands.md`, `interoperability.md`, `jobs.md`, `reviews.md`, `workflows.md`), and `data.md` for the hazard checks
+- `.jig/product/systems.json` (it lists each ruleset by name), and each message or page that cites a section that moves
 - `tests/` (job-sync tests through `catch-up`), `AGENTS.md`
 - `marketing/FEATURES.md`
 
 ## Alternatives considered
-- Run this job earlier: rejected, because every job before it changes rules or skills, so rewriting the skills first would mean rewriting them again. [assumed]
-- Run it before the skill-text specs drafted since (`requirement-sources`, `cards-every-turn`, `reported-fixes`, `record-and-handoff`, `promises`): rejected for the same reason; each adds or moves skill sentences this job would then restate-check again. [seen: their Touches]
+- Run this job after every other job that changes a skill or a ruleset, as this spec first said: rejected by the owner, who placed it right after `tests-by-module`. [seen: the roadmap's order]
 
 
 ## Decisions

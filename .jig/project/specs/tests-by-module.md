@@ -25,7 +25,7 @@ Build after `jig-modules`
 jig's tests are one file per system. A change runs its systems' tests, and each test starts from a stock setup copied in, not rebuilt every time.
 
 ## Done when
-- [ ] `tests/smoke.sh` is split into one test file per system that has code (27 of the 29 in the map), each listed under its system's tests in jig's `systems.json`. They still run through `jig queue`, `--list` names them, and a system's test file runs alone. Each case moves to its system's file and onto a stock setup, and no case changes what it asserts.
+- [ ] `tests/smoke.sh` is split into one test file per system with a folder in `src/jig/` (27), and one for firmware, whose cases test its skills and templates. A section that covers several systems goes whole to the one it mainly tests. Each file is listed under its system's tests in jig's `systems.json`. They still run through `jig queue`, `--list` names them, and a system's test file runs alone. Each case moves to its system's file and onto a stock setup, and no case changes what it asserts.
 - [ ] No one list names the sections of more than one test file: each file lists its own, one a line, and `--list` reads them all.
 - [ ] `jig next` names the test files for a job's diff from the systems map: the changed systems' tests, then those of the systems that depend on them directly.
 - [ ] The worker skill already says to run the tests `jig next` names for the change. That sentence still holds, and this job adds none.

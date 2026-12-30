@@ -49,7 +49,7 @@ hook covers a branch moved backwards, and nothing covers uncommitted work.
   `cmd_merge`'s branch deletion
 - `plugin/templates/jig/process/rules/rules-jobs.md` (The rules)
 - `plugin/skills/init/SKILL.md`, `update/SKILL.md`
-- `tests/`: the hook's cases, and each test that rewinds a branch, through one helper that turns the hooks off
+- `tests/`: the hook's cases, and each test that rewinds a branch, which the hook would now refuse
 - `docs/hooks.md`, `docs/commands.md`
 - `CHANGELOG.md`
 

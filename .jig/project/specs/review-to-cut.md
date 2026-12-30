@@ -38,7 +38,7 @@ The seven parts are named by the old layout, and their old sizes are gone from t
 - `[seen]` The owner, 2026-12-23, on survey: "we'd have to discuss survey's parts". On the rest: "what else can be cut??"
 - `[seen]` The owner, 2026-12-23, when two commands were first listed as candidates because he never types them: "Why would we remove those commands? The hubnodes use them not me." So a command is little-used only if no skill, rule or session uses it either.
 - `[seen]` Every finding survey gives an id is answered by id in a repo's config, and `update --apply` recomputes them.
-- `[assumed]` Other specs will have changed these parts by the time this builds, which is why it waits on the ones in this repo's specs folder (the `Build after` lines) and comes last: the tune-up advisory and the layers, frozen-systems and exports specs add to survey; check-records, the handoff spec and the review-validity hash rework review and handoff; second trim shrinks the part beside items that tracks which staged items the roadmap holds.
+- `[assumed]` Other specs will have changed these parts by the time this builds, which is why it waits on the ones in this repo's specs folder (the `Build after` lines) and comes last: the tune-up advisory and the layers, frozen-systems and exports specs add to survey; check-records and the handoff spec rework review and handoff; second trim shrinks the part beside items that tracks which staged items the roadmap holds.
 
 ## Decisions
 

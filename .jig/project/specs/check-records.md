@@ -35,7 +35,7 @@ A check records what ran, at which commit, passed or failed. A job's gate runs t
 ## Done when
 
 **The record.**
-- [ ] `jig checked` records what ran at HEAD: `--part <name>…` for parts (a system's test files, per `systems.json`), or the complete suite. It records a pass or a failure, the seconds jig measured and the date, in `.git/jig/checks.log`, failed runs included. Each run's output is kept as `.git/jig/checks/<short sha>-<n>.out` and never overwritten (smoke).
+- [ ] `jig checked` records what ran at HEAD: `--part <name>…` for parts (a system's test files, per `systems.json`), or the complete suite. It records a pass or a failure, the seconds jig measured, the date, and each step that did not run with its reason (`empty-check` records those in today's log), in `.git/jig/checks.log`, failed runs included. Each run's output is kept as `.git/jig/checks/<short sha>-<n>.out` and never overwritten (smoke).
 - [ ] A failed run records its failed parts. After a fix whose change touches only those parts' tests, `jig checked --rerun <parts>` records them passing, and the pair counts as that part set's pass at the new commit (smoke).
 - [ ] `jig checked --owner "<the owner's words>"` records the owner accepting a partial check at HEAD. `jig status` shows it as partial, never as the last complete check, and a release still needs a real one (smoke).
 

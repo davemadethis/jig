@@ -13,6 +13,7 @@ Source:
 
 Build after `check-records`
 Build after `handoff-review-flow`
+Build after `cross-flavor-interop`
 
 ## Intent
 
@@ -28,7 +29,7 @@ Build after `handoff-review-flow`
 
 - The owner, 2026-12-29, since this spec and `handoff-review-flow` both built the review rule, and this one's would miss a line moved to another function: "build the review rule in the handoff and review job, and shrink the later spec".
 - `Interpreted:` **The hash.** `code_hunk_hash` is a SHA-256 over `git diff --unified=0 <merge-base of trunk and the commit> <commit>`, with the `index` lines and the `@@` line-number headers removed, so what remains is the changed file names and the added and removed lines. It is computed from the job's own change, never from trunk's, when the envelope is written. Nothing is stored.
-- `Interpreted:` **The fields.** Where the `interop-v1` envelope exists (`cross-flavor-interop.md`), each entry of `open_jobs[]` may carry `code_hunk_hash` (string or null), the hash of the job's HEAD; and opaque `worker_model` and `reviewer_model` (string or null). `reviewer_model` is the `ran` text of the newest recorded review, `worker_model` the worker's settings text where a wave plan or the hubnode recorded one, else null. They are labels, never parsed. A flavor that does not compute a hash emits null, and a reader that does not know the keys ignores them. A repo with no envelope has nothing to add them to.
+- `Interpreted:` **The fields.** Where the `interop-v1` envelope exists (`cross-flavor-interop.md`), each entry of `open_jobs[]` may carry `code_hunk_hash` (string or null), the hash of the job's HEAD; and opaque `worker_model` and `reviewer_model` (string or null). `reviewer_model` is the `ran` text of the newest recorded review, `worker_model` the worker's settings text where a wave plan or the hubnode recorded one, else null. They are labels, never parsed. A flavor that does not compute a hash emits null, and a reader that does not know the keys ignores them. `cross-flavor-interop` builds the envelope, so this waits on it.
 
 ## Done when
 

@@ -51,7 +51,7 @@ A check script that runs no check is shown as empty wherever jig shows a check's
 - `plugin/scripts/check.sh` (the stop hook)
 - `plugin/templates/jig/process/rules/rules-workflow.md`, `rules-release.md`
 - `plugin/skills/init/SKILL.md`, `update/SKILL.md`
-- `tests/smoke.sh`
+- `tests/` (the systems' test files)
 - `docs/hooks.md` (the page that describes `check.sh`), `docs/commands.md`, `marketing/FEATURES.md`
 
 ## Alternatives considered
