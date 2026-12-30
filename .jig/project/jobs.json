@@ -1,1 +1,117 @@
-{}
+{
+  "bug-waits-end-early": {
+    "spec": ".jig/project/specs/bug-waits-end-early.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "plugin/templates/jig/jig.py",
+      "src/jig/items/items.py",
+      "src/jig/staging/items.py",
+      "src/jig/staging/staging.py",
+      "src/jig/roadmap/plan.py",
+      "src/jig/roadmap/states.py",
+      "src/jig/rig/rig.py",
+      "plugin/templates/jig/process/rules/rules-staging.md"
+    ],
+    "reserved": {}
+  },
+  "bug-firmware-check-misses": {
+    "spec": ".jig/project/specs/bug-firmware-check-misses.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "plugin/templates/jig/process/scripts/elf_ksf_check.py"
+    ],
+    "reserved": {}
+  },
+  "bug-password-in-message": {
+    "spec": ".jig/project/specs/bug-password-in-message.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "plugin/templates/jig/jig.py",
+      "src/jig/data/data.py"
+    ],
+    "reserved": {}
+  },
+  "bug-docs-only-and-designer-folder": {
+    "spec": ".jig/project/specs/bug-docs-only-and-designer-folder.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "plugin/templates/jig/jig.py",
+      "src/jig/jobs/docs_only.py",
+      "src/jig/board/board.py",
+      "src/jig/survey/survey.py",
+      "src/jig/release/release.py",
+      "src/jig/designers/designers.py",
+      "plugin/templates/jig/process/rules/rules-docs.md",
+      "plugin/templates/jig/process/rules/rules-release.md",
+      "docs/data.md"
+    ],
+    "reserved": {}
+  },
+  "bug-repos-case": {
+    "spec": ".jig/project/specs/bug-repos-case.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "plugin/templates/jig/jig.py",
+      "src/jig/registry/registry.py",
+      "src/jig/commands/main.py"
+    ],
+    "reserved": {}
+  },
+  "bug-update-one-commit": {
+    "spec": ".jig/project/specs/bug-update-one-commit.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "plugin/templates/jig/jig.py",
+      "src/jig/family/family.py",
+      "src/jig/roadmap/held.py",
+      "src/jig/update/review.py",
+      "src/jig/update/update.py"
+    ],
+    "reserved": {}
+  },
+  "tuneup-advisory-trigger": {
+    "spec": ".jig/project/specs/tuneup-advisory-trigger.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "tests/smoke.sh",
+      "CHANGELOG.md",
+      "plugin/templates/jig/jig.py",
+      "src/jig/rig/rig.py",
+      "src/jig/commands/main.py",
+      "src/jig/survey/survey.py",
+      "src/jig/hooks/rules.py",
+      "src/jig/board/board.py",
+      "scripts/build_jig.py",
+      "docs/commands.md",
+      "docs/interoperability.md",
+      "plugin/templates/jig/process/rules/rules-workflow.md"
+    ],
+    "reserved": {}
+  }
+}
