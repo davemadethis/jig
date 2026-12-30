@@ -76,14 +76,17 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - [ ] Page checks are kept the same way: a page answered in fold-in isn't asked again while the page and the code it covers are unchanged (smoke).
 - [ ] A commit that changes code only in comments or formatting needs no review-change and spends no check: jig proves it, since each changed file's parse tree with comments stripped is identical before and after (Python's `ast`; for a file jig can't parse, the route isn't offered) (smoke).
 - [ ] A commit that changes only test files needs no review-change when each test file it changes, other than one it adds, has a line on the worker's list of changed tests in the note's Done-when evidence (`<file> § <case or section>: <what changed> ← <source>`, from `requirement-sources`), and the gate reads each line against its source, as it reads a doc page's lines against the code. A changed test file with no line is refused at handoff, naming the file (smoke: a test-only commit that adds a setup line to an existing section is refused with no line, and taken with one, which the gate prints).
-- [ ] Every step skipped under these routes (docs, tests, comments and formatting) is recorded as waived, with its route. Skill and rule text is never waived: it always gets the lighter review `AGENTS.md` names. `check-records`' release review reads that list (smoke).
+- [ ] Every step skipped under these routes (docs, tests, comments and formatting) is recorded as waived, with its route. Skill and rule text is never waived: it always gets the lighter review `AGENTS.md` names. The release's review, below, reads that list (smoke).
+
+**The release's catch for skipped steps.**
+- [ ] Before a release, one review reads only the changes that skipped a step under the routes above: docs, tests, comments and formatting. Skill and rule text is never on that list, since it always gets its lighter review. `jig release` lists them from the waived records since the last release, and refuses until that review is recorded (`jig reviewed --release`). It reads the waived list, not the release's whole diff (smoke).
 
 **The merge refusal.**
 - [ ] `jig merge`'s "changed since" refusal names the cheapest route first, with its cost from `jig status`, and never offers a route a rule then blocks. The hubnode skill says: put the routes to the owner with their costs, and never start a sync or a complete check on its own judgment.
 
 **Every part.**
 - [ ] The rulesets (`rules-workflow.md` strikes, `rules-handoff.md`), the hubnode, worker and reviewer skills, `docs/workflows.md`, `docs/reviews.md` and `docs/commands.md` describe the above, and nothing describes evidence findings as strikes.
-- [ ] `marketing/FEATURES.md` has a row for evidence findings, before the code.
+- [ ] `marketing/FEATURES.md` has rows for evidence findings and the release's review of waived changes, before the code.
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the touched test files pass while building. The complete suite runs where `check-records` puts it.
 
 **From the 0.20.0 retro** (the owner, 2026-12-05: "take the triage's recommendations"):
@@ -92,7 +95,7 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - [ ] When what changed since the review is only a deferred row reworded or removed, `jig handoff`'s refusal and `jig next`'s review-change line say so. They name the deferred file and the diff to review (`git diff <commit>..HEAD -- .jig/process/deferred/`), in place of "a fix or a hand-resolved sync". A change to code still gets today's message (smoke).
 
 **From the 2026-12-29 report** (a handoff commit that also changes a page is gated, then can't merge; the sync isn't the cause):
-- [ ] A job is reviewed at A, and its handoff commit B also changes a docs page: refused at commit by the hook above. Made with the hooks off, `jig next`, `jig gate`, `jig mark gated` (`--batch` too) and `jig merge` all accept B, before and after a clean sync, with no review-change and no sentence lines asked for, and `jig gate` records the page as waived by the docs route, so the release's review reads it. With code changed in B as well, all four refuse it, naming the file. No job is marked gated while its next step is a review-change (smoke). `rules-handoff.md` (Handoff, step 1), `docs/reviews.md` and the worker skill (Handoff, step 2) no longer say to commit the note "with the work", and Fold-in no longer has answering a line edit the page: a stale page means stop, commit and hand off again. Source: the report's Done when; the owner, 2026-12-30, below
+- [ ] A job is reviewed at A, and its handoff commit B also changes a docs page: refused at commit by the hook above. Made with the hooks off, `jig next`, `jig gate`, `jig mark gated` and `jig merge` all accept B, before and after a clean sync, with no review-change and no sentence lines asked for, and `jig gate` records the page as waived by the docs route, so the release's review reads it. With code changed in B as well, all four refuse it, naming the file. No job is marked gated while its next step is a review-change (smoke). `rules-handoff.md` (Handoff, step 1), `docs/reviews.md` and the worker skill (Handoff, step 2) no longer say to commit the note "with the work", and Fold-in no longer has answering a line edit the page: a stale page means stop, commit and hand off again. Source: the report's Done when; the owner, 2026-12-30, below
 
 ## Out of scope
 - Which checks run, and when: `check-records`.
@@ -103,26 +106,29 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - What a scope question is, and the reviewer's and hubnode's text that names it: `requirement-sources`. The reviewer skill's line that records one with `--scope` is this spec's.
 
 ## Touches
-- `plugin/templates/jig/jig.py`, through its modules: `cmd_handoff`, `cmd_reviewed`, `cmd_gate`, `cmd_mark`, `cmd_merge`, `jig next`, strikes, the commit hook's note checks
+- `plugin/templates/jig/jig.py`, through its modules: `cmd_handoff`, `cmd_reviewed`, `cmd_gate`, `cmd_mark`, `cmd_merge`, `cmd_release`, `jig next`, strikes, the commit hook's note checks
 - `plugin/templates/jig/process/rules/rules-workflow.md`, `rules-handoff.md`
 - the note's template, `NOTE` in `src/jig/reviews/handoff.py` (the fold-in's wording)
+- `plugin/templates/jig/process/rules/rules-release.md`, `docs/release.md`, `plugin/skills/release` (the release's review)
 - `plugin/skills/hubnode`, `worker`, `reviewer` (their `SKILL.md`)
 - `tests/` (the systems' test files)
 - `docs/workflows.md`, `docs/reviews.md`, `docs/commands.md`, `marketing/FEATURES.md`
 
 ## Alternatives considered
+- A full review of the release's whole diff as the catch for skipped steps: rejected, since one job alone changed 46 files. The waived list is small and targeted. [seen]
 - Raise the strike limit: rejected, because it delays the investigator for real repeated defects too. [seen: the strike's purpose]
 - Stop ranking missing evidence as blocking: rejected, because done-when without evidence is a real gap and should stop the handoff, just not count toward the investigator. [seen: the reviewer's question 1]
 - Skip a review for skill and rule text changes outright: rejected, because they change what agents do; they always get the lighter review `AGENTS.md` names. [seen: the owner's question on which changes "could use a catch"]
 - Key reviews by commit, as today: rejected, because any new commit (a clean sync, a note fix) then reads as unreviewed and triggers a review of unchanged code. [seen: systems-map's handoff, blocked on a review of six docs lines]
 - Keep a review by the merged tree's hash: rejected, since any trunk change alters the tree, so every catch-up would ask for a review. [seen: `code-hunk-hash-validity`]
 - Skip the check too when the review stands: rejected, since an unchanged hunk can call code another job changed. [seen: `code-hunk-hash-validity`]
-- A `paperwork_paths` config key: rejected for the systems map's no-code paths, which `check-records` already uses. [assumed]
+- A `paperwork_paths` config key: rejected for the fixed list of paths `check-records` already uses. [assumed]
 
 ## Decisions
+- Interpreted: the release's review of waived changes came here from `check-records` on 2026-12-30, unchanged, since that spec is now built in an earlier wave and this one writes the list the review reads.
 - The owner, 2026-12-24, on the cites file: "a re-stamp alone needs no new review".
 - The owner, 2026-12-17, on the review-churn report's root (strikes measure "the review found something", not "the job is converging"): "Yes, option (b)". A blocking finding counts toward a strike only when it is outside the lines the job's last fix round wrote. A finding inside them is churn: it still blocks, costs no strike, and `jig next` names the owner while any waits. `worker-chain`'s cap on fix rounds stays beside it.
-- The owner, 2026-12-01, on over-checking: "I want to make sure we catch every case of over-checking and over-testing"; on applying test records to other stages, which skipped steps need a catch, and more clean-sync-like cases: "yes, write them all." This spec takes reviews, gates and page checks kept by content, the comments-only proof, the test-only PASS-count catch and the waived list; `check-records` takes the result cache and the release's one review of the waived list.
+- The owner, 2026-12-01, on over-checking: "I want to make sure we catch every case of over-checking and over-testing"; on applying test records to other stages, which skipped steps need a catch, and more clean-sync-like cases: "yes, write them all." This spec takes reviews, gates and page checks kept by content, the comments-only proof, the test-only PASS-count catch, the waived list and the release's one review of it; `check-records` takes the result cache.
 - The owner, 2026-12-01, when a 6-line docs addition blocked systems-map's handoff on a review: "Skip the review for a docs change. Just make the change." Asked whether the planned light docs review was more work than listing each sentence with its code in the note: "yes, amend handoff-review-flow". The docs review session and its `--docs` flag are dropped.
 - The owner, 2026-11-30, fork 3: evidence findings block the handoff but cost no strike, "and I'd argue that fixing one doesn't merit another review or check."
 - Before a note exists, an evidence finding is a Done when item the builder's report doesn't answer or doesn't show (`bug-done-when-before-review`); an item the diff doesn't meet is a code finding.
@@ -130,7 +136,7 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - From `review-cost` (the owner, 2026-11-25): "overcorrecting. one round of should-fix with the hubnode stays. what we need to cut back on are subsequent rounds without intervention … and the hubnodes freedom to take tons of optionals … my idea is no more optionals than there are should-fix."
 - The owner, 2026-12-25, on a worker starting its own investigator: "let them start one, then try it's fixes, but ask it to start the second in a new session, leading to a stall that I have to check". `wave-plan` builds it; the owner's yes the same day covered this spec's matching line.
 - Builds after records-and-ledgers, whose handoff template and deferred file it uses.
-- Interpreted: the narrow-gate report's issue 2 (a test-only fix to a gate failure) is answered by the test-only route here and `check-records`' `--rerun`: a new note is still written, at no review's cost.
+- Interpreted: the narrow-gate report's issue 2 (a test-only fix to a gate failure) is answered by the test-only route here and the reuse in `check-records` and `system-check`: a new note is still written, at no review's cost.
 - Answered: the test-only route's catch is the list of changed tests with their sources, in place of recording each section's PASS count. A test fixed to pass by an added setup line raises the count and removes nothing, so the count catch takes it unreviewed [seen: `feedback-2026-12-15-test-setup-masks-failure.md`, 25 → 26 pass]. A removed assertion or case is a changed file, so it needs its line too. This replaces the catch the owner approved on 2026-12-01 ("yes, write them all"). The owner, 2026-12-17, taking each recommended option: "Take all recommended".
 - The owner, 2026-12-29, since this spec and `code-hunk-hash-validity` both built a review kept by content, and that one's hash misses a line moved to another function: "build the review rule in the handoff and review job, and shrink the later spec".
 - Corrected on the owner's word, 2026-12-29, "make all the spec corrections once the split has merged": skill and rule text is never waived, where the note's template is, and a case the new hook makes impossible (code committed beside a partial note) is gone.
