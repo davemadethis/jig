@@ -92,7 +92,7 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - [ ] When what changed since the review is only a deferred row reworded or removed, `jig handoff`'s refusal and `jig next`'s review-change line say so. They name the deferred file and the diff to review (`git diff <commit>..HEAD -- .jig/process/deferred/`), in place of "a fix or a hand-resolved sync". A change to code still gets today's message (smoke).
 
 **From the 2026-12-29 report** (a handoff commit that also changes a page is gated, then can't merge; the sync isn't the cause):
-- [ ] A job is reviewed at A, and its handoff commit B also changes a docs page. The hook refuses B, naming the page. Made with the hooks off, B gets one answer from `jig next`, `jig gate`, `jig mark gated` (`--batch` too) and `jig merge`, before and after a clean sync: no job is marked gated while its next step is a review-change (smoke). `rules-handoff.md` (Handoff, step 1) and the worker skill (Handoff, step 2) no longer say to commit the note "with the work". Source: the report's Done when, and this spec's Intent, which settles the report's other fix (count the page as covered).
+- [ ] A job is reviewed at A, and its handoff commit B also changes a docs page: refused at commit by the hook above. Made with the hooks off, `jig next`, `jig gate`, `jig mark gated` (`--batch` too) and `jig merge` all accept B, before and after a clean sync, with no review-change. With code changed in B as well, all four refuse it, naming the file. No job is marked gated while its next step is a review-change (smoke). `rules-handoff.md` (Handoff, step 1; Fold-in, where answering the note edits a page), `docs/reviews.md` and the worker skill (Handoff, step 2) no longer say to commit the note "with the work". Source: the report's Done when; the owner, 2026-12-30, below
 
 ## Out of scope
 - Which checks run, and when: `check-records`.
@@ -134,6 +134,7 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - Answered: the test-only route's catch is the list of changed tests with their sources, in place of recording each section's PASS count. A test fixed to pass by an added setup line raises the count and removes nothing, so the count catch takes it unreviewed [seen: `feedback-2026-12-15-test-setup-masks-failure.md`, 25 → 26 pass]. A removed assertion or case is a changed file, so it needs its line too. This replaces the catch the owner approved on 2026-12-01 ("yes, write them all"). The owner, 2026-12-17, taking each recommended option: "Take all recommended".
 - The owner, 2026-12-29, since this spec and `code-hunk-hash-validity` both built a review kept by content, and that one's hash misses a line moved to another function: "build the review rule in the handoff and review job, and shrink the later spec".
 - Corrected on the owner's word, 2026-12-29, "make all the spec corrections once the split has merged": skill and rule text is never waived, where the note's template is, and a case the new hook makes impossible (code committed beside a partial note) is gone.
+- The owner, 2026-12-30, on "A docs page changed in the handoff commit, after the review: accept it or refuse it?": "Accept it". The hook still refuses that commit, so this decides only one made without it.
 
 ## Roles
 drafter: tier 2, effort 2
