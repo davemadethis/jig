@@ -105,8 +105,7 @@ wait on it. A waited-for file is gone once no trunk item or folder has it and no
 refuses a file while one it waits for is still staged, naming the cycle if there is one.
 `jig staging check <file>…` checks a batch's headers before it is staged, from outside any repo,
 and fails on an unknown kind, a missing key, a destination outside the target (absolute, or
-climbing out with `..`, as `resolve` judges it), a target `jig repos` doesn't list (case ignored, as
-`resolve` matches it), an `after` naming no file in the batch or the target's staging, or a cycle.
+climbing out with `..`, as `resolve` judges it), a target `jig repos` doesn't list, an `after` naming no file in the batch or the target's staging, or a cycle.
 A spec resolved new, whose `## Roles` is empty or missing, gets
 `jig roles`' lines, as `/jig:drafter` writes them; while `jig roles` refuses, so does `resolve`. `jig repos`, `repos add`
 and `repos rename` warn when two names are equal once case and punctuation are dropped, printing

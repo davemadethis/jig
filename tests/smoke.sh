@@ -1907,6 +1907,11 @@ git -C "$U" checkout -q feature; $J cites stamp fb/docs/x.md >/dev/null; $J cite
 at=$(python3 -c "import json; print(' '.join(r['at'] for r in json.load(open('.jig/product/cites.json')) if r['cite'] in ('fb/docs/x.md', 'up/docs/x.md')))")
 expect_pass test "$at" = "$(git -C "$U" rev-parse master) $(git -C "$U" rev-parse master)"
 git checkout -q -- .jig/product/cites.json
+msg="cites: a cited repo of another flavor is read at the trunk its config names"
+git -C "$U" checkout -q -b dev && mkdir -p "$U/.cjig/process" && echo '{"name": "up", "flavor": "cjig", "version": 3, "trunk": "dev"}' > "$U/.cjig/process/config.json" && git -C "$U" add -A && git -C "$U" commit -qm dev
+echo '[{"cite": "up/docs/x.md"}]' > .jig/product/cites.json; $J cites stamp up/docs/x.md >/dev/null
+expect_pass sh -c "test \"\$0\" = \"\$1\"" "$(python3 -c "import json; print(json.load(open('.jig/product/cites.json'))[0]['at'])")" "$(git -C "$U" rev-parse dev)"
+git checkout -q -- .jig/product/cites.json; git -C "$U" checkout -q master
 msg="cites: on a job, a commit that only re-stamps rows needs no review-change"
 $J open cj --spec t --owns 'lib/**' >/dev/null 2>&1 && git add -A && git commit -qm "open cj"
 (cd .git/jig/worktrees/cj && mkdir -p lib && printf 'a=3\n' > lib/b.py && git add -A && git commit -qm b && $J reviewed --tier 2 --effort 2 >/dev/null)
@@ -2418,11 +2423,11 @@ $J repos rename jig >/dev/null
 expect_pass sh -c "$J repos | grep -q 'jig .*← here'"
 msg="repos: with an entry named jig, it doesn't say reports wait in a folder"
 expect_refuse sh -c "$J repos | grep -q 'tool reports wait'"
-msg="repos: a repo whose own name is jig, under an alias, counts as the jig repo"
+msg="repos: a repo listed under another name isn't found by the name its config gives, and the miss lists the names"
 $J repos rename tools >/dev/null && $J repos alias tools jig --remove >/dev/null
 JD="$T/jigdev"; mkdir -p "$JD/.jig/process" && echo '{"name": "jig", "flavor": "jig", "version": 19, "trunk": "main"}' > "$JD/.jig/process/config.json"
-$J repos add jigdev "$JD" >/dev/null
-expect_refuse sh -c "$J repos | grep -q 'tool reports wait'"
+$J repos add jigdev "$JD" >/dev/null; out=$($J repos which jig); rc=$?
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'which lists jigdev, tools' && $J repos | grep -q 'tool reports wait'" "$out"
 # A repo says its name and flavor in its dotfolder's config, whichever flavor's.
 decl() {  # decl <repo> <folder> <config>: a repo with that dotfolder
   mkdir -p "$T/decl/$1/$2/process" && printf '%s\n' "$3" > "$T/decl/$1/$2/process/config.json"; }
@@ -2532,9 +2537,9 @@ expect_pass sh -c "$J repos which m >/dev/null && test \"\$($J repos which m)\" 
 msg="repos rename in a metarepo: a forward into a pararepo citing the old name is accepted"
 expect_pass fwd f1.md
 (cd "$PRP" && cfgset head '"M-New"' && git -c core.hooksPath=/dev/null commit -qam cite)
-msg="repos rename by case only: no alias added, and the name in any case still finds it"
+msg="repos rename by case only: the old spelling becomes an alias, and a third one finds nothing"
 $J repos rename m-new >/dev/null && git -c core.hooksPath=/dev/null commit -qm case
-expect_pass sh -c "test $(mname config.json) = m-new && python3 -c \"import json; assert json.load(open('$JIG_CONFIG'))['m-new']['aliases'] == ['m']\" && $J repos which M-NEW >/dev/null"
+expect_pass sh -c "test $(mname config.json) = m-new && python3 -c \"import json; assert json.load(open('$JIG_CONFIG'))['m-new']['aliases'] == ['M-New', 'm']\" && $J repos which M-New >/dev/null && ! $J repos which M-NEW >/dev/null"
 msg="repos rename by case only: a forward still counts a pararepo citing the old case as its own"
 expect_pass fwd f2.md
 msg="repos rename: unstaged edits in the board refuse the write, naming the file; nothing is staged"
@@ -2544,7 +2549,7 @@ git checkout -q -- .jig/process/config.json && $J repos rename m-new >/dev/null
 msg="repos: keys an entry holds that jig doesn't know survive add and rename"
 python3 -c "import json; f='$JIG_CONFIG'; r=json.load(open(f)); r['p']['extra'] = 1; json.dump(r, open(f,'w'))"
 $J repos rename m-new2 >/dev/null && git -c core.hooksPath=/dev/null commit -qm n2 && mkdir -p "$T/mr/q" && $J repos add q "$T/mr/q" >/dev/null
-expect_pass python3 -c "import json; r = json.load(open('$JIG_CONFIG')); assert r['p']['extra'] == 1 and r['m-new2']['aliases'] == ['m', 'm-new'], r"
+expect_pass python3 -c "import json; r = json.load(open('$JIG_CONFIG')); assert r['p']['extra'] == 1 and r['m-new2']['aliases'] == ['M-New', 'm', 'm-new'], r"
 # Aliases, and the one name rule every typed repo name goes through.
 export JIG_CONFIG="$T/repos-alias.json"
 for n in app other; do mkdir -p "$T/al-$n" && (cd "$T/al-$n" && git init -q -b main); done
@@ -2555,11 +2560,12 @@ expect_pass sh -c "$J repos | grep -q 'aliases: ap'"
 alias_stage() { mkdir -p "$T/al-st" && printf -- '---\ntarget: %s\nkind: spec\nchange: new\ndestination: .jig/project/specs/x.md\nsource: chat\n---\nx\n' "$1" > "$T/al-st/x.md"; }
 msg="repos alias: staging check takes the alias as the target"
 alias_stage ap; expect_pass $J staging check "$T/al-st/x.md"
-msg="repos alias: and the alias in upper case"
-alias_stage AP; expect_pass $J staging check "$T/al-st/x.md"
-msg="repos alias: a target that matches only without its punctuation fails, naming the alias"
-alias_stage a_p; out=$($J staging check "$T/al-st/x.md"); rc=$?
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'did you mean ap'" "$out"
+msg="repos alias: a target in another case, or with other punctuation, fails, listing the names"
+alias_stage AP; out=$($J staging check "$T/al-st/x.md"); rc=$?; alias_stage a_p; out2=$($J staging check "$T/al-st/x.md"); rc2=$?
+expect_pass sh -c "test $rc$rc2 = 11 && echo \"\$0\" | grep -q \"'AP' isn't in .* lists app, other\" && echo \"\$1\" | grep -q \"'a_p' isn't in .* lists app, other\"" "$out" "$out2"
+msg="repos alias: a name that differs from the entry's only in case can be its alias, and then finds it"
+$J repos alias app App >/dev/null && $J repos which App >/dev/null; rc=$?; $J repos alias app App --remove >/dev/null
+expect_pass test $rc = 0
 msg="repos alias: an alias another entry has is refused"
 expect_refuse $J repos alias other ap
 msg="repos alias: an alias that is another entry's name is refused"
@@ -2596,12 +2602,13 @@ if [ -d "$T/AL-CASE" ]; then
 else
   echo "  not run: repos add with the path in another case (this disk tells case apart)"
 fi
-msg="repos which: an alias in upper case prints the repo's path"
+msg="repos which: an alias prints the repo's path"
 # samefile: on Windows the path jig prints, resolved, spells the folder in long form, $T in short.
-expect_pass python3 -c "import os, sys; assert os.path.samefile(sys.argv[1], sys.argv[2]), sys.argv[1:]" "$($J repos which AP)" "$T/al-app"
-msg="repos which: a near name is refused, naming the alias"
-out=$($J repos which a_p); rc=$?
-expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'did you mean ap'" "$out"
+expect_pass python3 -c "import os, sys; assert os.path.samefile(sys.argv[1], sys.argv[2]), sys.argv[1:]" "$($J repos which ap)" "$T/al-app"
+msg="repos which: an entry's exact name comes before another entry's alias of it"
+python3 -c "import json; f='$JIG_CONFIG'; r=json.load(open(f)); r['other']['aliases']=['app']; json.dump(r, open(f,'w'))"
+expect_pass python3 -c "import os, sys; assert os.path.samefile(sys.argv[1], sys.argv[2]), sys.argv[1:]" "$($J repos which app)" "$T/al-app"
+python3 -c "import json; f='$JIG_CONFIG'; r=json.load(open(f)); del r['other']['aliases']; json.dump(r, open(f,'w'))"
 msg="repos which: an unknown name is refused"
 expect_refuse $J repos which nope
 msg="repos alias: a hand-written string alias reads as one alias"
@@ -2622,6 +2629,24 @@ msg="repos: a docs-only repo naming its family and two repos naming it as head l
 out=$($J repos 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx 'family brint: head brint-docs, members brint-app, brint-kit' && test \"\$(echo \"\$0\" | grep -c '^family ')\" = 1 && echo \"\$0\" | grep -qE '^  brint-docs +meta ' && echo \"\$0\" | grep -qE '^  brint-app +para ' \\
   && python3 -c \"import json; r = json.load(open('$JIG_CONFIG')); assert sorted(r) == ['brint-app', 'brint-docs', 'brint-kit'] and all(set(e) == {'path'} for e in r.values()), r\"" "$out"; [ "$fail" = 0 ] || echo "$out"
+# Two more members run another flavor, one on a trunk that isn't main.
+conf_repo() {  # conf_repo <name> <folder> <trunk> <config>: a committed repo holding only that config
+  mkdir -p "$T/three/$1/$2/process" && (cd "$T/three/$1" && git init -q -b "$3" && git config user.email t@t && git config user.name t \
+    && printf '%s\n' "$4" > "$2/process/config.json" && git add -A && git commit -qm init) && $J repos add "$T/three/$1" >/dev/null; }
+conf_repo brint-fw .cjig dev '{"name": "brint-fw", "flavor": "cjig", "version": 3, "trunk": "dev", "head": "brint-docs"}'
+git -C "$T/three/brint-fw" switch -q -c side && echo '{}' > "$T/three/brint-fw/.cjig/process/config.json" && git -C "$T/three/brint-fw" commit -qam side
+msg="repos: a member of another flavor is in its family's line, read on the trunk its own config names"
+echo '{"name": "brint-fw", "flavor": "cjig", "version": 3, "trunk": "dev"}' > "$T/three/brint-fw/.cjig/process/config.json"; out=$($J repos 2>&1); out2=$($J status 2>&1); out3=$($J roadmap 2>&1); rc=$?
+expect_pass sh -c "echo \"\$0\" | grep -qx 'family brint: head brint-docs, members brint-app, brint-fw, brint-kit' && echo \"\$1\" | grep -q 'members brint-app, brint-fw, brint-kit' && test $rc = 0" "$out" "$out2"; [ "$fail" = 0 ] || echo "$out$out2$out3"
+conf_repo zed-docs .fjig main '{"name": "zed-docs", "flavor": "fjig", "version": 1, "trunk": "main", "docs_only": true, "family": "zed", "data": {"schema": "zed_1"}}'
+conf_repo zed-app .cjig main '{"name": "zed-app", "flavor": "cjig", "version": 3, "trunk": "main", "head": "zed-docs"}'
+msg="repos: a family whose head runs another flavor has its name, and its member is a para"
+out=$($J repos 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qx 'family zed: head zed-docs, members zed-app' && echo \"\$0\" | grep -qE '^  zed-app +para ' && echo \"\$0\" | grep -qE '^  zed-docs +meta '" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="repos: the hook compares a member's data.schema with the one its head of another flavor sets"
+cfgset head '"zed-docs"' && cfgset data '{"schema": "shop"}' && git add -A; out=$($J rules --staged 2>&1); git reset -q --hard
+expect_pass sh -c "echo \"\$0\" | grep -q '.data.schema. is \"shop\", and zed-docs.s on its trunk is \"zed_1\"'" "$out"; [ "$fail" = 0 ] || echo "$out"
+for r in brint-fw zed-docs zed-app; do $J repos remove $r >/dev/null; done
 msg="repos: with the head off this machine, jig rig and jig status say so and name it, and a member keeps no roadmap of its own"
 $J repos remove brint-docs >/dev/null; out=$($J rig 2>&1); out2=$($J status 2>&1)
 expect_pass sh -c "for w in \"\$0\" \"\$1\"; do echo \"\$w\" | grep -q '^Family: its head, brint-docs, isn.t on this machine' || exit 1; done; test ! -e .jig/project/roadmap.json" "$out" "$out2"; [ "$fail" = 0 ] || echo "$out"
@@ -11248,6 +11273,13 @@ commit_ok "zorvil-app and vexfam"; a=$?; back
 out=$(printf 'see zorvil\n' >> doc.md; git add -A; git commit -qm k 2>&1); b=$?; git reset -q --hard "$BASE"
 commit_ok "see $(tok zorvil)"; c=$?; back
 expect_pass sh -c "test $a$b$c = 010 && echo \"\$0\" | grep -q 'zorvil → $(tok zorvil)'" "$out"
+msg="privacy: a repo on another flavor that names the same head is in the family's line, and is refused with its token"
+mkdir -p "$PV/norvik-fw/.cjig/process" && echo '{"name": "norvik-fw", "flavor": "cjig", "version": 3, "trunk": "main", "head": "vexaro"}' > "$PV/norvik-fw/.cjig/process/config.json"
+git init -q -b main "$PV/norvik-fw" && git -C "$PV/norvik-fw" add -A && git -C "$PV/norvik-fw" -c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null commit -qm config
+$J repos add "$PV/norvik-fw" >/dev/null; fl=$($J repos 2>&1)
+out=$(printf 'see norvik-fw\n' >> doc.md; git add -A; git commit -qm k 2>&1); a=$?; git reset -q --hard "$BASE"
+expect_pass sh -c "test $a = 1 && echo \"\$0\" | grep -q 'norvik-fw → $(tok norvik-fw)' && echo \"\$1\" | grep -qx 'family vexfam: head vexaro, members norvik-fw, zorvil-app'" "$out" "$fl"; [ "$fail" = 0 ] || echo "$out$fl"
+$J repos remove norvik-fw >/dev/null
 msg="privacy: another family's name is refused with its token"
 out=$(printf 'quarfam\n' >> doc.md; git add -A; git commit -qm k 2>&1); a=$?; git reset -q --hard "$BASE"
 expect_pass sh -c "test $a = 1 && echo \"\$0\" | grep -q 'quarfam → $(tok quarfam)'" "$out"

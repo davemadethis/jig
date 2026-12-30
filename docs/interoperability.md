@@ -362,24 +362,19 @@ of it or only the parts they choose. It reads `usher.json`, beside `repos.json`,
 
 jig meets the contract except for these points.
 
-- **Registry.** A lookup ignores case. It also finds a repo by the `name` in that repo's own
-  `.jig` config and by its privacy [token](glossary.md#token). A name that matches nothing is refused with a pointer
-  to `jig repos`, which lists the names. jig also writes a [designer](glossary.md#designer)'s folder
+- **Registry.** A lookup also finds a repo by its privacy [token](glossary.md#token). jig also writes a [designer](glossary.md#designer)'s folder
   into an entry, as `designer` and `product_designers`.
-- **Dotfolder.** Only `jig repos` looks for all three. Its list and `jig repos add` read the config of
-  whichever flavor's dotfolder is there. Every other command looks for `.jig` only, and jig refuses to
-  forward a staged file to a repo without one. `jig repos` lists a repo with no dotfolder as an ortho.
-  Its family lines, and the head it reads to tell a para from an ortho, come from `.jig` configs only,
-  so a member of another flavor is in no family line, and a family whose head runs another flavor has
-  no name there.
+- **Dotfolder.** jig looks for all three to read a repo's config: its name, its trunk, its `head`,
+  its family's name and its `data.schema`. It reads a repo's other files in `.jig` only, and refuses to
+  forward a staged file to a repo without one. So a member whose head runs another flavor plans from its
+  own roadmap, and the privacy search refuses the name of a member on another flavor as it does any
+  repo's outside the family. `jig repos` lists a repo with no dotfolder as an ortho.
 - **Declaration.** `jig repos add` refuses a repo whose config lacks one of the four required keys, or can't be read. The
   list marks such a repo, and no other command stops for it: the commit hook doesn't ask for the
   four. jig never writes `tuneup_snooze_until`. The hook
   refuses a snooze that is no date or more than 60 days ahead. jig requires `visibility`, refuses a
   key under `data` that isn't one of its own, and has further keys of its own.
-  A repo whose head isn't on the machine is called a para, whatever its head is. Where the head runs
-  another flavor, jig reads none of the head's config: it calls the member an ortho, and the hook refuses any
-  `data.schema` the member sets.
+  A repo whose head isn't on the machine is called a para, whatever its head is.
 - **Launcher.** The hooks run trunk's copy of `jig.py`. A command typed in a checkout runs the copy
   that checkout holds.
 - **Staging folder.** jig has no `stage` command. `jig staging resolve` forwards a file whose target
@@ -397,9 +392,7 @@ jig meets the contract except for these points.
   included. No jig command reads another repo's map.
 - **Cites.** `jig cites stamp <cite>` writes a row's `hash` and `at`. It also writes `guarded`, the blob
   id of each file under the row's `guards`, and jig refuses a row with any other key. `behind` counts
-  release tags only. A heading that is in the file more than once is `missing`. In a cited repo of
-  another flavor jig doesn't read the config's `trunk`: it reads the default branch of the repo's
-  origin, else `main`, else `master`, else the branch checked out.
+  release tags only. A heading that is in the file more than once is `missing`.
 - **Waits, moves and links.** jig reads a repo's items, cites and `head` only where the repo runs jig,
   so `jig links` neither reaches nor lists a member of another flavor that nothing else names. A wait on
   another flavor's item never ends, and `staging check` refuses a file moved from another flavor's repo.

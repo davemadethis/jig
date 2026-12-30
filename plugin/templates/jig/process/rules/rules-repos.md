@@ -35,7 +35,8 @@ stops every push, release and export. `jig update` lists those steps, and a miss
 ## Family
 
 A **family** is a head and the repos whose configs name it. A repo is in at most one. Nothing
-lists the members: jig reads the config on the trunk of each repo in `jig repos`, on each call, so
+lists the members: jig reads the config on the trunk of each repo in `jig repos`, whichever flavor of
+jig it runs, on each call, so
 a machine that has the repos has the family, and a member not on this machine isn't known here.
 A public belongs to no family, and needs no config.
 

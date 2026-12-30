@@ -30,8 +30,8 @@ repo's designer does. Every repo also has a hubnode, which the owner runs.
    python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" designer <repo> [--product <name>] [--folder <path>]
    ```
 
-   It finds the repo by the name rule (a listed name or alias, case ignored; a near-identical
-   name is refused), and the product by the same rule, makes the folder without overwriting
+   It finds the repo by its listed name or alias, spelled exactly, and the product with case ignored
+   (a near-identical name is refused), makes the folder without overwriting
    anything, writes the folder's path on the repo's entry (`designer`, or `product_designers`
    for a product), and prints the facts: the folder, the name you go by, the repo's other
    designers and their folders, the sketch folders holding an unmarked sketch, what your sketchers

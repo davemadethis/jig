@@ -8,13 +8,13 @@ import subprocess
 from pathlib import Path
 from typing import NamedTuple
 
-from jig.base.paths import CONFIG, ROADMAP, RULES_DIR
+from jig.base.paths import CONFIG, DIR, ROADMAP, RULES_DIR
 from jig.base.git import git, main_root
 from jig.board.board import (
-    Board, MOVED_EXPORT_KEYS, REMOVED_FAMILY_KEYS, VISIBILITIES, config_at, config_of, docs_only, trunk_show,
+    Board, MOVED_EXPORT_KEYS, REMOVED_FAMILY_KEYS, VISIBILITIES, config_at, config_of, docs_only, dotfolder, trunk_show,
     visibility_step)
 from jig.registry.names import name_in
-from jig.registry.registry import load_repos, repo_path
+from jig.registry.registry import checkout_of, load_repos, repo_path
 from jig.family.names import entry_of, my_entry
 
 
@@ -26,15 +26,15 @@ def family_loc(name: str) -> Path | None:
 
 @functools.cache
 def repo_trunk(loc: Path) -> str:
-    """Any registered repo's trunk as its checkout at LOC knows it. The branch is the one its jig
-    config names, else its origin's default branch, else a local `main`, else `master`, and only
+    """Any registered repo's trunk as its checkout at LOC knows it. The branch is the one its
+    config names, whichever flavor's, else its origin's default branch, else a local `main`, else `master`, and only
     when it has neither, the branch it has checked out: a feature branch checked out there is
     never read as its trunk. It is read at the origin's copy when the checkout has no local one,
     or when its local one is behind the origin's, which the last fetch brought."""
     def has(ref: str) -> bool:
         return bool(git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}", cwd=str(loc)))
     origin = git("symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD", cwd=str(loc))
-    t = (Board.trunk_name(loc) if (loc / CONFIG).is_file()
+    t = (Board.trunk_name(loc) if dotfolder(loc)[0]
          else origin.removeprefix("origin/") if origin
          else next((b for b in ("main", "master") if has(f"refs/heads/{b}")), None)
          or git("symbolic-ref", "--short", "-q", "HEAD", cwd=str(loc)) or "main")
@@ -45,11 +45,18 @@ def repo_trunk(loc: Path) -> str:
     return t
 
 
+def trunk_config(loc: Path) -> dict:
+    """What the repo checked out at LOC says of itself on its trunk, whichever flavor it runs; {} for
+    one with no dotfolder, or with two."""
+    folder = dotfolder(loc)[0]
+    return config_of(trunk_show(loc, f"{folder}/process/config.json") or "") if folder else {}
+
+
 @functools.cache
 def listed_config(name: str) -> dict | None:
     """The trunk config of the repo a family key names, None when it isn't on this machine."""
     loc = family_loc(name)
-    return None if loc is None else config_of(trunk_show(loc, CONFIG) or "")
+    return None if loc is None else trunk_config(loc)
 
 
 def kind_of(conf: dict) -> str:
@@ -207,7 +214,7 @@ def family_record(loc: Path | None = None, conf: dict | None = None) -> FamilyRe
     machine whose config names it. Every question about other repos filters it. CONF, where given,
     is this repo's config in place of its trunk's: a commit's, or one not yet committed."""
     loc = loc or main_root()
-    conf = config_of(trunk_show(loc, CONFIG) or "") if conf is None else conf
+    conf = trunk_config(loc) if conf is None else conf
     me = my_entry(loc) or conf.get("name") or loc.name
     links, key = links_of(conf), head_key(conf, me)
     others = [n for n, k in family_heads().items() if k == key and n not in (key, me)]
@@ -243,13 +250,23 @@ def family_names_here() -> dict[str, str]:
     return {n: f for n in load_repos() if (f := links_of(listed_config(n) or {}).family)}
 
 
+@functools.cache
+def privacy_families() -> tuple[dict[str, str], dict[str, str]]:
+    """family_heads and family_names_here as every privacy search and writer takes them: a repo on
+    another flavor of jig is in no family there, so its name is refused outside it like any other's."""
+    ours = {n for n, e in load_repos().items() if dotfolder(checkout_of(e))[0] == DIR}
+    return ({n: h if n in ours else n for n, h in family_heads().items()},
+            {n: f for n, f in family_names_here().items() if n in ours})
+
+
 def same_family(a: str | None, b: str | None) -> bool:
     """The one question every privacy search and writer asks: whether repos A and B, by any name
     or token, are one repo or have one head. A repo with no family has only itself."""
     ea, eb = entry_of(a), entry_of(b)
     if ea is None or eb is None:
         return bool(a and b and name_in(a, {b}))
-    return ea == eb or family_heads()[ea] == family_heads()[eb]
+    heads, _ = privacy_families()
+    return ea == eb or heads[ea] == heads[eb]
 
 
 def load_para(trunk: str, cwd: "str | Path | None" = None) -> dict | None:

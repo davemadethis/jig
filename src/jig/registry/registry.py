@@ -9,8 +9,8 @@ from pathlib import Path
 from jig.base.paths import CONFIG
 from jig.base.git import die, git
 from jig.base.files import read_text, shell_word, write_text
-from jig.board.board import Board, config_of, missing_keys
-from jig.registry.names import REPO_TOKEN, name_in, token_names
+from jig.board.board import Board, config_of, dotfolder, missing_keys
+from jig.registry.names import REPO_TOKEN, token_names
 
 
 def repos_file() -> Path:
@@ -131,33 +131,13 @@ def name_key(n: str) -> str:
     return re.sub(r"[\W_]", "", n.casefold())
 
 
-def near_miss(name: str) -> str | None:
-    """The listed name or alias a typed name only matches once punctuation is dropped: never
-    taken for it, since two near-identical names have sent work to the wrong repo, but named
-    in the refusal."""
-    if not name or repo_matches(name):
-        return None
-    for n, e in sorted(load_repos().items()):
-        for label in sorted({n} | repo_names(e)):
-            if name_key(label) == name_key(name):
-                return label
-    return None
-
-
 def unknown_repo(name: str) -> str:
+    """Why a typed name finds no one repo: the entries that share the alias, or every listed name."""
     many = repo_matches(name) if name else []
     if len(many) > 1:
-        repos = load_repos()
-        # A checkout's own name is committed in it: renaming the entry can't change that.
-        own = [n for n in many if name_in(name, repo_identity(checkout_of(repos[n])))]
-        configs = ", ".join(f"{repos[n]['path']}/{CONFIG}" for n in own)
-        fix = (f"change `name` in one checkout's config ({configs}), or remove one entry "
-               f"(`jig repos remove <entry>`)" if own else
-               "rename one entry (`jig repos rename`) or drop its alias (`jig repos alias --remove`)")
-        return f"{name!r} names more than one repo ({', '.join(many)}): {fix}"
-    near = near_miss(name)
-    return (f"{name!r} isn't in {repos_file().as_posix()}" + (f": did you mean {near}? A name that matches "
-            "only without its punctuation is refused" if near else " (`jig repos` lists them)"))
+        return (f"{name!r} is an alias of more than one repo ({', '.join(many)}): drop it from all but one "
+                "(`jig repos alias --remove`)")
+    return f"{name!r} isn't in {repos_file().as_posix()}, which lists {', '.join(sorted(load_repos())) or 'no repo'}"
 
 
 def save_repos(repos: dict) -> None:
@@ -173,19 +153,6 @@ def repo_identity(path: Path) -> set[str]:
         return {json.loads(read_text(f)).get("name", "")} - {""} if f.exists() else set()
     except ValueError:
         return set()
-
-
-FLAVORS = ("jig", "cjig", "fjig")
-
-
-def dotfolder(loc: Path) -> tuple[str, str]:
-    """The dotfolder of the repo checked out at LOC, whichever flavor's: the one that holds
-    process/config.json. ("", "") when none does, and ("", why) when more than one does."""
-    found = [f".{f}" for f in FLAVORS if (loc / f".{f}" / "process" / "config.json").is_file()]
-    if len(found) > 1:
-        return "", (f"{' and '.join(found)} each hold process/config.json, and a repo runs one flavor: "
-                    "remove the folder of each it doesn't run")
-    return (found[0] if found else ""), ""
 
 
 def declared(loc: Path) -> tuple[dict, list[str]]:
@@ -206,25 +173,21 @@ def repo_entry(name: str) -> dict | None:
 
 
 def repo_path(name: str) -> Path | None:
-    """Where this host keeps a repo, by the name you gave it or the name it gives itself, so an alias
-    never breaks a lookup that uses the real one (a pararepo naming its metarepo)."""
+    """Where this host keeps the repo a typed name finds, or None."""
     e = repo_entry(name)
     return checkout_of(e) if e else None
 
 
 def repo_matches(name: str) -> list[str]:
-    """The entries a typed name finds: by its listed name, an alias, or the name the checkout
-    gives itself. One rule for every place a repo is typed (a staged target, an inbox
-    message's `to`, a designer). A human types it, so case is ignored throughout: `App` finds
-    `app`, and a `Frontend` one entry calls itself and a `frontend` another lists are one name.
-    More than one entry is no answer: the lookup never picks by order or by case. A token
-    finds the repo it is made from."""
-    repos = load_repos()
-    if REPO_TOKEN.fullmatch((name or "").strip()):
+    """The entries a typed name finds: the one listed under exactly that name, else each with exactly
+    that alias (docs/interoperability.md, Registry). One rule for every place a repo is typed (a staged
+    target, an inbox message's `to`, a designer). More than one entry is no answer: the lookup never
+    picks by order. A token finds the repo it is made from."""
+    repos, name = load_repos(), name or ""
+    if REPO_TOKEN.fullmatch(name.strip()):
         found = token_names().get(name.strip())
         return [found] if found else []
-    return [n for n, e in repos.items()
-            if name_in(name, {n} | repo_names(e) | repo_identity(checkout_of(e)))]
+    return [name] if name in repos else [n for n, e in repos.items() if name in repo_names(e)]
 
 
 def labels(repos: dict) -> list[tuple[str, str]]:
@@ -254,8 +217,7 @@ def board_follows(repos: dict, name: str) -> None:
     """A repo's listed name is its name, so the name it gives itself follows: the board's `name`.
     It is edited on trunk only and its commit is the owner's, so this writes and stages it on
     trunk and leaves it alone elsewhere. A name given up becomes an alias, so text that still
-    cites it (a pararepo's config `head`, a staged target) keeps finding the repo; one that differs only in case needs none, since every
-    lookup ignores case."""
+    cites it (a pararepo's config `head`, a staged target) keeps finding the repo, unless another entry answers to it."""
     path = checkout_of(repos[name])
     if not (path / CONFIG).exists() or not git("rev-parse", "--git-dir", cwd=str(path)):
         return
@@ -287,35 +249,20 @@ def board_follows(repos: dict, name: str) -> None:
         git("add", "--", rel, check=True, cwd=str(path))
         print(f"{path / rel}: name {old[rel] or '(none)'} → {name}. Staged, nothing committed: "
               f"commit it on {trunk}.")
-    aliases = {a for a in repo_names(repos[name]) | set(old.values())
-               if a and a.casefold() != name.casefold()}
+    taken = {lb.casefold() for lb, n in labels(repos) if n != name}
+    aliases = (repo_names(repos[name]) | {a for a in old.values() if a.casefold() not in taken}) - {"", name}
     if aliases != repo_names(repos[name]):
         repos[name]["aliases"] = sorted(aliases)
         save_repos(repos)
 
 
 def refuse_taken(repos: dict, label: str, mine: str) -> None:
-    """One name names one repo: a name or alias any entry but `mine` answers to, case ignored,
-    is refused, or a lookup of it would find two."""
+    """One name names one repo: a name or alias any entry but `mine` answers to is refused, in any
+    case, since a token is made from the name with its case dropped and would find two."""
     for lb, n in labels(repos):
         if n != mine and lb.casefold() == label.casefold():
             die(f"{label} already names {n}" + (f" (its alias {lb})" if lb != n else "")
                 + f", {repos[n]['path']}", 2)
-    # A checkout answers to its own board or metarepo name too, so a label equal to one would
-    # route there as well.
-    for n, e in repos.items():
-        if n != mine and name_in(label, repo_identity(checkout_of(e))):
-            die(f"{label} is the name {n}'s checkout gives itself, {e['path']}", 2)
-
-
-def refuse_own_names(repos: dict, path: Path, mine: str) -> None:
-    """The names a checkout gives itself are committed in it, so no listed name, alias or
-    other checkout's own name may equal one: a lookup would then find two repos."""
-    for own in sorted(repo_identity(path)):
-        for n, e in repos.items():
-            if n != mine and name_in(own, {n} | repo_names(e) | repo_identity(checkout_of(e))):
-                die(f"{path} calls itself {own}, which already names {n}, {e['path']}: change "
-                    f"`name` in one checkout's {CONFIG}, or `jig repos remove {shell_word(n)}`", 2)
 
 
 def repos_which(name: str | None) -> int:
@@ -337,9 +284,10 @@ def repos_alias(repos: dict, args) -> int:
     target, alias = args.kind, args.path
     if not target or not alias:
         die("usage: jig repos alias <repo> <alias> [--remove]", 2)
-    name = next((n for n, e in repos.items() if name_in(target, {n} | repo_names(e))), None)
-    if name is None:
-        die(f"no repo named {unknown_repo(target)}", 2)
+    found = repo_matches(target)
+    if len(found) != 1:
+        die(unknown_repo(target), 2)
+    name = found[0]
     have = sorted(repo_names(repos[name]))
     if args.remove:
         if alias not in have:
@@ -348,8 +296,7 @@ def repos_alias(repos: dict, args) -> int:
         print(f"{name}: alias {alias} removed")
     else:
         refuse_taken(repos, alias, name)
-        refuse_own_names(repos, checkout_of(repos[name]), name)
-        if alias.casefold() in {lb.casefold() for lb in {name} | repo_names(repos[name])}:
+        if alias in {name, *have}:
             die(f"{alias} already names {name}", 2)
         have.append(alias)
         print(f"{name}: alias {alias}")

@@ -34,16 +34,13 @@ the state it answers, as for any reply that may have gone stale. What it rules l
 ruling does: a decision record, a spec, the board.
 
 A typed repo name, wherever jig takes one (a staged file's `target`, a message's `to`), is a
-name or alias in `jig repos`, or the name a listed checkout gives itself, with case ignored. A
-name more than one entry answers to finds none, and is refused naming them. One that matches only once punctuation is
-dropped (`a_p` for `ap`) is refused, naming the near one: two near-identical names have sent
-work to the wrong repo. `jig repos alias <repo> <alias>` adds an alias, and refuses one any
-other entry already answers to, its checkout's own name included, as `add` and `rename` refuse
-such a name, and `add` refuses a checkout whose own name another entry answers to; `jig repos which
+name in `jig repos`, else an alias there, spelled exactly. Any other is refused, listing the names, and
+so is an alias of more than one entry, naming them. `jig repos alias <repo> <alias>` adds an alias, and refuses one any
+other entry already answers to in any case, as `add` and `rename` refuse such a name; `jig repos which
 <name>` prints the repo a typed name finds, or the refusal. A listed name is the repo's name:
 `add` and `rename` write it into the checkout's board `name`, when
-that checkout is on its trunk, staged for the owner to commit, and keep the old name as an alias
-unless it differs only in case, so text citing it still finds the repo; off trunk they write
+that checkout is on its trunk, staged for the owner to commit, and keep the old name as an alias,
+so text citing it still finds the repo; off trunk they write
 nothing and say so. An alias never touches the board, and
 `jig repos remove <name>` deletes an entry, by its name or an alias, changing nothing in the
 checkout. `jig inbox check <file>…` checks a

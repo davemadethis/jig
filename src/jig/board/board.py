@@ -126,7 +126,8 @@ class Board:
 
     @staticmethod
     def trunk_name(root: Path) -> str:
-        p = (root / CONFIG)
+        """The trunk the config of the repo checked out at ROOT names, whichever flavor's it is."""
+        p = root / (dotfolder(root)[0] or DIR) / "process" / "config.json"
         if p.exists():
             try:
                 return json.loads(read_text(p)).get("trunk", "main")
@@ -192,6 +193,19 @@ def config_of(raw: str) -> dict:
     except ValueError:
         return {}
     return conf if isinstance(conf, dict) else {}
+
+
+FLAVORS = ("jig", "cjig", "fjig")
+
+
+def dotfolder(loc: Path) -> tuple[str, str]:
+    """The dotfolder of the repo checked out at LOC, whichever flavor's: the one that holds
+    process/config.json. ("", "") when none does, and ("", why) when more than one does."""
+    found = [f".{f}" for f in FLAVORS if (loc / f".{f}" / "process" / "config.json").is_file()]
+    if len(found) > 1:
+        return "", (f"{' and '.join(found)} each hold process/config.json, and a repo runs one flavor: "
+                    "remove the folder of each it doesn't run")
+    return (found[0] if found else ""), ""
 
 
 def config_at(rev: str, cwd: "str | Path | None" = None) -> dict:
