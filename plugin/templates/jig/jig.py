@@ -13101,7 +13101,8 @@ def hide_quoted(text: str, url: str) -> str:
         if text[start] + text[end] == "«»":  # French pads them with a space
             said = said.removeprefix(" ").removesuffix(" ")
         said = re.sub(r"/\.s\.PGSQL\.\d+\Z", "", said)  # the server's own ending to a socket's folder
-        return bool(said) and any(said in u for u in urls)
+        # libpq quotes a URL's hosts, or its ports, as one list, gathered from between other parts.
+        return bool(said.strip(",")) and any(all(part in u for part in said.split(",")) for u in urls)
     marks = [i for i, c in enumerate(text) if c in PG_MARKS]
     out, at = "", 0
     for start in marks:
@@ -13124,11 +13125,20 @@ def pg_reason(stderr: str, url: str, var: str) -> str:
     return "; ".join(lines) or "it printed nothing"
 
 
+def pg_env() -> dict:
+    """The environment psql and pg_dump run in: their own messages in English, since another language
+    may print a host, or a password read as one, with no quote marks to find it by."""
+    env = {**os.environ, "LC_MESSAGES": "C"}
+    if everything := env.pop("LC_ALL", ""):  # it would win over LC_MESSAGES
+        env["LC_CTYPE"] = everything
+    return env
+
+
 def run_psql(url: str, sql: str, schema: str) -> subprocess.CompletedProcess:
     """SQL run on the database at URL, on standard input so `:'s'` and `:"s"` quote SCHEMA."""
     return subprocess.run(["psql", "--no-password", "-X", "-q", "-A", "-t", "-F", "|", "-v", "ON_ERROR_STOP=1",
                            "-v", f"s={schema}", url], input=sql, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
+                          encoding="utf-8", errors="replace", env=pg_env())
 
 
 def schema_setup(root: Path, data: dict, existing: bool) -> int:
@@ -13206,7 +13216,7 @@ def cmd_schema(root: Path, args) -> int:
                   "`data.url_env`). Nothing was read, so nothing passes")
             return 1
         r = subprocess.run(["pg_dump", "--schema-only", "--no-password", url], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace", env=pg_env())
         if r.returncode != 0 or not r.stdout.strip():
             print(f"jig schema check: pg_dump could not read the database at `${var}`: "
                   f"{pg_reason(r.stderr, os.environ.get(var, ''), var)}. Nothing was read, so nothing passes")

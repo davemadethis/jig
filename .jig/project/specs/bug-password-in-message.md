@@ -46,7 +46,9 @@ Run at ac2d73eb with psql 15 and pg_dump 15, on made-up URLs and a closed port.
 - Print no reason at all: rejected because the `data` section holds that the server's own reason is shown. This reason is [seen].
 
 ## Decisions
-None beyond the lines above.
+Interpreted: "a piece of the URL" in the first Done when line includes a list joined by commas, each part of it a piece of the URL: libpq gathers a URL's hosts, and its ports, into one list each and quotes the whole when a `%` escape in it is bad. Seen with psql 15: password `Se"A%zz,BQ:TT/x` printed `<hidden>A%zz,TT"`.
+
+Interpreted: "however the URL is malformed" holds in every language by having `psql` and `pg_dump` print their own messages in English: jig runs both with `LC_MESSAGES=C`, and where `LC_ALL` is set, takes it out and gives its value to `LC_CTYPE`. Seen with psql 15 and pg_dump 15: Georgian prints a host with no quote marks, and with these variables both print English, whether `LANG` or `LC_ALL` asked for Georgian. A server's own words may still come in its language; they come after a connection, so they quote no piece of a malformed URL.
 
 ## Roles
 drafter: tier 2, effort 2
