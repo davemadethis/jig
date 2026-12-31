@@ -346,7 +346,7 @@
         "plugin/skills/checker/**",
         "plugin/skills/investigator/**",
         "plugin/templates/jig/process/templates/deferred.md",
-        "plugin/templates/jig/process/scripts/check.sh",
+        "plugin/templates/jig/process/templates/check.sh",
         "plugin/templates/jig/process/scripts/format.sh"
       ],
       "depends": [
@@ -366,7 +366,8 @@
         "next",
         "cheaper_rounds",
         "check_levels",
-        "report_fixes"
+        "report_fixes",
+        "no_check"
       ]
     },
     "export": {
