@@ -18,7 +18,7 @@ from jig.reviews.sync import open_changes
 from jig.reviews.checkouts import (
     SCRATCH_MAKERS, SCRATCH_PREFIXES, checkout_problem, gate_holds, gate_scratch,
     remove_gate_scratch)
-from jig.reviews.checks import check_at, check_due, check_removed, steps_not_run
+from jig.reviews.checks import check_due, check_removed, gate_waits
 from jig.reviews.steps import bug_specs_at
 from jig.rig.wave import enter_wave, open_dry_run, save_wave_workers, wave_workers
 from jig.jobs.numbers import held_numbers, next_number
@@ -269,22 +269,16 @@ def cmd_mark(root: Path, args) -> int:
         die(f"a job is merged by `jig merge {args.name}`, which deletes its entry in the merge commit")
     if args.state not in STATES:
         die(f"state must be one of {', '.join(STATES)}")
-    if args.batch and args.state != "gated":
-        die("--batch goes with gated: `jig mark <job> gated --batch`")
     if args.state == "gated" and (removed := check_removed(board.trunk, args.name, board.branch(args.name))):
         die(removed)
-    if args.state == "gated" and args.batch:
-        # Its check is owed by the batch: one complete run on trunk once the batch has merged.
-        board.jobs[args.name]["check"] = "batch"
-        remove_gate_scratch(args.name, f"`jig mark {args.name} gated --batch`")
-    elif args.state == "gated":
-        # Gated means the complete check passed on the commit the gate checked out, and
-        # `jig checked` there said so: the checkout it ran in is then spent.
+    if args.state == "gated":
+        # Gated means the quick check and the job's tests have a pass on the commit the gate checked
+        # out, by `jig queue`'s own records: the checkout they ran in is then spent.
         scratch = gate_scratch(args.name)
         where = main_root() / scratch
         git("worktree", "prune")
         # What comes after `jig gate`: with no check in the repo, only the mark.
-        run = "run the complete check it prints there, `jig checked` there, " if check_due(board, args.name) else ""
+        run = "run what it prints there, " if check_due(board, args.name) else ""
         if not where.exists():
             die(f"no gate checkout for {args.name}: `jig gate {args.name}`, {run}then `jig mark {args.name} gated`")
         problem = checkout_problem(where, scratch)
@@ -293,16 +287,13 @@ def cmd_mark(root: Path, args) -> int:
         stale = gate_holds(board, args.name, where)
         if stale:
             die(f"{stale}, {run}then `jig mark {args.name} gated`")
-        head = git("rev-parse", "HEAD", cwd=str(where))
-        asked = (where / CHECK).is_file()
-        if asked and (left := steps_not_run(head)):
-            die(f"the check recorded for {head[:12]} isn't complete (not run: {left}): install the tool and run it again, "
-                f"or `jig mark {args.name} gated --batch`, which leaves a complete one owed on {board.trunk}")
-        if asked and not check_at(head):
-            die(f"no complete check that passed is recorded for {head[:12]} in {scratch}: run the check "
-                f"`jig gate {args.name}` printed there, then `jig checked` there")
+        if (where / CHECK).is_file():
+            waits, without = gate_waits(board, args.name, where)
+            if waits:
+                die(waits)
+            for line in without:
+                print(f"{args.name}: {line}")
         remove_gate_scratch(args.name, f"`jig mark {args.name} gated`")
-        board.jobs[args.name].pop("check", None)
     board.jobs[args.name]["state"] = args.state
     board.save()
     if not git("status", "--porcelain", "--", JOBS, cwd=str(root)):

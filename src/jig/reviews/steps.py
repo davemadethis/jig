@@ -9,13 +9,13 @@ from pathlib import Path
 from typing import NamedTuple
 
 from jig.base.paths import CHECK, HANDOFFS, NO_CHECK, SPECS, STAGING
-from jig.base.git import changed_paths, die, git, git_common, git_raw, grep_hits, main_root, matches
+from jig.base.git import die, git, git_common, git_raw, grep_hits, main_root, matches, worktree_tree
 from jig.base.files import file_safe, read_text, write_text
 from jig.board.board import Board
 from jig.items.specs import bug_for, bug_go
 from jig.workflows.roles import (
     MERGE_WORD, STRIKES, model_family, read_tiers, role_settings, spec_settings, tier_family)
-from jig.systems.owners import test_lines, tests_unrun
+from jig.systems.owners import tests_unrun
 from jig.roadmap.plan import Snapshot
 from jig.roadmap.states import in_flight_specs
 from jig.reviews.sync import changed_since
@@ -23,7 +23,9 @@ from jig.reviews.handoff import handoff_notes
 from jig.reviews.checkouts import (
     checkout_problem, end_scratch, findings_file, gate_holds, gate_scratch, here_scratch,
     remove_checkout, scratch_path)
-from jig.reviews.checks import check_at, check_due, steps_not_run
+from jig.reviews.touched import Ties
+from jig.reviews.checks import (
+    Owed, gate_owed, gate_waits, owed_lines, owed_tests, tree_of, trunk_step, unchecked_since)
 
 
 def review_marker(root: Path, branch: str = "") -> Path:
@@ -300,11 +302,8 @@ def next_step(root: Path, board: "Board", name: str) -> tuple[str, str, str, str
     m = re.search(r"^Commit: (\w+)", git("show", f"{branch}:{notes[-1]}"), re.M) if notes else None
     if state == "gated":
         # `jig merge`'s own test: a branch moved past the commit its newest note names is refused.
-        if not (m and changed_since(m.group(1), branch, board)):
-            why = f"Job; on {MERGE_WORD}"
-            if board.jobs[name].get("check") == "batch" and check_due(board, name):
-                why = f"Batch; on {MERGE_WORD}, then one check on {trunk} for the batch"
-            return "merge", "hubnode", hub, why
+        if not (m and unchecked_since(m.group(1), branch, board)):
+            return "merge", "hubnode", hub, f"Job; on {MERGE_WORD}"
         # The board still says gated, so the gate's check would read as covering the new commits.
         step, who, session, _ = chain_step(board, name)
         return step, who, session, (f"Job; gated at {m.group(1)[:12]}, changed since: mark it "
@@ -367,7 +366,7 @@ def chain_step(board: "Board", name: str) -> tuple[str, str, str, str]:
     notes = handoff_notes(branch, name)
     note = git("show", f"{branch}:{notes[-1]}") if notes else ""
     m = re.search(r"^Commit: (\w+)", note, re.M)
-    if m and not changed_since(m.group(1), branch, board):
+    if m and not unchecked_since(m.group(1), branch, board):
         if re.search(r"^Partial: yes", note, re.M):
             return ("work", *build_goes_on(builder(name, chain)), "Job; the spec's next part")
         scratch = gate_scratch(name)
@@ -378,14 +377,10 @@ def chain_step(board: "Board", name: str) -> tuple[str, str, str, str]:
         stale = gate_holds(board, name, where)
         if stale:
             return "gate", "hubnode", hub, f"Job; {stale}"
-        head = git("rev-parse", "HEAD", cwd=str(where))
         if not (where / CHECK).is_file():
             return "gate", "hubnode", hub, f"Job; {NO_CHECK}: `jig mark {name} gated`"
-        if left := steps_not_run(head):
-            return "gate", "hubnode", hub, (f"Job; its check isn't complete (not run: {left}): install the tool and run it "
-                                            f"again, or `jig mark {name} gated --batch`")
-        if not check_at(head):
-            return "check", "checker", "new session", f"Job; the complete check in {scratch}"
+        if waits := gate_waits(board, name, where)[0]:
+            return "gate", "checker", "new session", f"Job; {waits}"
         return "gate", "hubnode", hub, f"Job; checked: `jig mark {name} gated`"
     return review_step(board, name, branch, chain)
 
@@ -441,6 +436,17 @@ def in_flight_line(spec: str, note: str) -> str:
     return f"{spec}: in flight, {note} is partial and no open job builds the rest: `jig open <job> --spec {spec}`"
 
 
+def job_owed(root: Path, board: "Board", name: str, here: str) -> Owed:
+    """The tests job NAME's change touches and still has to pass: in its gate's checkout while it holds
+    the commit to gate, else on its branch, with what its own checkout (HERE) hasn't committed yet."""
+    branch, where = board.branch(name), main_root() / gate_scratch(name)
+    if where.exists() and not gate_holds(board, name, where):
+        return gate_owed(board, where)
+    since = git("merge-base", board.trunk, f"refs/heads/{branch}")
+    tree = (worktree_tree(root) if branch == here else "") or tree_of(f"refs/heads/{branch}")
+    return owed_tests(Ties(board.data), tree_of(since) if since else tree, tree)
+
+
 def cmd_next(root: Path, args) -> int:
     """The next step of a job (this branch's, or each open job's on trunk): the node or role
     that does it, and whether it continues a session or starts one."""
@@ -457,17 +463,14 @@ def cmd_next(root: Path, args) -> int:
     if not args.name and not here:
         for f, note in in_flight_specs(Snapshot(board.trunk), board):
             print(in_flight_line(f, note))
+        if due := trunk_step(board):
+            print(next_line(board.trunk, due[0], "checker", "new session", due[1]))
     if not names:
         return 0
     here = git("branch", "--show-current")
     for name in names:
         print(next_line(name, *next_step(root, board, name)))
-        branch = board.jobs[name].get("branch", name) if isinstance(board.jobs.get(name), dict) else name
-        # What the branch committed, and in its own checkout what isn't committed yet.
-        files = git("diff", "--name-only", "--no-renames", f"{board.trunk}...{branch}").splitlines()
-        if branch == here:
-            files += changed_paths(board.trunk, staged=False, removed=True)
-        for line in test_lines(board.data, files, check_due(board, name)):
+        for line in owed_lines(job_owed(root, board, name, here)):
             print(f"  {line}")
     if line := tests_unrun(root, board.data):
         print(line)

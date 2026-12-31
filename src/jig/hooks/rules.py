@@ -50,12 +50,14 @@ def jobs_carried(board: Board, branch: str, name: str | None) -> list[str]:
     A detached trunk carries none, or a fast-forward could take onto it what is only a job's."""
     if name:
         return [name]
-    if branch == board.trunk:
-        tips = set(merging_commits())
-        return [n for n in board.jobs if tips
-                and git("rev-parse", "-q", "--verify", f"refs/heads/{board.branch(n)}") in tips]
     ahead = lambda rev, of: subprocess.run(["git", "merge-base", "--is-ancestor", rev, of],
                                            capture_output=True).returncode != 0
+    if branch == board.trunk:
+        tips = set(merging_commits())
+        at_tip = [n for n in board.jobs if tips
+                  and git("rev-parse", "-q", "--verify", f"refs/heads/{board.branch(n)}") in tips]
+        # A gated commit its branch has since moved past is the job's all the same.
+        return at_tip or [n for n in board.jobs if any(not ahead(t, f"refs/heads/{board.branch(n)}") for t in tips)]
     head = "" if branch else git("rev-parse", "HEAD")
     if not head or not ahead(head, board.trunk):
         return []

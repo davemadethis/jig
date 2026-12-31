@@ -3,14 +3,12 @@ from __future__ import annotations
 
 import json
 import os
-import posixpath
 import re
-import warnings
 from pathlib import Path
 
 from jig.base.git import glob_re, matches
 from jig.board.map import SYSTEMS
-from jig.systems.owners import TOOL_DIRS, board_pages, code_endings
+from jig.systems.owners import C_EXT, JS_EXT, PY_EXT, TOOL_DIRS, board_pages, code_endings, import_edges
 from jig.systems.forms import (
     GENRES, folder_owner, folder_page, page_folder, page_forms, reference_file, same_page)
 from jig.pages.checks import RULES_NAMES
@@ -22,10 +20,6 @@ MAP_MAX_BYTES = 1_000_000
 MANIFESTS = ("package.json", "Cargo.toml", "go.mod", "pyproject.toml", "setup.py",
              "CMakeLists.txt", "idf_component.yml", "library.json")
 OWNER_FILES = ("CODEOWNERS", ".github/CODEOWNERS", ".gitlab/CODEOWNERS", "docs/CODEOWNERS")
-PY_EXT, JS_EXT = (".py",), (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
-C_EXT = (".c", ".h", ".cc", ".cpp", ".hpp", ".hh", ".cxx", ".ino")
-JS_SPEC = re.compile(r"""(?:from\s+|import\s*\(\s*|require\s*\(\s*|import\s+)['"](\.{1,2}/[^'"]+)['"]""")
-C_INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.M)
 
 
 def level_pages(files: list[str], board: dict, read) -> list[str]:
@@ -134,58 +128,6 @@ def code_owners(files: list[str], read) -> list[tuple[re.Pattern[str], list[str]
         pat = pat + "**" if pat.endswith("/") else pat
         rules.append((glob_re(pat), parts[1:]))
     return rules
-
-
-def import_edges(files: list[str], read) -> dict[str, set[str]]:
-    """file → the tracked files it imports: Python by ast, JS/TS by relative specifier, C/C++
-    by quoted include. Aliases, dynamic imports and runtime interfaces are not read."""
-    import ast
-    have, edges = set(files), {}
-    mods: dict[str, list[str]] = {}
-    for f in files:
-        if f.endswith(PY_EXT):
-            parts = f[:-3].split("/")
-            parts = parts[:-1] if parts[-1] == "__init__" else parts
-            for i in range(len(parts)):
-                mods.setdefault(".".join(parts[i:]), []).append(f)
-    base_of: dict[str, list[str]] = {}
-    for f in files:
-        base_of.setdefault(Path(f).name, []).append(f)
-    for f in files:
-        to: set[str] = set()
-        if f.endswith(PY_EXT):
-            try:
-                # Only around the parse: a repo's own invalid escapes are its check's to report,
-                # not a docs survey's, and jig's own warnings still show.
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore")
-                    tree = ast.parse(read(f))
-            except (SyntaxError, ValueError):
-                continue
-            for n in ast.walk(tree):
-                wanted = []
-                if isinstance(n, ast.Import):
-                    wanted = [a.name for a in n.names]
-                elif isinstance(n, ast.ImportFrom):
-                    mod = n.module or ""
-                    if n.level:
-                        pkg = f.split("/")[:-n.level]
-                        mod = ".".join(pkg + ([mod] if mod else []))
-                    wanted = [mod] + [f"{mod}.{a.name}" for a in n.names]
-                to |= {t for m in wanted for t in mods.get(m, [])}
-        elif f.endswith(JS_EXT):
-            for s in JS_SPEC.findall(read(f)):
-                b = posixpath.normpath(posixpath.join(os.path.dirname(f), s))
-                to |= {next((c for c in (b, *[b + e for e in JS_EXT], *[f"{b}/index{e}" for e in JS_EXT])
-                             if c in have), "")} - {""}
-        elif f.endswith(C_EXT):
-            for s in C_INCLUDE.findall(read(f)):
-                b = posixpath.normpath(posixpath.join(os.path.dirname(f), s))
-                alone = [c for c in base_of.get(Path(s).name, []) if c.endswith(s)]
-                to |= {b} if b in have else set(alone[:1]) if len(alone) == 1 else set()
-        if to - {f}:
-            edges[f] = to - {f}
-    return edges
 
 
 def page_levels(root: Path, files: list[str], board: dict, read, imports: bool = False,

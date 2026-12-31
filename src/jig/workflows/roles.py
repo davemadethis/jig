@@ -50,7 +50,7 @@ MERGE_WORD = "the owner's word or a live grant's"
 # or a reviewer's fresh context. A capitalized step is a nested workflow; "a + b" is two steps one session takes in turn;
 # "a | b" is whichever one the work needs.
 FLOWS = {
-    "Job": {"steps": "spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge",
+    "Job": {"steps": "spec ⇢ work ⇢ review-work → handoff → gate → merge",
             "trigger": "`jig open`", "controls": f"merge only on {MERGE_WORD}"},
     "Fix": {"steps": "work ⇢ review-change → handoff",
             "trigger": "a review with blocking findings",
@@ -70,13 +70,13 @@ FLOWS = {
     # fresh reader checks the draft against its sources, and it merges with no note, gate or check.
     "Draft": {"steps": "spec | group | investigate ⇢ read → merge", "trigger": "`jig open --draft`",
               "controls": f"merge only on {MERGE_WORD}, after `jig reviewed` records the read at the branch's tip"},
-    "Batch": {"steps": "gate → merge ⇢ check → trace", "trigger": "two or more gated jobs",
-              "controls": "one check on trunk; a failure is traced to its merge, then Fix on that job"},
+    "Batch": {"steps": "merge ⇢ check → trace", "trigger": "any merge since the last complete check",
+              "controls": "one check on trunk for every merge it owes; a failure is traced to its merge, then Fix on that job"},
     # Every session the wave's Jobs need starts at assign, so each later step goes to one that exists.
     "Wave": {"steps": "plan → assign ⇢ Jobs → Batch", "trigger": "the owner's yes on a rig wave, or a live grant's holder's",
              "controls": "one scope at most; its sessions start on that word; one batch check"},
     "Release": {"steps": "check → release → push → publish", "trigger": "the owner's word",
-                "controls": "refused while a batch check is owed; push and publish only on the owner's word, never a grant's"},
+                "controls": "refused until a complete check ran everything; push and publish only on the owner's word, never a grant's"},
     "Survey": {"steps": "survey ⇢ spec ⇢ Jobs", "trigger": "`/jig:survey`, `/jig:adopt`, `/jig:update`",
                "controls": ""},
     "Redocument": {"steps": "spec ⇢ Jobs ⇢ Batch ⇢ Job", "trigger": "`/jig:adopt`",

@@ -57,7 +57,8 @@ esac
 out=/dev/null err=/dev/null
 kept=$(mktemp -d "${TMPDIR:-/tmp}/jig-check.XXXXXX") && out="$kept/out" err="$kept/err" && trap 'rm -rf "$kept"' EXIT
 start=$(date +%s)
-"${run[@]}" </dev/null >"$out" 2>"$err"
+# The check writes each optional step it skips to the file JIG_SKIPPED names; its output says them too.
+JIG_SKIPPED="${kept:+$kept/skipped}" "${run[@]}" </dev/null >"$out" 2>"$err"
 rc=$?
 mkdir -p "$state" 2>/dev/null
 # What each stop's check cost, so slow ones show up before they hit the hook's time limit.
@@ -65,7 +66,8 @@ printf '%s\tquick\t%s\t%s\n' "$(date +%Y-%m-%dT%H:%M:%S)" "$(( $(date +%s) - sta
 # A pass is kept only when the files are the same after it: an edit made meanwhile may have been
 # read by some of its steps and not by others.
 if [ -n "$tree" ] && { [ "$rc" != 0 ] || [ "$(worktree_tree)" = "$tree" ]; }; then
-  printf '%s\t%s\n' "$tree" "$rc" >> "$quick" 2>/dev/null
+  skipped=$(paste -sd ';' "$kept/skipped" 2>/dev/null | sed 's/;/; /g')
+  printf '%s\t%s\t%s\n' "$tree" "$rc" "$skipped" >> "$quick" 2>/dev/null
 fi
 if [ "$rc" != 2 ]; then
   cat "$out"; cat "$err" >&2
