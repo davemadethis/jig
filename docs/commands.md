@@ -241,7 +241,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `next` | `--json` | next | Each job's next step as JSON, with the fields every flavor carries |
 | `status` | `--json` | next | The open jobs as JSON, with the fields every flavor carries |
 | `links` | `--all` | next | The same for every repo tied to this one |
-| `links` | `--json` | next | The same as JSON: `open`, `scopes`, `not_reached` |
+| `links` | `--json` | next | The same as JSON: `open`, `scopes`, `not_reached`, `not_asked` |
 | `reviewed` | `--tier` | 0.4.0 | The model tier the review ran at |
 | `reviewed` | `--effort` | 0.4.0 | The effort it ran at |
 | `reviewed` | `--ran` | 0.4.0 | What it ran on, in the tool's own words |

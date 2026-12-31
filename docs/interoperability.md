@@ -408,7 +408,8 @@ jig meets the contract except for these points.
 - **Waits, moves and links.** A wait on an item the other repo never had reads `not found`. A move left
   half done isn't listed when the repo it lands in runs another flavor, since no answer says where an item
   was moved from. `jig rig` and `jig status` open with the count of what `jig links` prints, but they ask a
-  repo of another flavor only when something read here ties it to this one.
+  repo of another flavor only when something read here ties it to this one, and with the count say how
+  many they didn't ask.
   `jig links` prints this repo's own ties. `jig links --all` prints those of every repo it reaches.
 - **Docs boundary.** The commit hook refuses neither kind of stray. `jig survey` lists them.
 - **Read-only JSON.** `waves` lists the roadmap scopes whose specs could start on one yes. `jig roadmap

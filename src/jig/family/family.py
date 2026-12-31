@@ -59,8 +59,7 @@ def trunk_configs(loc: Path) -> list[dict]:
     """Every config the trunk of the repo checked out at LOC may hold. A checkout can be on a branch
     with another flavor's config, which names another trunk, so what it has out only adds a place to
     look: jig's own config is always read where the checkout's `.jig` says, else on `main`, else on
-    the origin's trunk, with `master` for a repo that has no `main`, each at its
-    newest copy. A config missed here is a family name the privacy search lets through."""
+    the origin's trunk, else on `master`, each at its newest copy. A config missed here is a family name the privacy search lets through."""
     paths = {f: f".{f}/process/config.json" for f in FLAVORS}
     here = {f: trunk_of(config_of(read_text(loc / p, errors="replace")))
             for f, p in paths.items() if (loc / p).is_file()}
@@ -71,14 +70,15 @@ def trunk_configs(loc: Path) -> list[dict]:
     for rev in dict.fromkeys(here.values()):
         read(newest_copy(loc, rev), [f for f in FLAVORS if here.get(f, rev) == rev])
     if "jig" not in here:
-        # A flavor found on the trunk it names may have an old copy on main.
-        had, n = {f for f, _ in found} - {"jig"}, len(found)
+        # A flavor found on the trunk it names may have an old copy here. The first branch with a config
+        # speaks alone: a repo that has one on `main` may keep an older branch, and the origin may still
+        # call that one its default.
+        had = {f for f, _ in found} - {"jig"}
         origin = git("symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD", cwd=str(loc)).removeprefix("origin/")
-        main = newest_copy(loc, "main")
-        for rev in dict.fromkeys((main, newest_copy(loc, origin or "main"),
-                                  main if has_commit(loc, main) else newest_copy(loc, "master"))):
+        for rev in dict.fromkeys(newest_copy(loc, b) for b in ("main", origin or "main", "master")):
             read(rev, [f for f in FLAVORS if f not in had])
-            had |= {f for f, _ in found[n:]}
+            if any(texts_at(rev, list(paths.values()), loc).values()):
+                break
     if not found:
         read(repo_trunk(loc), list(FLAVORS))
     return [config_of(t) for _, t in found]

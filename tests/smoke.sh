@@ -9740,10 +9740,10 @@ o2=$($J links); answers staged; out=$($J links)
 expect_pass sh -c "echo \"\$0\" | grep -qF \"on's \\\`app\\\` (specced) waits on of's \\\`far-api\\\` (staged)\" && test \"\$1\" = 'nothing open between this repo and others'" "$out" "$o2"; [ "$fail" = 0 ] || echo "$out / $o2"
 
 # With the wait gone from here, only the other repo's launcher knows what ties the two.
-msg="interop: jig status asks no launcher of a repo nothing seen here ties to this one; jig links asks it, and lists its wait"
+msg="interop: jig status asks no launcher of a repo nothing seen here ties to this one, and its count says one was not asked; jig links asks it, and lists its wait"
 answers specced "{\"from\": \"$O1\", \"target\": \"on:$APP\", \"target_state\": \"not reached\"}"
-sed -i.bak '/^after:/d' .jig/project/specs/app.md && rm .jig/project/specs/app.md.bak && oplain "no wait"; : > "$ASKLOG"; $J status >/dev/null; a=$(cat "$ASKLOG"); out=$($J links)
-expect_pass sh -c "test -z \"\$1\" && echo \"\$0\" | grep -qF \"of's \\\`far-api\\\` (specced) waits on on's \\\`app\\\` (specced)\"" "$out" "$a"; [ "$fail" = 0 ] || echo "$out / $a"
+sed -i.bak "s/^after:.*/after: gone:$O2/" .jig/project/specs/app.md && rm .jig/project/specs/app.md.bak && oplain "no wait"; : > "$ASKLOG"; b=$($J status); a=$(cat "$ASKLOG"); out=$($J links)
+expect_pass sh -c "test -z \"\$1\" && echo \"\$2\" | grep -qF 'Links: 1 open between this repo and others; 1 on another flavor not asked (\`jig links\`)' && echo \"\$0\" | grep -qF \"of's \\\`far-api\\\` (specced) waits on on's \\\`app\\\` (specced)\"" "$out" "$a" "$b"; [ "$fail" = 0 ] || echo "$out / $a / $b"
 git revert --no-commit HEAD && oplain "a wait"
 
 # Two repos that wait on each other: the other's launcher asks this repo's in turn.
@@ -11656,9 +11656,10 @@ expect_pass sh -c "test $a = 11 && test \$(echo \"\$0\" | grep -c 'quartz-lamp â
 msg="privacy: a member that moved to another flavor on trunk stays in its family while its checkout is on an older branch"
 Q="$PV/zorvil-app"; qg checkout -q -b old && qg checkout -q main && qg mv .jig .cjig && sed -i.bak 's/"flavor": "jig"/"flavor": "cjig"/' "$Q/.cjig/process/config.json" && rm "$Q/.cjig/process/config.json.bak" && qg add -A && qg commit -qm moved && qg checkout -q old
 expect_pass commit_ok "see zorvil-app"; back; qg checkout -q main
-msg="privacy: and while an older copy of that trunk is around: an origin the move isn't pushed to, a leftover master, or a local main behind the origin's"
+msg="privacy: and while an older copy of that trunk is around: an origin the move isn't pushed to, a leftover master, a local main behind the origin's, or an origin whose default branch is an older one"
 qg update-ref refs/remotes/origin/main old; a=0; commit_ok "see zorvil-app" >/dev/null 2>&1 || a=1; back
-qg update-ref -d refs/remotes/origin/main; qg branch master old; commit_ok "see zorvil-app" >/dev/null 2>&1 || a=${a}2; back; qg branch -qD master
+qg update-ref refs/remotes/origin/main main; qg update-ref refs/remotes/origin/master old; qg symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master; commit_ok "see zorvil-app" >/dev/null 2>&1 || a=${a}4; back
+qg symbolic-ref -d refs/remotes/origin/HEAD; qg update-ref -d refs/remotes/origin/master; qg update-ref -d refs/remotes/origin/main; qg branch master old; commit_ok "see zorvil-app" >/dev/null 2>&1 || a=${a}2; back; qg branch -qD master
 qg update-ref refs/remotes/origin/main main; qg checkout -q -b feat; qg branch -qf main old; commit_ok "see zorvil-app" >/dev/null 2>&1 || a=${a}3; back
 expect_pass test "$a" = 0; [ "$fail" = 0 ] || echo "$a"; qg checkout -q main; qg branch -qD old feat; qg update-ref -d refs/remotes/origin/main
 msg="privacy: a listed repo whose trunk is no text stops nothing: jig repos names it in one line, and the search runs"
