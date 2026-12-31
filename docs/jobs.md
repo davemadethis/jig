@@ -85,8 +85,8 @@ In one commit it merges the branch and deletes the job's entry. It also numbers 
 decisions and removes the finished spec, naming its id on the handoff note (`Id:`). It then prints "Sync the clean jobs", and the hubnode
 runs `python3 .jig/jig.py sync` in each clean job's worktree. After the commit it removes the job's worktree and branch, if the worktree is clean.
 
-Two or more gated jobs can merge as a [batch](glossary.md#batch), with one complete check on
-trunk afterward. A batch that fails is traced to the merge that broke it.
+The merges since trunk's last complete check are a [batch](glossary.md#batch): [one check](reviews.md#trunks-check)
+covers them all. A batch that fails is traced to the merge that broke it.
 
 ## Bugs
 

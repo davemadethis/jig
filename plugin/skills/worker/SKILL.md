@@ -49,10 +49,13 @@ Your kickoff comes as a message once the job you wait on has merged. Check in th
 ## Work
 
 While working, run `.jig/process/scripts/check.sh`, where the repo has one, and the tests `jig next` names for your change
-(its systems' tests, then those of the systems that depend on them: a change across every system
-runs every system's tests), never `check.sh --full`: the complete check is the checker's, once per gate or batch. Run
-each through the queue, `jig queue -- <command>`: it waits for one of the machine's slots, so
-parallel jobs don't fight for its cores.
+(its systems' tests, those of the systems that depend on them, and the test files that import what
+changed), never `check.sh --full`: the complete check is the checker's, on trunk. Run each through the
+queue, which waits for one of the machine's slots, so parallel jobs don't fight for its cores: `jig
+queue -- .jig/process/scripts/check.sh`, and `jig queue --part <name>… -- <command>` for the tests. A pass
+recorded that way counts at the gate until something touches the test. `jig next` leaves it out and
+names the commit it passed at, which is its evidence for the note: after a fix or a sync, run what it
+names and nothing more.
 
 - Your files are your `owns`, your `shares`, `common`, and anything new you create. If you
   need another, ask the hubnode to add it to `shares` and build elsewhere meanwhile.
@@ -78,7 +81,7 @@ subagents on a cheaper model, inside your worktree and your `owns` and `shares`.
 logic yourself. Two slices never write one file. Read each slice's diff, run the checks on the
 whole, and commit it as your own work: a subagent's word that it passed is not evidence. Your own
 model never changes, and a slice is never a job or a spec. A subagent may run your quick checks
-too, through `jig queue`; only `jig checked` records a check.
+too, through `jig queue`, which records them.
 
 ## Evidence
 

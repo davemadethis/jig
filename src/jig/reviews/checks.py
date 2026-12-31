@@ -13,7 +13,7 @@ from typing import NamedTuple
 from jig.base.paths import CHECK, DIR, NO_CHECK
 from jig.base.git import TAG_PATTERN, die, exists_at, git, git_raw, latest_tag, main_root
 from jig.base.files import python, shell_word
-from jig.board.board import Board
+from jig.board.board import Board, docs_only
 from jig.board.map import SYSTEMS
 from jig.queue.queue import run_id
 from jig.reviews.checkouts import end_scratch, gate_holds, gate_scratch, here_scratch
@@ -59,8 +59,10 @@ def check_removed(trunk: str, name: str, rev: str) -> str:
 
 def unchecked_since(commit: str, branch: str, board: Board) -> list[str]:
     """What a job did after the commit its gate took that could break a test: a change only in paths
-    that spend no check leaves the gate standing."""
-    return [f for f in changed_since(commit, branch, board) if not spends_no_check(board.data, f)]
+    that spend no check leaves the gate standing. In a docs-only repo the pages are the product, which
+    no test guards but its review does, so there every change counts."""
+    since = changed_since(commit, branch, board)
+    return since if docs_only(board.data) else [f for f in since if not spends_no_check(board.data, f)]
 
 
 def owed_tests(ties: Ties, old: str, new: str) -> Owed:

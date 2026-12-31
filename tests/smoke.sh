@@ -861,7 +861,7 @@ sbad "deep_subsystems as a list is refused" "d['deep_subsystems'] = ['docs/net/x
 sbad "a new system with no tests is refused" "d['systems'] = {'net': {'page': 'docs/net/net.md', 'code': ['src/net/**'], 'tests': []}}" "new system \`net\` has no tests"
 
 sj "d['systems'] = {'net': {'page': 'docs/net/net.md', 'code': ['src/net/**'], 'tests': ['tests/test_net.py'], 'subsystems': {'y': {'page': 'docs/net/x/y.md', 'code': ['docs/net/x/y/**'], 'tests': ['y']}}}, 'watch': {'page': 'docs/watch/watch.md', 'code': ['main/**', 'src/net/a.py'], 'tests': ['watch'], 'depends': ['net']}}; d['boards'] = ['docs/watch/watch.md', 'docs/pi/pi.md']; d['deep_subsystems'] = {'docs/net/x/y': 'own rig'}"
-mkdir -p docs/net/x/y && printf 'fig\n' > docs/net/x/y/fig.png
+mkdir -p docs/net/x/y tests && printf 'fig\n' > docs/net/x/y/fig.png && printf 'pass\n' > tests/test_net.py
 msg="systems: a well-formed systems.json commits on trunk"
 git add -A; expect_pass git commit -qm systems
 msg="systems: jig systems lists every system and subsystem with its page"
@@ -2779,7 +2779,7 @@ expect_pass sh -c "$(declare -f fr); J='$J'; fr 3,4 worker 'start, then raise mo
 msg="roles --from x and 0,1 are refused with the usage line; plain roles prints only the role lines"
 expect_pass sh -c "! $J roles --from x >/dev/null 2>&1 && $J roles --from x 2>&1 | grep -q '^usage: jig roles' && ! $J roles --from 0,1 >/dev/null 2>&1 && $J roles --from 0,1 2>&1 | grep -q '^usage: jig roles' && test \"\$($J roles | wc -l | tr -d ' ')\" = 6"
 msg="flows: each workflow's steps, each with the role named for who takes it, and its session links"
-expect_pass sh -c "$J flows | grep -qx 'Job: spec (drafter) ⇢ work (worker) ⇢ review-work (reviewer) → handoff (worker) → gate (hubnode) ⇢ check (checker) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (worker) ⇢ review-change (reviewer) → handoff (worker)' && $J flows | grep -qx 'Bug: investigate (investigator) → spec (drafter) ⇢ Job'"
+expect_pass sh -c "$J flows | grep -qx 'Job: spec (drafter) ⇢ work (worker) ⇢ review-work (reviewer) → handoff (worker) → gate (hubnode) → merge (hubnode)' && $J flows | grep -qx 'Fix: work (worker) ⇢ review-change (reviewer) → handoff (worker)' && $J flows | grep -qx 'Bug: investigate (investigator) → spec (drafter) ⇢ Job'"
 msg="flows: Feedback sorts each group right after grouping, by the drafter, and an obvious flaw skips investigate"
 expect_pass sh -c "$J flows | grep -qx 'Feedback: group (drafter) + sort (drafter) ⇢ investigate (investigator) + spec (drafter) ⇢ Job' && $J flows | grep -A1 '^Feedback:' | grep -q 'an obvious flaw skips investigate'"
 msg="flows: Wave is planned, then starts every session at assign, then its Jobs and one Batch, one scope at most"

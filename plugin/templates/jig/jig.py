@@ -15259,8 +15259,10 @@ def check_removed(trunk: str, name: str, rev: str) -> str:
 
 def unchecked_since(commit: str, branch: str, board: Board) -> list[str]:
     """What a job did after the commit its gate took that could break a test: a change only in paths
-    that spend no check leaves the gate standing."""
-    return [f for f in changed_since(commit, branch, board) if not spends_no_check(board.data, f)]
+    that spend no check leaves the gate standing. In a docs-only repo the pages are the product, which
+    no test guards but its review does, so there every change counts."""
+    since = changed_since(commit, branch, board)
+    return since if docs_only(board.data) else [f for f in since if not spends_no_check(board.data, f)]
 
 
 def owed_tests(ties: Ties, old: str, new: str) -> Owed:

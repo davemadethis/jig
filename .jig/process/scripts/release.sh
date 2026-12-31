@@ -19,8 +19,8 @@ for f in plugin/.claude-plugin/plugin.json .claude-plugin/marketplace.json; do
   sed -i.bak "s/\"version\": \"[^\"]*\"/\"version\": \"$version\"/" "$f" && rm "$f.bak"
 done
 
-# --- the plugin must validate before it ships. No test runs here: the complete check on trunk
-# ran them all.
+# --- the plugin must validate before it ships. No test runs here: `jig release`
+# refuses until a complete check of trunk's tip has run them all.
 claude plugin validate ./plugin
 
 # --- the release is the plugin folder zipped as a .plugin, from the working tree: the version

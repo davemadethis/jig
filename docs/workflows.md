@@ -62,7 +62,7 @@ grant names it.
 ## Roles
 
 A subnode takes one of five roles, or, in a private repo that exports, the publisher ([Exports](export.md)), or in a coordinator repo one family's [coordinator](#coordinators) or the subnode of one of its members. Each runs at its own tier and effort. The worker builds and makes each
-[handoff](glossary.md#handoff). The checker runs the complete suite, once per gate or per [batch](glossary.md#batch).
+[handoff](glossary.md#handoff). The checker runs a job's own tests at its [gate](glossary.md#gate), and the complete suite on trunk, once per [batch](glossary.md#batch).
 
 | Role | Tier, effort | Steps it owns |
 |---|---|---|
@@ -70,7 +70,7 @@ A subnode takes one of five roles, or, in a private repo that exports, the publi
 | investigator | 2, 1 | investigate, then the spec for what it found |
 | worker | 2, 3 | work, handoff, fixes, hand-resolved syncs |
 | reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review), read (a drafted spec against its sources); always a fresh context |
-| checker | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey |
+| checker | 3, 4 | what a gate asks for, check (the complete suite, on trunk), trace a failed check, survey |
 | publisher | 2, 2 | export: a private repo's release to one of its targets, its diff read and reported |
 
 The hubnode's own steps belong to no role: plan, assign, gate, merge, release, push and publish. jig
@@ -95,22 +95,22 @@ The review still counts.
 
 | Workflow | Steps | Starts on | Controls |
 |---|---|---|---|
-| Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `python3 .jig/jig.py open` | merge only on the owner's word or a live grant's |
+| Job | spec ⇢ work ⇢ review-work → handoff → gate → merge | `python3 .jig/jig.py open` | merge only on the owner's word or a live grant's |
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a worker's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing, nor one whose cites file matches both sides apart from stamps |
 | Bug | investigate → spec ⇢ Job | a worker's third blocking review, a feedback group, or the owner's `/jig:investigator` | in a job, at a third strike the worker starts the first and builds its fix, one round; a second only on the owner's go, the investigator's one fix round, then a new worker; never on a session's own reading that something is broken |
 | Feedback | group + sort ⇢ investigate + spec ⇢ Job | staged feedback, in the jig repo | one investigate + spec per root cause; an obvious flaw skips investigate, into an unopened spec or the round's fix spec |
 | Draft | spec \| group \| investigate ⇢ read → merge | `python3 .jig/jig.py open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |
-| Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
+| Batch | merge ⇢ check → trace | any merge since the last complete check | one check on trunk for every merge it owes; a failure is traced to its merge, then Fix on that job |
 | Wave | plan → assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
-| Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word, never a grant's |
+| Release | check → release → push → publish | the owner's word | refused until a complete check ran everything; push and publish only on the owner's word, never a grant's |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:adopt` | the spec is the remap; the last job is the cleanup |
 
 In Feedback, the drafter sorts each group as soon as it has grouped them. An obvious flaw is jig not doing what its own rules, docs, skills or a command's help say it does, with the cause seen and one fix that plainly follows. It skips the investigator and goes into a spec no job has opened yet, if that spec's Touches already cover it, or else into the round's one fix spec. A group that is already fixed or too specific is dropped with its reason. Every other group gets an investigator, and so does any group the drafter isn't sure is obvious. `/jig:fix` shows you each group's sort with its reason, and you can send any obvious flaw to an investigator from there.
 
 Some things are fixed, whatever the config says. Merge, push, publish and release wait for the
-owner's word, and a live [grant](grants.md)'s holder may give it for merge, never for the rest. Every review runs in a fresh context: a subagent, or a session, given only what `/jig:reviewer` names and none of the conversation. A release always gets a complete check first, in a repo with a `check.sh`.
+owner's word, and a live [grant](grants.md)'s holder may give it for merge, never for the rest. Every review runs in a fresh context: a subagent, or a session, given only what `/jig:reviewer` names and none of the conversation. A release always gets a complete check that ran everything first, in a repo with a `check.sh`.
 
 `python3 .jig/jig.py flows` prints the same table from the data. In a private repo that exports it prints
 Release as `check → release ⇢ export → push → publish`: the publisher's export comes between the
@@ -133,7 +133,7 @@ The same nodes, roles and workflows, drawn from the data in `jig.py`.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/roles-and-flows-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="../assets/roles-and-flows-light.svg">
-  <img src="../assets/roles-and-flows-light.svg" alt="Roles: the hubnode (the owner's session) assigns, gates, merges, releases, pushes and publishes; a subnode takes one role, outside the trunk checkout; spec (tier 2, effort 2) writes specs, and merges several into one when they build one thing; investigate (2,1) finds a cause and writes the spec for what it found; work (2,3, one session, to its handoff) builds, hands off, fixes and syncs; review (2,2, always a fresh context) runs review-work, review-change and a draft's read; check (3,4) runs the complete suite, before a release too, traces a failed batch and surveys; publisher (2,2) exports a private repo's release and reads its diff; jig itself refuses steps out of order and cleans up after a merge. Workflows: Job is spec, work, review-work, handoff, gate, check, merge; Fix and Sync are work, review-change, handoff; Bug is investigate, spec, then a Job; Feedback, Draft, Batch, Wave, Release, Survey and Redocument follow, each with its starting point and controls. The tables above say the same in text.">
+  <img src="../assets/roles-and-flows-light.svg" alt="Roles: the hubnode (the owner's session) assigns, gates, merges, releases, pushes and publishes; a subnode takes one role, outside the trunk checkout; spec (tier 2, effort 2) writes specs, and merges several into one when they build one thing; investigate (2,1) finds a cause and writes the spec for what it found; work (2,3, one session, to its handoff) builds, hands off, fixes and syncs; review (2,2, always a fresh context) runs review-work, review-change and a draft's read; check (3,4) runs what a gate asks for and the complete suite on trunk, traces a failed one and surveys; publisher (2,2) exports a private repo's release and reads its diff; jig itself refuses steps out of order and cleans up after a merge. Workflows: Job is spec, work, review-work, handoff, gate, merge; Fix and Sync are work, review-change, handoff; Bug is investigate, spec, then a Job; Feedback, Draft, Batch, Wave, Release, Survey and Redocument follow, each with its starting point and controls. The tables above say the same in text.">
 </picture>
 
 ## Commands

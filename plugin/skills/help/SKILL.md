@@ -74,7 +74,7 @@ Say it to the hubnode, in your own words. It runs every `jig` command and starts
 skills from what you say:
 
 - the roles, each in a session of its own: `/jig:drafter` writes specs, `/jig:investigator`
-  finds a cause, `/jig:worker` builds, `/jig:reviewer` reviews, `/jig:checker` runs the
+  finds a cause, `/jig:worker` builds, `/jig:reviewer` reviews, `/jig:checker` runs a gate's tests and the
   complete check, `/jig:publisher` exports a private repo's release; each session checks in
   with `/jig:subnode`;
 - on "resolve staging", `/jig:stage` lands or drops each staged file; before a release,
@@ -91,7 +91,7 @@ Or just say:
 - "open a job for X": opens the job, its branch and worktree, and starts the worker.
 - "what's next?": the repo's picture and each job's next step.
 - "this is broken: …": an investigation of the cause before any fix.
-- "gate it": the gate's checkout and the complete check.
+- "gate it": the gate's checkout, the quick check and the tests the job touches.
 - "merge it": merges a gated job, on your word or a live grant's.
 - "push": pushes trunk, on your word.
 - "release": releases, on your word.

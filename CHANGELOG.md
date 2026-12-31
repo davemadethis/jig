@@ -15,6 +15,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 - jig records each test run: `jig queue --full` for the complete check, and `jig queue --part <system or test>… -- <command>` for some of the tests. The record holds the files it ran on, the exit code, the seconds, which tests passed and the cores it used, and the output is kept. A test runner says which tests passed through the file `JIG_PASSED` names (`docs/queue.md`).
 - A run of a minute or more says how many cores it held and used. `jig status` shows both for the last complete check, and `jig survey` says when the last two used about one core each.
+- `jig checked --owner "<your words>"` records you accepting a job with a test failed or not run. The gate then goes on, naming them, and a release still asks for the whole run.
 - The quick check's result is kept by the files it ran on, for every worktree, so a stop on files that already passed runs nothing.
 - **Breaking:** a repo's config says which jig it runs, as `flavor`. `jig init` writes it. In a repo set up before, add `"flavor": "jig"` to `.jig/process/config.json` by hand, in one trunk commit. Until then `jig repos add` refuses the repo, `jig repos` marks it, and `jig update` and `jig survey` name the key. Nothing else stops.
 - `jig repos` prints each repo's flavor, and reads a repo that runs `cjig` or `fjig` too. `docs/interoperability.md` says which three folders every flavor keeps and what another repo may read in each. `jig survey` lists a missing one.
@@ -29,6 +30,12 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Changed
 
+- **Breaking:** a job's gate no longer runs the complete suite. `jig gate <job>` asks for the quick check and the tests the job touches: those of the systems it changes, of the systems that depend on them, and each test file that imports a changed file. `jig mark <job> gated` reads the runs `jig queue` recorded. The complete suite runs on trunk, once for every merge since the last, and `jig next` says when. `jig mark --batch` and the `Check: batch` line are gone: take them out of the repo's own text.
+- **Breaking:** `jig release` always asks for a complete check that ran everything on trunk's tip. `--force`, on your word, releases without one, and the release commit says so.
+- After a failure, a fix or a sync, only the tests that failed or that the new code touches run again. A complete check after a failed one carries over what still counts, and `jig queue --full --again` runs everything. The test runner has to say which tests passed (`docs/queue.md`); one that doesn't reruns them all.
+- A check that skipped an optional step holds up only a release. The gate, the merge and trunk's check go on and say what was skipped.
+- `jig queue --full` runs only in the checkout `jig checkout check` makes, never in a gate's.
+- A change to jig's own records, or to pages and pictures under `docs/`, spends no check but the quick one, unless a system lists the page among its tests.
 - **Breaking:** `jig queue --full` takes no command and runs `check.sh --full` itself, in a gate's checkout or the one `jig checkout check` makes, and `jig checked` takes no `--tier`, `--effort` or `--seconds`: it reads the run jig saved. Each repo with a `check.sh` owes one complete run after updating, since a check recorded before isn't read. Take the old forms out of the repo's own text.
 - **Breaking:** a repo is found by its listed name, else by an alias, spelled exactly. Another case, other punctuation, or the name a repo's own config gives it finds nothing, and the refusal lists the names. Give a repo that other name as an alias (`jig repos alias <repo> <alias>`), which may now differ from its listed name only in case.
 - A repo that runs `cjig` or `fjig` counts in its family, so the commit hook and the push let its family's repos name it. The family lines of `jig repos` and `jig status` list it. A head on another flavor gives its family a name, makes its members paras when it is docs-only, and is the one a member's `data.schema` is compared with. A cited repo of another flavor is read on the trunk its config names.

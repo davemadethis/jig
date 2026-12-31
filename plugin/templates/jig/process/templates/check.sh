@@ -6,16 +6,16 @@
 #                     the stop hook that calls it times out (300s by default). Lint,
 #                     type-check, unit tests, doc checks.
 #   check.sh --full   the quick part, then the complete part: the full suite, slow and
-#                     end-to-end tests. Only the check step runs it, as `jig queue --full`: once
-#                     per gate, in the checkout `jig gate` prints, or once on trunk after a batch
-#                     of merges.
+#                     end-to-end tests. Only the check step runs it, as `jig queue --full`: once on
+#                     trunk for the merges since the last. A job's gate runs the quick part and
+#                     the tests the job touches.
 set -u
 
 fail() { echo "check: $1" >&2; exit 2; }
 # A step names the tool it runs, so a missing one fails the check instead of passing it by.
 #   need <tool> "<how to install it>"
 #   if need --optional "<step>: <reason>" <tool> "<how to install it>"; then <the step> || fail "<step> failed"; fi
-# The second may be skipped: jig then records the run as not complete, with the step and reason.
+# The second may be skipped: jig records the step and reason, and only a release refuses such a run.
 need() {
   local step=
   if [ "$1" = --optional ]; then step=$2; shift 2; fi

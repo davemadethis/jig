@@ -43,7 +43,10 @@ The tree is two levels deep unless the owner approves a deeper one in `deep_subs
   `tests/test_*.py`, not `tests/*.py`. A listed file that isn't code (a page, a fixture) is what a
   test reads, never a test to run. A test asserting a whole system's facts (a schema, a table's
   columns, a route table) is listed here, so a change to the system runs it.
-- `depends`: the systems whose change can break this one, by name.
+  A page a test reads is listed here too, so a change to it runs these tests, and a system that lists
+  only pages names no tests.
+- `depends`: the systems whose change can break this one, by name. Tests that import a changed file
+  run whatever this says. Write it where a tie shows in no import jig reads (What imports don't show).
 - `subsystems`: the same shape, one level down.
 - `frozen`: `true`, or no key: the code of the system and its subsystems changes only on the
   owner's waiver (`rules-jobs.md`, R9). Taking the key out, on the owner's word, unfreezes it.
@@ -65,12 +68,25 @@ system without `page`, `code` and `tests`, and a page two systems claim.
   it depends on and what depends on it, or the systems claiming a path.
 - `jig reading-list <files>` prints the systems those files belong to, with their pages and
   tests, then the pages to read first.
-- `jig next` names the tests a job's change runs while it is built: the changed systems'
-  tests first, then those of the systems that depend on them. A change to a subsystem changes
-  its system too, and a change across every system runs every system's tests. The complete suite
-  is the gate's (`rules-workflow.md`, Two levels of check).
+- `jig next` and `jig gate` name the tests a job's change touches and has no pass for: the changed
+  systems' tests first, then those of the systems that depend on them, then each test file that
+  imports a changed file. A change to a subsystem changes its system too. The complete suite is
+  trunk's (`rules-workflow.md`, Two levels of check).
 - The handoff's fold-in asks each page whose system's code the change touched
   (`rules-handoff.md`).
+
+## What imports don't show
+
+jig reads the imports of the test files alone: Python's, a relative path in JavaScript and TypeScript,
+and a quoted include in C. A test counts as importing each `conftest.py` above it. An import jig can't
+read adds nothing and stops nothing. So write `depends`, or list the test in the system it guards, where
+a test leans on code by any of these:
+
+- a shortened path a build tool resolves (`@/x`);
+- a name loaded while the program runs;
+- a program the test starts;
+- a C source file behind the header the test includes;
+- a language jig doesn't read.
 
 ## What the map leaves out
 

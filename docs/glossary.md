@@ -41,7 +41,7 @@ change. A job isn't a task list or a ticket. It opens on the board and closes wh
 
 ### Batch
 
-Two or more gated jobs merged together, with one complete check on trunk afterward. A failure
+The jobs merged since trunk's last complete check, which one check then covers. A failure
 is traced to the merge that caused it. A batch isn't a release.
 
 ### Board
@@ -53,8 +53,8 @@ nobody ticks anything on it.
 ### Gate
 
 The hubnode's check that a handoff can merge. It confirms the note and the review, then sets up
-a scratch checkout of that commit with trunk merged in, where the complete check runs. A gate
-isn't the merge itself.
+a scratch checkout of that commit with trunk merged in, where the job's own tests run. A gate
+isn't the merge itself, nor the complete check, which is trunk's.
 
 ### Handoff
 

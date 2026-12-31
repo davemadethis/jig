@@ -35,7 +35,8 @@ its parent didn't wait for. On Windows nothing is printed, since the system repo
 Two forms save what happened:
 
 - `queue --full` runs the repo's `check.sh --full`, the complete check. It takes no command, and runs only
-  in a [gate](reviews.md#gate)'s checkout or a check's.
+  in the checkout `jig checkout check` makes. After a check that failed it starts from what still counts;
+  `--again` runs everything.
 - `queue --part <name>… -- <command>` runs the tests of the systems or test files you name, with your
   command.
 
@@ -43,7 +44,7 @@ Each adds a line to `.git/jig/checks.log` when it starts and one when it ends: t
 the seconds, the tests, those that passed, the cores, and the exact files it ran on. A run with no second
 line was stopped, and didn't pass. The output and the list of passed tests stay in `.git/jig/checks/`.
 
-`jig checked` reads the newest complete run on HEAD's files and records how it went. It believes the record
+`jig checked` reads the newest run on HEAD's files, a complete one first, and records how it went. It believes the record
 and nothing else, so there is nothing to type in.
 
 ### The quick check
@@ -53,9 +54,10 @@ and nothing else, so there is nothing to type in.
 
 ### Saying which tests passed
 
-A run names a file in `JIG_PASSED`. A test runner that uses it leaves out each test the file holds, and adds
-each test as it passes, by its path from the root or its entry in the system's `tests`. Without that, jig
-knows only that all of them passed or that some didn't.
+A run names a file in `JIG_PASSED`, which starts with the tests whose [pass still counts](reviews.md#what-a-gate-asks-for).
+A test runner that uses it leaves out each test the file holds, and adds each test as it passes, by its path
+from the root or its entry in the system's `tests`. Without that, jig knows only that all of them passed or
+that some didn't, and one failure costs a rerun of everything.
 
 In a shell loop:
 
@@ -111,7 +113,9 @@ def pytest_runtest_logreport(report):
     if report.when == "teardown":
         ran.setdefault(f, set()).add(report.nodeid)
 
-def pytest_sessionfinish(session):
+def pytest_sessionfinish(session, exitstatus):
+    if DONE and exitstatus == 5:   # nothing collected: every file passed already
+        session.exitstatus = 0
     if PASSED and not hasattr(session.config, "workerinput"):
         with open(PASSED, "a") as out:
             out.writelines(f"{f}\n" for f in sorted(ran) if f not in bad and ran[f] == want.get(f))
