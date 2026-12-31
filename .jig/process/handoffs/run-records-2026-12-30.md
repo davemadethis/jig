@@ -29,7 +29,7 @@ Two readings: a run whose files changed while it ran passes no test at all, sinc
 - Cores held and used, in the run's last line, `jig status` and `jig survey`: the `cores:`, `status:` and `survey:` cases of the same run.
 - `docs/queue.md`'s shell loop, side-by-side loop and pytest example were each run by hand on a passing and a failing test, pytest with and without `-n2`: only the passing file was named, and a named file was left out.
 - Quick check: `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` at 0f7a4fe8: exit 0.
-- Sections run: queue, check_levels at 0f7a4fe8; decide, firmware, merge_after_sync, next, no_check, report_fixes, worktrees, release, survey, help, modules, worktree_setup, cheaper_rounds, utf8, git_env before the review's fixes: no FAIL. The complete suite was not run.
+- Sections run: queue, check_levels, workflow, role_line, rules, boundary, removals, slash_names, versioning, merge_derived, python with 0f7a4fe8's code; decide, firmware, merge_after_sync, next, no_check, report_fixes, worktrees, release, survey, help, modules, worktree_setup, cheaper_rounds, utf8, git_env before the review's fixes: no FAIL. The complete suite was not run.
 - systems: one FAIL, `systems: next names a job's tests: its changed systems' first…`. Trunk fails it too, run on an export of trunk: the fixture has no `check.sh`, and the case still expects `the complete suite is the gate's`. This job left it; trunk's next complete check fails until it is fixed.
 - No gate was timed. By the map, a gate for one system would run, of 91 sections: base 91, board 83, family 70, reviews 30, jobs 16, queue about 15, release 6; `commands`' 4 are always in, since the built `jig.py` changes.
 
