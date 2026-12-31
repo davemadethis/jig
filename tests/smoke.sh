@@ -8389,7 +8389,7 @@ out=$($UP 2>&1); expect_pass sh -c "echo \"\$0\" | sed -n '/^Removed:/,/^\$/p' |
 msg="update: --apply removes the unfilled template, and says there is no check"
 out=$($UP --apply 2>&1); expect_pass sh -c "test ! -e $C && echo \"\$0\" | grep -q 'no check: this repo has none. Commit on trunk'" "$out"
 git reset -q --hard
-msg="update: each template jig ships or shipped is unfilled as it is or with comments added; one other line, an uncommented example, another language or a link is the repo's"
+msg="update: the template, and each older one a repo still holds, is unfilled as it is or with comments added; one other line, an uncommented example, another language or a link is the repo's"
 cat > "$T/unfilled.py" <<'PY'
 import re, sys
 from pathlib import Path
@@ -8402,7 +8402,7 @@ def judged(text):
     f.write_text(text, encoding="utf-8")
     return jig.unfilled_check(root, here)
 shipped = [here / "process/templates/check.sh", *sorted(Path(sys.argv[2]).glob("*.sh"))]
-assert len(shipped) == 4
+assert len(shipped) == 3
 for t in (p.read_text(encoding="utf-8") for p in shipped):
     assert judged(t) and judged(t + "\n# our own note, and nothing to run\n")
     filled = re.sub(r"(?m)^# (.*cargo test)", r"\1", t)

@@ -20329,14 +20329,6 @@ def write_templates(root: Path) -> None:
             (root / dest).write_bytes(blob_of(src))
 
 
-# Every line but comments that the templates jig shipped as a repo's check.sh held, none of which
-# checks anything. The template here now adds its own; a line in neither is the repo's.
-SHIPPED_CHECK = frozenset(("#!/usr/bin/env bash", "set -u", 'fail() { echo "check: $1" >&2; exit 2; }', "exit 0",
-    'full=0; [ "${1:-}" = "--full" ] && full=1', 'echo "check: quick"', 'echo "check: full"',
-    'if [ "$full" = 1 ]; then', ":", "fi",
-    "jobs=${JIG_QUEUE_WIDTH:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}"))
-
-
 def script_lines(text: str) -> set[str]:
     """TEXT's lines but blank ones and comments. A `#!` line isn't a comment: it can name a command."""
     return {l.strip() for l in text.splitlines() if l.strip() and (l.startswith("#!") or not l.lstrip().startswith("#"))}
@@ -20345,9 +20337,10 @@ def script_lines(text: str) -> set[str]:
 def unfilled_check(root: Path, here: Path) -> bool:
     """Whether the repo's check.sh is a template nobody filled in: no line of its own, so it
     checks nothing. A link is the repo's doing, whatever it points at."""
+    # The template here holds every line but comments that an earlier one did.
     f, template = root / CHECK, here / "process" / "templates" / "check.sh"
-    return f.is_file() and not f.is_symlink() and script_lines(read_text(f, errors="replace")) <= (
-        SHIPPED_CHECK | (script_lines(read_text(template)) if template.is_file() else set()))
+    return f.is_file() and not f.is_symlink() and (
+        script_lines(read_text(f, errors="replace")) <= script_lines(read_text(template)))
 
 
 def cmd_update(root: Path, args) -> int:
