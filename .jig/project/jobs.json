@@ -1,7 +1,7 @@
 {
   "cross-flavor-interop": {
     "spec": ".jig/project/specs/cross-flavor-interop.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -55,7 +55,8 @@
       "plugin/skills/relay/SKILL.md",
       "src/jig/decisions/touches.py"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   },
   "empty-check": {
     "spec": ".jig/project/specs/empty-check.md",
