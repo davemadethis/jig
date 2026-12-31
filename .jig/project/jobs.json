@@ -52,7 +52,10 @@
       "docs/board.md",
       "src/jig/privacy/search.py",
       "plugin/skills/relay/SKILL.md",
-      "src/jig/decisions/touches.py"
+      "src/jig/decisions/touches.py",
+      "plugin/templates/jig/process/rules/rules-roadmap.md",
+      "src/jig/cites/cites.py",
+      "src/jig/staging/items.py"
     ],
     "reserved": {}
   },
