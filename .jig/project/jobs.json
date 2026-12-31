@@ -60,7 +60,7 @@
   },
   "empty-check": {
     "spec": ".jig/project/specs/empty-check.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
