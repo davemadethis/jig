@@ -29,7 +29,8 @@ and lists the registered names. It never takes a near match for the one meant.
 ## Dotfolder
 
 A repo's flavor is found by looking at its path, read-only, for `.jig`, `.cjig` and `.fjig`. The one
-that holds `process/config.json` is the repo's dotfolder. Two or more are refused, naming them. With
+that holds `process/config.json` is the repo's dotfolder. Two or more are refused, naming them, but the
+repo stays in the family their configs name when they agree on it. With
 none, the path is no flavor's repo: it is skipped, and that is not a failure. This look is the only
 way a dotfolder is found.
 

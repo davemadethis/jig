@@ -22,9 +22,9 @@ Rests on: none
 - [seen] Main's `jig.py` has none of the three blocking findings. They came from fixing three findings part 1 had deferred. It has its own faults: its answer moves with what is checked out (M6, D2, T2 to T5), and a `trunk` that isn't text stops it (W1).
 - [seen] `newest_copy` runs `git merge-base` without `cwd_env`. Git sets `GIT_DIR` in the hook of a commit made in a linked worktree, so there the call asks the committing repo, and an old copy is read as the trunk (K1). Every job commits from a linked worktree.
 - [seen] D7 and T2 look the same to jig: `main` says one thing, the branch checked out calls itself the trunk and says another, and the origin's default isn't known. One is a repo that moved to `dev`, the other a branch trying something out.
-- [seen] The states below were run in throwaway repos on four `jig.py` files: main's, the branch's (2542f059), the proposal the job's worker left, and one built to this spec. 26 of them were run again as real commits through the hooks, on all four, and answered the same.
-- [seen] 2,000 random states, 1,970 of which main's `jig.py` can answer (the others are W1). With the repo outside the family, a name some branch's config gives was let through in 245 states by main's, 187 by the branch's, 176 by the proposal and 0 by this spec. A name main's refuses passed in 129, 138 and 94. In all 94 the repo counts as this family, or the name is the family's own. A family main's gives was lost in 10, 24 and 147, and 120 of the 147 have a config naming a trunk that isn't here (W3).
-- [seen] Over 6 repos, five with 62 branches and copies holding four different configs, the search makes 18 git calls on main's `jig.py`, 51 on 2542f059's and 49 built to this spec. Over 20 such repos it takes 0.8, 2.6 and 3.0 seconds.
+- [seen] The states below were run in throwaway repos on four `jig.py` files: the one this job's branch started from ("main's"), the branch's (2542f059), the proposal the job's worker left, and one built to this spec. 29 of them were run again as real commits through the hooks, on all four, and answered the same.
+- [seen] 2,000 random states, 1,970 of which main's `jig.py` can answer (the others are W1). With the repo outside the family, a name some branch's config gives was let through in 245 states by main's, 187 by the branch's, 176 by the proposal and 0 by this spec. A name main's refuses passed in 129, 138 and 235. In all 235 the repo counts as this family, or the name is the family's own. A family main's gives was lost in 10, 24 and 34, and in all 34 the configs left over name different families.
+- [seen] Over 6 repos, five with 62 branches and copies holding four different configs, the search makes 18 git calls on main's `jig.py`, 51 on 2542f059's and 49 built to this spec. Over 20 such repos it takes 0.7, 2.3 and 2.8 seconds.
 - [assumed] No listed repo depends on being in no family while an older branch is out. A risk, not a base for the fix.
 
 ## One layer up
@@ -40,12 +40,12 @@ What a listed repo's old branches say never costs it its family, and never lets 
 
 ## The rule
 1. **One read.** Every flavor's config on every local branch and on every copy the origin has, whatever is checked out.
-2. **The names** are all of them. For each listed repo outside this family, the search refuses every `name` and `family` any of those configs gives.
+2. **The names** are all of them. For each listed repo outside this family, the search refuses every `name` and `family` any of those configs gives. For one inside it, every `family` but this family's own.
 3. **The family** is what the trunk's config says:
    - The trunk may be the origin's default branch, the branch a checked-out config names, or `main` (`master` where `main` has no config). Each is read at its newest copy.
    - A branch whose config names another branch that is here leaves it to that one, which is read the same way.
    - A branch the origin's default contains is out of date. So is a `master` that `main` contains.
-   - What is left must hold one flavor's config each, name a trunk that is here, and name one head and one family. If not, the repo is in no family, and `jig repos` says why.
+   - Every config left must name the same head and the same family. If not, the repo is in no family, and `jig repos` says why. Two flavors' configs on one branch, or a config naming a trunk that isn't here, change nothing by themselves.
 4. Every git call about another repo passes `cwd_env`.
 
 ## The states
@@ -69,7 +69,7 @@ M: the trunk is `main`. D: it is `dev`. T: a branch only calls itself the trunk.
 | M12 | `master`: jig, master, H; `main`, `origin/main`: jig, main, nothing | none | `main` | out | out | out | out |
 | M13 | `main`: jig, main, H; `origin/main`: jig, main, nothing | main | `main` | in | out | out | out |
 | M14 | `main`: jig, main, family A; `origin/main`: jig, main, family B | main | `main` | out, A | out, B **less** | out, B **less** | out, A B |
-| M15 | `topic`: jig, main, family A; `main`: jig, main, H | none | `main` | in | in | in | in |
+| M15 | `topic`: jig, main, family A; `main`: jig, main, H | none | `main` | in | in | in | in, A |
 | M16 | `topic`: jig, main, family A; `main`: jig, main, nothing | none | `main` | out | out | out | out, A |
 | D1 | `origin/main`: jig, main, H; `origin/dev`, `dev`: cjig, dev, H | dev | `dev` | in | out | in | in |
 | D2 | `main`, `origin/main`: jig, main, H; `origin/dev`, `dev`: cjig, dev, H | dev | `dev` | out | out | in **less** | in **less** |
@@ -85,7 +85,7 @@ M: the trunk is `main`. D: it is `dev`. T: a branch only calls itself the trunk.
 | D12 | `origin/main`: jig, main, H; `origin/dev`, `dev`: cjig, dev, family B | dev | no config | out, B | in **less** | out, B | out, B |
 | D13 | `origin/main`: jig, main, family A; `origin/dev`, `dev`: jig, dev, family B | dev | no config | out, B | out, A **less** | out, A B | out, A B |
 | D14 | `main`, `origin/main`: jig, main, family A; `origin/dev`, `dev`: jig, dev, family B | dev | `main` | out, A | out, A | out, A | out, A B |
-| D15 | `main`, `origin/main`: jig, main, family A; `origin/dev`, `dev`: cjig, dev, H | dev | `dev` | out, A | out, A | out, A | in **less** |
+| D15 | `main`, `origin/main`: jig, main, family A; `origin/dev`, `dev`: cjig, dev, H | dev | `dev` | out, A | out, A | out, A | in, A **less** |
 | D16 | `main`: jig, main, nothing; `origin/dev`, `dev`: jig, dev, H | dev | `main` | out | out | out | in **less** |
 | T1 | `main`: jig, main, family A; `next`: fjig, next, H | none | `next` | out, A | out, A | out, A | out, A |
 | T2 | `main`: jig, main, family A; `next`: jig, next, H | none | `next` | in | in | in | out, A |
@@ -94,20 +94,20 @@ M: the trunk is `main`. D: it is `dev`. T: a branch only calls itself the trunk.
 | T5 | `main`, `origin/main`: jig, main, family A; `next`: jig, next, H | main | `next` | in | in | in | out, A |
 | T6 | `main`: jig, main, H; `next`: fjig, next, nothing | none | `main` | in | in | in | in |
 | T8 | `main`, `origin/main`: jig, main, nothing; `next`: fjig, next, H | main | `next` | out | out | out | out |
-| F1 | `main`: jig, main, H + cjig, main, H | none | `main` | out | out | in **less** | out |
+| F1 | `main`: jig, main, H + cjig, main, H | none | `main` | out | out | in **less** | in **less** |
 | W1 | `main`: jig, ["main"], H | none | `main` | TypeError | in | in | in |
-| W2 | `main`: jig, gone, H | none | `main` | out | out | out | out |
-| W3 | `main`: jig, gone, H | none | no config | in | in | in | out |
-| W5 | `master`, `origin/master`: cjig, main, H | master | `master` | out | in **less** | in **less** | out |
+| W2 | `main`: jig, gone, H | none | `main` | out | out | out | in **less** |
+| W3 | `main`: jig, gone, H | none | no config | in | in | in | in |
+| W5 | `master`, `origin/master`: cjig, main, H | master | `master` | out | in **less** | in **less** | in **less** |
 | H1 | `master`: jig, master, family F; `main`, `origin/main`: cjig, main, family F | none | `main` | named | named | unnamed | named |
 | H2 | `old`: jig, main, family F; `main`: cjig, main, family F | none | `old` | unnamed | named **less** | named **less** | named **less** |
 | H3 | `main`, `origin/main`: jig, main, family F; `origin/dev`, `dev`: cjig, dev, family F | dev | `dev` | unnamed | unnamed | unnamed | named **less** |
 | K1 | `main`: jig, main, H; `origin/main`: jig, main, nothing | main | `main` | in | in | in | out |
 | K3 | `master`: jig, master, nothing; `main`, `origin/main`: cjig, main, H | none | `main` | in | in | out | in |
 
-- **The proposal** (every config on the candidate branches must name one head) breaks at M9, M10, M11 and K3: a repo that joined the family after an old branch was cut and then moved flavor drops out, which is the finding of rounds 1 and 2 again. At H1 the head's move takes the family's name from its own members. At F1 it takes in two flavors on one trunk, which `docs/interoperability.md` refuses.
+- **The proposal** (every config on the candidate branches must name one head) breaks at M9, M10, M11 and K3: a repo that joined the family after an old branch was cut and then moved flavor drops out, which is the finding of rounds 1 and 2 again. At H1 the head's move takes the family's name from its own members.
 - **It refuses less than main's `jig.py`** at M6, M14, D2, D4, D5, F1, W5 and H2.
-- **This spec refuses less** at M6, D2, D4, D5, D8, D15, D16, H2 and H3: the open decision below. It refuses more at M13, M14, M16, D7, D10, D11, D13, D14, T2 to T5, W3 and K1.
+- **This spec refuses less** at M6, D2, D4, D5, D8, D15, D16, F1, W2, W5, H2 and H3, on the owner's ruling (Decisions). It refuses more at M13, M14, M15, M16, D7, D10, D11, D13, D14, T2 to T5 and K1.
 
 ## Done when
 - [ ] No list answers both questions: `trunk_configs` is gone, and `rg "trunk_configs" src docs` finds nothing. Source: Why 1.
@@ -115,8 +115,8 @@ M: the trunk is `main`. D: it is `dev`. T: a branch only calls itself the trunk.
 - [ ] The symptom is gone: the cases of rounds 1 and 2 pass the moved repo's name, and round 3's refuse the name and the family name, in one run of the `privacy` section. Source: the three reviews' findings.
 - [ ] K1 is a smoke case that commits from a linked worktree, and it fails when `cwd_env` is taken out of the `merge-base` call. Source: Givens 3.
 - [ ] M14, M16 and D14 refuse every family name a branch gives. Source: The rule, 2.
-- [ ] `jig repos` prints one line under a listed repo whose trunk can't be told, saying which branches disagree, which holds two flavors' configs, or which names a trunk that isn't here (D7, F1, W2). It stops nothing. Source: The rule, 3.
-- [ ] The states the owner's answer settles (M6, D2, D4, D5, D8, D15, D16, H2, H3) answer as that answer says, each a smoke case. Source: the open decision.
+- [ ] `jig repos` prints one line under a listed repo whose configs left over disagree on the family, saying which branches they are on, or that one branch holds two flavors' (D7, F2), and none where they agree (F1). It stops nothing. Source: The rule, 3.
+- [ ] The states the owner's answer settles (M6, M15, D2, D4, D5, D8, D15, D16, F1, W2, W3, W5, H2, H3) answer as that answer says, each a smoke case. Source: the owner, 2026-12-31 (Decisions).
 - [ ] The search makes no more git calls than 2542f059's does over the same repos. Source: Givens, the last `[seen]`.
 - [ ] `docs/registry.md` (Entries) states the rule in place of "jig then reads both trunks … refuse every name they give". The line "Two configs on two branches." in the job's spec is replaced by one naming this spec. `CHANGELOG.md`'s line on `cjig` and `fjig` repos in a family says what a repo's disagreeing branches do. Source: both state the rule this one replaces.
 - [ ] `check.sh` passes, and the `privacy`, `repos`, `family`, `families`, `interop` and `cites` sections do. Source: `AGENTS.md`, Workflow.
@@ -139,18 +139,18 @@ M: the trunk is `main`. D: it is `dev`. T: a branch only calls itself the trunk.
 `rg -n "trunk_configs|trunk_config|newest_copy|family_names_here" src/jig` finds every reader: these files and `src/jig/family/names.py`, which takes the wider names as it is.
 
 ## Alternatives considered
-- The proposal: in a family when every config found names one head — rejected because an older branch from before a repo joined ends its family (M9 to M11) and two flavors on one trunk count as one (F1) — this reason is [seen].
+- The proposal: in a family when every config found names one head — rejected because an older branch from before a repo joined ends its family (M9 to M11) — this reason is [seen].
 - One list with a better pick of branches, as in rounds 1 to 3 — rejected because each branch added or dropped moves both answers — this reason is [seen].
 - The trunk the checked-out config names, as main's `jig.py` reads it — rejected because the answer changes with a checkout, and a branch that only calls itself the trunk is believed (T2 to T5) — this reason is [seen].
 - The origin's default branch alone — rejected because it is unknown in a clone that never asked, and can still be an older branch (M4, M10) — this reason is [seen].
 - The family written in the repos list by the owner — rejected because `docs/interoperability.md` has each repo's own config say it, and a second place can disagree with it — this reason is [seen].
 
 ## Decisions
-- `Interpreted:` **Unanswered: may a repo's name pass where main's jig refuses it today?** The owner's ruling in the job's spec makes any flavor family; it doesn't say what a repo is while an older branch of it says something else.
-  1. **Its trunk decides (recommended).** It passes when the trunk, found by The rule, names this head, whatever its older branches say. New passes: a moved repo with an older branch checked out (M6); a repo whose trunk is `dev`, with an old `main` (D2, D4, D5, D8, D16), and its older family's name with it (D15); the family's own name in its members' commits after its head moved (H2, H3). Because each refusal there comes from an older branch, and the first is a fault part 1's review found and deferred to this job.
-  2. **All branches agree.** The proposal: it passes only when every candidate branch names this head. New passes: M6, D2, D4, D5, W5, H2, and as built F1 and the older family name in M14. A repo that joined and later moved is refused wherever an old branch is left (M9 to M11), which main's jig passes today.
-  3. **No new passes.** As 1, and today's reading must agree. Every name refused today stays refused, a moved repo stays out of its family while an older branch is checked out, and the old reading stays in the code beside the new one.
-- `Interpreted:` **What jig can't tell, it refuses, and says why.** Two branches that nothing tells apart (D7, T2), and a config naming a trunk that isn't here (W2, W3, W5), leave the repo in no family. Main's jig passes D7, T2 and W3, on the word of whichever branch is out. By hand: `git remote set-head origin -a` in that repo, deleting the old branch, or correcting `trunk`.
+- The owner, 2026-12-31, on which branch decides a repo's family, asked whether to "let a repo's main branch alone decide its family" or "keep refusing those names until the old branches are gone": "repos belong to their family regardless of which jig they started with or moved to and should not be treated as an outsider or refused by name".
+- `Interpreted:` **The trunk decides.** A repo is in the family its trunk names, whatever its older branches say (M6, D2, D4, D5, D8, D15, D16, H2, H3). Rejected: all branches agreeing (the proposal), and no new passes, which keep a moved repo out over an old branch.
+- `Interpreted:` **A flavor, or what a move leaves behind, never puts a repo outside.** Where the trunk can't be told, the configs left over decide: when each names the same head and the same family, the repo is in it (F1, W2, W3, W5). A command that needs one launcher still refuses two dotfolders.
+- `Interpreted:` **A disagreement about the family does.** Where the configs left over name different heads or families, or one names a head and another none, the repo is in no family, and `jig repos` says why (D7, F2, T1 to T5, T7). By hand: `git remote set-head origin -a` in that repo, deleting the old branch, or removing the folder it doesn't run. Main's jig passes D7 and T2 to T5, on the word of whichever branch is out.
+- `Interpreted:` **Another family's name stays refused.** Where a repo is in this family and an older branch of it names a different one, that name is refused and the repo's own names pass (D15, M15). A family that renamed itself is held to the same: its former name is refused while a branch still gives it (H4).
 - `Interpreted:` **A name on any branch is refused, however old.** A name no longer in use costs a token in its place. One let through is public.
 
 ## Roles
