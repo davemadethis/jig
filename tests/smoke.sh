@@ -11653,7 +11653,7 @@ msg="privacy: jig's own trunk is found on master, or only at the origin, so a br
 a=""; out=""; qg branch -m main master && qg checkout -q -b next && qg rm -rq .jig && mkdir -p "$Q/.fjig/process" && echo '{"name": "quartz-lamp", "flavor": "fjig", "version": 1, "trunk": "next", "head": "vexaro"}' > "$Q/.fjig/process/config.json" && qg add -A && qg commit -qm next; qsee quartz-lamp
 qg update-ref refs/remotes/origin/main master; qg branch -qD master; qsee quartz-lamp; qg branch main refs/remotes/origin/main; qg checkout -q main; qg branch -qD next; qg update-ref -d refs/remotes/origin/main
 expect_pass sh -c "test $a = 11 && test \$(echo \"\$0\" | grep -c 'quartz-lamp → $QT') = 2" "$out"; [ "$fail" = 0 ] || echo "$a$out"
-# One listed repo in each state of .jig/project/specs/bug-names-and-trunk.md, asked by real commits. A line is: the state;
+# One listed repo in each state of .jig/project/specs/bug-names-and-trunk.md, and of bug-no-branch-left.md (N), asked by real commits. A line is: the state;
 # its commits in order, each <name>:<flavor>,<trunk>,<what it names> (H this family's head, A and B other families, F its own, - none; + a
 # second flavor; <parent> after <); its branches; the origin's default; the branch out (site has no config); each word, with - where it is refused.
 W="$PV/tamsin-app"; git init -q "$W"; $J repos add tamsin-app "$W" >/dev/null
@@ -11726,14 +11726,18 @@ H1|a:jig,master,F b:cjig,main,F|main=b origin/main=b master=a|-|main|tamsin-app 
 H2|a:jig,main,F b:cjig,main,F|main=b old=a|-|old|tamsin-app tamfam
 H3|a:jig,main,F b:cjig,dev,F|main=a origin/main=a origin/dev=b dev=b|dev|dev|tamsin-app tamfam
 H4|a:jig,master,A b:jig,main,F|main=b origin/main=b master=a|-|main|tamsin-app tamfam oldfam-
+N1|a:jig,main,H b:jig,dev,H|main=b dev=a|-|main|tamsin-app
+N2|a:jig,dev,H b:jig,main,H|main=a dev=b|-|dev|tamsin-app
+N3|a:jig,main,- b:jig,dev,H|main=b dev=a|-|main|tamsin-app-
 K1|a:jig,main,H b:jig,main,-|main=a origin/main=b|main|main|tamsin-app-
 K3|a:jig,master,- b:cjig,main,H|main=b origin/main=b master=a|-|main|tamsin-app
 EOF
 msg="privacy: jig repos says why a listed repo's branches or two flavors' configs put it in no family, and nothing where they agree"
 why() { python3 "$T/state.py" "$W" "$@"; $J repos | grep -A2 '^  tamsin-app ' | sed -n 's/.*in no family: //p'; }
 a=$(why "a:jig,main,- b:jig,dev,H" "main=a dev=b" - dev); b=$(why "a:jig,main,H+cjig,main,-" main=a - main); c=$(why "a:jig,main,H+cjig,main,H" main=a - main)
-r=$(echo "$a" | grep -c "dev and main don't name the same family.*git remote set-head origin -a")$(echo "$b" | grep -c "the two flavors' configs on main don't")$c
-expect_pass test "$r" = 11; [ "$fail" = 0 ] || echo "$a/$b/$c"
+d=$(why "a:jig,main,- b:jig,dev,H" "main=b dev=a" - main); e=$(why "a:jig,main,H b:jig,dev,H" "main=b dev=a" - main)
+r=$(echo "$a" | grep -c "dev and main don't name the same family.*git remote set-head origin -a")$(echo "$b" | grep -c "the two flavors' configs on main don't")$c$(echo "$d" | grep -c "dev and main don't name the same family, and none can be told to be its trunk")$e
+expect_pass test "$r" = 111; [ "$fail" = 0 ] || echo "$a/$b/$c/$d/$e"
 $J repos remove tamsin-app >/dev/null
 msg="privacy: a listed repo whose trunk is no text stops nothing: jig repos names it in one line, and the search runs"
 Q="$PV/zorvil"; cp "$Q/.jig/process/config.json" "$T/zorvil.json"; a=""; out=""

@@ -21,6 +21,7 @@ Rests on: none
 ## Givens
 - [seen] A commit on `main` changes the config's `trunk` to `dev`. Until `dev` takes it, `main` names `dev` and `dev` names `main`, so each leaves it to the other. Going back does the same.
 - [seen] Three more ways, by the reviewer: the branch named has no config; `main` and `master` are one commit, the origin's default is `master`, and the config names neither; a clone of one branch whose config names a `main` it hasn't got.
+- [seen] Of 1,970 random states, 34 lost a family main's `jig.py` gives, 30 with no reason: 22 by this fault, and 8 rightly, since the trunk's config names another family, another head or none.
 - [seen] The names need no fix: the search reads them from every branch, whatever `trunk_said` answers.
 
 ## One layer up
@@ -30,7 +31,7 @@ Rests on: none
 A correction: the test that judges the branches left judges every branch when none is.
 
 ## Intent
-A listed repo is in no family only because its configs say so, and `jig repos` then says why.
+A listed repo is in no family only because its configs say so, and where they disagree `jig repos` says why.
 
 ## The rule
 Where the rules leave no branch, every branch's config is judged, the origin's copies too. When all name the same head and the same family, the repo is in it. When they don't, it is in no family, and `jig repos` names one branch for each answer and says what to do by hand.
@@ -44,7 +45,7 @@ Where the rules leave no branch, every branch's config is judged, the origin's c
 ## Done when
 - [ ] N1 and N2 pass the repo's name and N3 refuses it, each a smoke case by a real commit. Source: The rule.
 - [ ] `jig repos` prints no reason at N1 and one at N3, naming `main` and `dev`. Source: The rule.
-- [ ] Over the 2,000 random states of `bug-names-and-trunk.md`, no name some branch gives passes with the repo outside the family, and no family is lost without a reason. Source: the owner, 2026-12-31 (that spec's Decisions).
+- [ ] Over the 2,000 random states of `bug-names-and-trunk.md`, no name some branch gives passes with the repo outside the family, and a family main's `jig.py` gives is lost only with a reason, or where the trunk's config names another or none. Source: the owner, 2026-12-31 (that spec's Decisions).
 - [ ] `bug-names-and-trunk.md` says in rule 3 what happens when no branch is left, and its Givens count the lost families as they are. Source: the review's finding.
 - [ ] `check.sh` passes, and the `privacy`, `repos`, `family`, `families` and `interop` sections do. Source: `AGENTS.md`, Workflow.
 

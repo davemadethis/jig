@@ -27,9 +27,10 @@ What a repo says to its family and to the privacy search is read from its commit
   checked-out config names, or `main` (else `master`). One whose config names another branch that is here
   leaves it to that one, and one the origin's default contains is out of date, as is a `master` that
   `main` contains.
-- **More than one left.** The repo is in the family when every config left names the same head and family. Two flavors' configs on one
+- **More than one left, or none.** The repo is in the family when every config left names the same head and family. Two flavors' configs on one
   branch, or a trunk that isn't here, change nothing by themselves. Where they differ, the repo is in no
-  family, and `jig repos` says why.
+  family, and `jig repos` says why. Where none is left, as when two branches each name the other, every
+  branch's config is held to the same test.
 
 A repo whose config can't be read or lacks a required key, or that has two flavors' dotfolders, is marked in the list
 with what to do by hand. `jig repos add` refuses it. A repo with no config is listed and added all the

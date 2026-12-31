@@ -23,7 +23,7 @@ Rests on: none
 - [seen] `newest_copy` runs `git merge-base` without `cwd_env`. Git sets `GIT_DIR` in the hook of a commit made in a linked worktree, so there the call asks the committing repo, and an old copy is read as the trunk (K1). Every job commits from a linked worktree.
 - [seen] D7 and T2 look the same to jig: `main` says one thing, the branch checked out calls itself the trunk and says another, and the origin's default isn't known. One is a repo that moved to `dev`, the other a branch trying something out.
 - [seen] The states below were run in throwaway repos on four `jig.py` files: the one this job's branch started from ("main's"), the branch's (2542f059), the proposal the job's worker left, and one built to this spec. 29 of them were run again as real commits through the hooks, on all four, and answered the same.
-- [seen] 2,000 random states, 1,970 of which main's `jig.py` can answer (the others are W1). With the repo outside the family, a name some branch's config gives was let through in 245 states by main's, 187 by the branch's, 176 by the proposal and 0 by this spec. A name main's refuses passed in 129, 138 and 235. In all 235 the repo counts as this family, or the name is the family's own. A family main's gives was lost in 10, 24 and 34, and in all 34 the configs left over name different families.
+- [seen] 2,000 random states, 1,970 of which main's `jig.py` can answer (the others are W1). With the repo outside the family, a name some branch's config gives was let through in 245 states by main's, 187 by the branch's, 176 by the proposal and 0 by this spec. A name main's refuses passed in 129, 138 and 330. In all 330 the repo counts as this family, or the name is the family's own. A family main's gives was lost in 10, 24 and 17: in 9 the configs judged name different families, which `jig repos` says, and in 8 the trunk's config names another family, another head or none. The figures for this spec are with `bug-no-branch-left.md` built. Without it 34 were lost, 22 of them only because no branch was left: 17 of those are in the family again, and 5 now have their reason.
 - [seen] Over 6 repos, five with 62 branches and copies holding four different configs, the search makes 18 git calls on main's `jig.py`, 51 on 2542f059's and 49 built to this spec. Over 20 such repos it takes 0.7, 2.3 and 2.8 seconds.
 - [assumed] No listed repo depends on being in no family while an older branch is out. A risk, not a base for the fix.
 
@@ -46,6 +46,7 @@ What a listed repo's old branches say never costs it its family, and never lets 
    - A branch whose config names another branch that is here leaves it to that one, which is read the same way.
    - A branch the origin's default contains is out of date. So is a `master` that `main` contains.
    - Every config left must name the same head and the same family. If not, the repo is in no family, and `jig repos` says why. Two flavors' configs on one branch, or a config naming a trunk that isn't here, change nothing by themselves.
+   - Where no branch is left, as when two each name the other, every branch's config is held to that same test (`bug-no-branch-left.md`).
 4. Every git call about another repo passes `cwd_env`.
 
 ## The states

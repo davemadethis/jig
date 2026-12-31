@@ -2042,7 +2042,8 @@ def trunk_said(loc: Path) -> tuple[dict, str]:
     names another that is here leaves it to that one. A branch the origin's default contains is out of
     date, and so is a `master` that `main` contains: a rename leaves one. Every config left must name
     one head and one family, since nothing says which of them is the trunk's; a second flavor's, or a
-    trunk that isn't here, changes nothing by itself."""
+    trunk that isn't here, changes nothing by itself. Where no branch is left (two that each name the
+    other), every branch's config is held to that same test."""
     at, ref = branch_configs(loc), functools.cache(lambda b: newest_copy(loc, b))
     origin = git("symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD", cwd=str(loc)).removeprefix("origin/")
     out = [trunk_of(config_of(read_text(p, errors="replace"))) for f in FLAVORS if (p := loc / f".{f}/process/config.json").is_file()]
@@ -2052,9 +2053,17 @@ def trunk_said(loc: Path) -> tuple[dict, str]:
     said = {b: confs for b in names if (confs := at.get(ref(b))) and not all(t != b and ref(t) in at for t in map(trunk_of, confs))}
     old = lambda b: any(k in said and k != b and contains(loc, ref(k), ref(b)) for k in (origin, *(["main"] if b == "master" else [])))
     live = {b: confs for b, confs in said.items() if not old(b)}
+    says = lambda confs: {(entry_of(k.head) or k.head, k.family.casefold()) for k in map(links_of, confs)}
+    lost, heard = not live, set()
+    for r in dict.fromkeys([*map(ref, names), *at]) if lost else ():     # one branch for each answer: a repo can have a hundred
+        if says(at.get(r, [])) - heard:
+            heard |= says(at[r])
+            live[r.removeprefix("refs/heads/").removeprefix("refs/remotes/")] = at[r]
     left = [c for confs in live.values() for c in confs]
-    if len({(entry_of(k.head) or k.head, k.family.casefold()) for k in map(links_of, left)}) > 1:
-        return {}, (f"{' and '.join(live)} don't name the same family, and nothing says which is its trunk: there, run "
+    if len(says(left)) > 1:
+        return {}, (f"{' and '.join(live)} don't name the same family, and none can be told to be its trunk: there, "
+                    "commit a config on the trunk whose `trunk` names that branch" if lost and len(live) > 1 else
+                    f"{' and '.join(live)} don't name the same family, and nothing says which is its trunk: there, run "
                     "`git remote set-head origin -a`, or delete the branch that is out of date" if len(live) > 1 else
                     f"the two flavors' configs on {next(iter(live))} don't name the same family: remove the folder of the one it doesn't run")
     return (left or [{}])[0], ""
