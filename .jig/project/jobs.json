@@ -61,7 +61,7 @@
   },
   "run-records": {
     "spec": ".jig/project/specs/check-records.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
