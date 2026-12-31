@@ -215,7 +215,7 @@ counted as waiting.
 
 Fixed, whatever the config says: the owner's word before a merge, a push, a publish and a
 release, which a live grant's holder may give for a merge only (A grant, below); a
-fresh context for every review; a complete check before a release. Everything else (a role's
+fresh context for every review; a complete check before a release, in a repo with a `check.sh`. Everything else (a role's
 tier or effort) you may propose to change, with a reason (`/jig:decide`), and apply only on the owner's yes:
 a `roles` entry in `.jig/process/config.json`, with that reason, on trunk. On a no, keep the defaults.
 The commit hook refuses an entry without a reason, and any that weakens a fixed rule.
@@ -303,7 +303,7 @@ this machine through `jig queue`, with the last complete check's time from `jig 
 2. `jig gate` sets up a detached scratch checkout of the commit the note names, with trunk
    merged in as `jig sync` would, and prints the complete check to run there and the
    `jig checked` that records it. Start the checker there from `/jig:checker`'s brief; you
-   read its report. `jig gate` warns when the review ran weaker than the spec's `## Roles`:
+   read its report. Where it prints `no check: this repo has none`, start no checker. `jig gate` warns when the review ran weaker than the spec's `## Roles`:
    say so to the owner before the merge.
    A refusal naming pairs the note doesn't answer goes back to the worker's session as: add each
    line to the note's fold-in, ticked and answered, and commit the note alone. No sync, no new
@@ -369,7 +369,8 @@ merge commit. A step the repo repeats after every merge that writes files goes i
 
 Several handoffs waiting at once can share one complete check (`jig flows`, Batch). Gate each
 (`jig gate`, read the note) but start no checker's session; `jig mark <name> gated --batch`. Merge
-them in sequence, `jig sync` in the next one's worktree between merges. Then one checker's session,
+them in sequence, `jig sync` in the next one's worktree between merges. Then, unless the repo has no
+`check.sh`, one checker's session,
 from `/jig:checker`'s brief, in the checkout of trunk's tip `jig checkout check` makes, before a
 push or a release: `jig release` refuses until it has run. `jig checked` there records it and
 removes the checkout. A failure is traced to its merge by the checker there (`--trace` removes

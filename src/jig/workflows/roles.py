@@ -86,7 +86,7 @@ FLOWS = {
 # and applies only on the owner's yes.
 FIXED_RULES = [f"{MERGE_WORD} before merge, the owner's alone before push, release and publish",
                "a fresh context for every review",
-               "a complete check before a release"]
+               "a complete check before a release, in a repo with a check.sh"]
 # A worker's blocking reviews (strikes), its first review-work counted, before Bug runs and the
 # next review is refused: the owner counts failures, not the fix rounds between them.
 STRIKES = 3

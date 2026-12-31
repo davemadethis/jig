@@ -25,6 +25,7 @@ from jig.reviews.sync import changed_since, merge_trunk
 from jig.reviews.handoff import handoff_notes
 from jig.reviews.checkouts import (
     abandon_gate_merge, gate_scratch, remove_checkout, remove_gate_scratch)
+from jig.reviews.checks import check_removed
 from jig.reviews.steps import last_review, read_blocking
 
 
@@ -138,6 +139,9 @@ def cmd_gate(root: Path, args) -> int:
             return 1
     m = re.search(r"^Commit: (\w+)", body, re.M)
     commit = m.group(1) if m else branch
+    if job is not None and (removed := check_removed(trunk, name, commit)):
+        print(removed, file=sys.stderr)
+        return 1
     unpaged = board_refusals(board.data, trunk, commit)
     if unpaged:
         for u in unpaged:

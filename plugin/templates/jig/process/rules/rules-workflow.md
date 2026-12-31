@@ -88,12 +88,13 @@ read is refused outright: its publics are written only by the export (`rules-exp
 after it, one trunk commit rewrites each note's `Commit:`, full or short, to its new hash, read from
 `git filter-repo`'s commit map (`.git/filter-repo/commit-map`). The hook passes it as it is. A
 record's `idea NN (<commit>)` and a documents-map entry's `commit` stay as they are: jig reads
-each only when it is added. A complete check is recorded on the rewritten trunk before the next
+each only when it is added. In a repo with a `check.sh`, a complete check is recorded on the rewritten trunk before the next
 release.
 
 **Fixed, whatever the config says:** the owner's word before merge, push, publish and release;
 a live grant's holder may give it for merge, never for push, release or publish; no config key
-widens a grant; a fresh context for every review; a complete check before a release. The commit
+widens a grant; a fresh context for every review; a complete check before a release, in a repo with a
+`check.sh`. The commit
 hook refuses any key that weakens a fixed rule.
 
 **Grant.** The owner lends their word to one node only by typing `/jig:grant` with one bound:
@@ -260,7 +261,8 @@ it refuses and writes nothing.
 `.jig/process/scripts/check.sh` is the repo's own, written from `.jig/process/templates/check.sh`
 once there is a command to run. A repo with nothing to check has none: jig starts no check there,
 asks for none, refuses nothing for the lack of one and records nothing as passed, and the gate,
-`jig status` and the release say `no check: this repo has none`.
+`jig status` and the release say `no check: this repo has none`. Whether it has one is read on
+trunk: the gate refuses a job that removes it, since the owner decides that a repo has no check.
 
 It has two levels. With no argument it runs the quick part: what runs
 on every stop and while working (lint, type-check, unit tests). With `--full` it runs the
@@ -270,7 +272,7 @@ reruns no check the builder's report shows for the same commit. Only the checker
 `--full`.
 
 A step whose tool is missing fails the check, saying how to install it: the template's `need` does
-that. A step the repo marks optional, `need --optional "<step>: <reason>"`, may be skipped, and
+that. A step the repo marks optional, `if need --optional "<step>: <reason>" …`, may be skipped, and
 writes its step and reason to the file `jig queue --full` names in `JIG_SKIPPED`. `jig checked`
 reads that file from the newest finished `jig queue --full` run in the checkout, and its record
 says what was not run. Such a run is not a complete check: `jig mark <job> gated` refuses it, a

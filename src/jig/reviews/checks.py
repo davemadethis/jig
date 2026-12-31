@@ -8,7 +8,7 @@ from datetime import date
 from pathlib import Path
 
 from jig.base.paths import CHECK, NO_CHECK, skipped_file
-from jig.base.git import die, git, main_root
+from jig.base.git import die, exists_at, git, main_root
 from jig.base.files import read_text
 from jig.board.board import Board
 from jig.workflows.roles import role_settings
@@ -39,6 +39,16 @@ def checked_records() -> list[dict]:
 def complete_records() -> list[dict]:
     """The recorded runs that ran every step, oldest first: what a gate or a release takes."""
     return [r for r in checked_records() if not r["not_run"]]
+
+
+def check_removed(trunk: str, name: str, rev: str) -> str:
+    """Why REV, job NAME's, can't be gated: it deletes the check TRUNK has, which would skip it.
+    A repo with nothing to check has none on trunk, so the owner's removal is made there."""
+    if not exists_at(trunk, CHECK) or not git("diff", "--name-only", "--no-renames", "--diff-filter=D",
+                                       f"{trunk}...{rev}", "--", f":(top){CHECK}"):
+        return ""
+    return (f"job {name} removes {CHECK}, which {trunk} has, so its complete check can't run: put it back. "
+            f"If the repo is to have no check, the owner decides: remove it on {trunk}, then `jig sync` in the job")
 
 
 def steps_not_run(commit: str) -> str:
@@ -120,6 +130,8 @@ def cmd_checked(root: Path, args) -> int:
     if not head:
         die("no commit to record")
     if not (root / CHECK).is_file():
+        if exists_at(trunk := Board.load(root).trunk, CHECK):
+            die(f"nothing recorded: there is no {CHECK} here, and {trunk} has one")
         print(f"{NO_CHECK}, so nothing is recorded")
         return 0
     gate_job(root)

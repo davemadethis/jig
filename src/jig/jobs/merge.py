@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from jig.base.paths import CONFIG, DERIVE, DIR, JOBS, RULES_DIR, SPECS, STAGING
+from jig.base.paths import CHECK, CONFIG, DERIVE, DIR, JOBS, RULES_DIR, SPECS, STAGING
 from jig.base.git import die, git, matches, show_at, write_raw
 from jig.base.files import read_text, run_repo_script, shell_word, write_text
 from jig.board.board import Board, append_globs, is_meta
@@ -125,9 +125,10 @@ def cmd_merge(root: Path, args) -> int:
     # Gated is the record that the complete check passed, or that a batch owes it: a job merged
     # without it leaves `jig release` nothing to see. A draft builds nothing for a check to judge.
     if not draft and board.jobs[name].get("state") != "gated":
-        die(f"job {name} is {board.jobs[name].get('state') or 'in no state'}, not gated: gate it "
-            f"first. `jig gate {name}`, the check it prints, then `jig mark {name} gated` "
-            f"(or `jig mark {name} gated --batch`, and one check on {trunk} after the batch)")
+        die(f"job {name} is {board.jobs[name].get('state') or 'in no state'}, not gated: gate it first. "
+            + (f"`jig gate {name}`, the check it prints, then `jig mark {name} gated` "
+               f"(or `jig mark {name} gated --batch`, and one check on {trunk} after the batch)"
+               if (root / CHECK).is_file() else f"`jig gate {name}`, then `jig mark {name} gated`"))
     if git("status", "--porcelain", "--untracked-files=no"):
         die("commit or stash first: the merge commit carries the job and its entry, nothing else")
     # The merge stages whatever derived_files matches, so an untracked file there (a draft, a

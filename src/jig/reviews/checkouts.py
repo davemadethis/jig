@@ -6,8 +6,8 @@ import re
 import subprocess
 from pathlib import Path
 
-from jig.base.paths import DIR
-from jig.base.git import die, git, git_common, git_raw, main_root, worktrees_dir
+from jig.base.paths import CHECK, DIR, NO_CHECK
+from jig.base.git import die, exists_at, git, git_common, git_raw, main_root, worktrees_dir
 from jig.base.files import file_safe, python, read_text, shell_word
 from jig.board.board import Board
 from jig.workflows.roles import ran_as, read_tiers, role_settings
@@ -141,6 +141,9 @@ def cmd_checkout(root: Path, args) -> int:
     commit = git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
     if not commit:
         die(f"{ref} names no commit here" + (": fetch it first" if args.kind != "publish" else ""))
+    if args.kind == "check" and not exists_at(trunk, CHECK):
+        print(f"{NO_CHECK}, so there is no checkout to run it in")
+        return 0
     # Before the checkout: a setting the tiers map lacks is refused with nothing made.
     packet = (review_packet(root, board, args.name, commit, where, args.tiers)
               if args.kind == "review" and not board.jobs[args.name].get("draft") else "")

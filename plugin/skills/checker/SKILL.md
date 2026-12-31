@@ -61,7 +61,7 @@ prints; the plan from it is the drafter's.
 
 ## Before a release
 
-Before a release: the complete check, as Check says, in the check checkout of trunk's tip,
+Before a release, in a repo with a `check.sh`: the complete check, as Check says, in the check checkout of trunk's tip,
 recorded with `jig checked`. That is all of it. You never run `jig release`: it commits on
 trunk, tags, and runs `publish.sh`, the push and the publish, which are the hubnode's on the
 owner's word (`/jig:release`).

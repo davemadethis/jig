@@ -4,7 +4,7 @@ description: Release this repo with jig release - its own build and version bump
 disable-model-invocation: true
 ---
 
-An entry point: it starts the Release workflow (`jig flows`). The complete check before it is
+An entry point: it starts the Release workflow (`jig flows`). The complete check before it, where the repo has a `check.sh`, is
 the checker's (`/jig:checker`), in the checkout of trunk's tip `jig checkout check` makes; `jig release` itself
 (the tag, then `publish.sh`'s push and publish) is the hubnode's, on the owner's word.
 

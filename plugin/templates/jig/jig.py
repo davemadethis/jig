@@ -2844,7 +2844,7 @@ FLOWS = {
 # and applies only on the owner's yes.
 FIXED_RULES = [f"{MERGE_WORD} before merge, the owner's alone before push, release and publish",
                "a fresh context for every review",
-               "a complete check before a release"]
+               "a complete check before a release, in a repo with a check.sh"]
 # A worker's blocking reviews (strikes), its first review-work counted, before Bug runs and the
 # next review is refused: the owner counts failures, not the fix rounds between them.
 STRIKES = 3
@@ -14558,6 +14558,9 @@ def cmd_checkout(root: Path, args) -> int:
     commit = git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
     if not commit:
         die(f"{ref} names no commit here" + (": fetch it first" if args.kind != "publish" else ""))
+    if args.kind == "check" and not exists_at(trunk, CHECK):
+        print(f"{NO_CHECK}, so there is no checkout to run it in")
+        return 0
     # Before the checkout: a setting the tiers map lacks is refused with nothing made.
     packet = (review_packet(root, board, args.name, commit, where, args.tiers)
               if args.kind == "review" and not board.jobs[args.name].get("draft") else "")
@@ -14681,6 +14684,16 @@ def complete_records() -> list[dict]:
     return [r for r in checked_records() if not r["not_run"]]
 
 
+def check_removed(trunk: str, name: str, rev: str) -> str:
+    """Why REV, job NAME's, can't be gated: it deletes the check TRUNK has, which would skip it.
+    A repo with nothing to check has none on trunk, so the owner's removal is made there."""
+    if not exists_at(trunk, CHECK) or not git("diff", "--name-only", "--no-renames", "--diff-filter=D",
+                                       f"{trunk}...{rev}", "--", f":(top){CHECK}"):
+        return ""
+    return (f"job {name} removes {CHECK}, which {trunk} has, so its complete check can't run: put it back. "
+            f"If the repo is to have no check, the owner decides: remove it on {trunk}, then `jig sync` in the job")
+
+
 def steps_not_run(commit: str) -> str:
     """The steps COMMIT's newest recorded run skipped, when no run of it is complete."""
     runs = [r["not_run"] for r in checked_records() if r["commit"] == commit]
@@ -14760,6 +14773,8 @@ def cmd_checked(root: Path, args) -> int:
     if not head:
         die("no commit to record")
     if not (root / CHECK).is_file():
+        if exists_at(trunk := Board.load(root).trunk, CHECK):
+            die(f"nothing recorded: there is no {CHECK} here, and {trunk} has one")
         print(f"{NO_CHECK}, so nothing is recorded")
         return 0
     gate_job(root)
@@ -15347,6 +15362,9 @@ def cmd_gate(root: Path, args) -> int:
             return 1
     m = re.search(r"^Commit: (\w+)", body, re.M)
     commit = m.group(1) if m else branch
+    if job is not None and (removed := check_removed(trunk, name, commit)):
+        print(removed, file=sys.stderr)
+        return 1
     unpaged = board_refusals(board.data, trunk, commit)
     if unpaged:
         for u in unpaged:
@@ -17816,9 +17834,10 @@ def cmd_merge(root: Path, args) -> int:
     # Gated is the record that the complete check passed, or that a batch owes it: a job merged
     # without it leaves `jig release` nothing to see. A draft builds nothing for a check to judge.
     if not draft and board.jobs[name].get("state") != "gated":
-        die(f"job {name} is {board.jobs[name].get('state') or 'in no state'}, not gated: gate it "
-            f"first. `jig gate {name}`, the check it prints, then `jig mark {name} gated` "
-            f"(or `jig mark {name} gated --batch`, and one check on {trunk} after the batch)")
+        die(f"job {name} is {board.jobs[name].get('state') or 'in no state'}, not gated: gate it first. "
+            + (f"`jig gate {name}`, the check it prints, then `jig mark {name} gated` "
+               f"(or `jig mark {name} gated --batch`, and one check on {trunk} after the batch)"
+               if (root / CHECK).is_file() else f"`jig gate {name}`, then `jig mark {name} gated`"))
     if git("status", "--porcelain", "--untracked-files=no"):
         die("commit or stash first: the merge commit carries the job and its entry, nothing else")
     # The merge stages whatever derived_files matches, so an untracked file there (a draft, a
@@ -18393,6 +18412,8 @@ def cmd_mark(root: Path, args) -> int:
         die(f"state must be one of {', '.join(STATES)}")
     if args.batch and args.state != "gated":
         die("--batch goes with gated: `jig mark <job> gated --batch`")
+    if args.state == "gated" and (removed := check_removed(board.trunk, args.name, board.branch(args.name))):
+        die(removed)
     if args.state == "gated" and args.batch:
         # Its check is owed by the batch: one complete run on trunk once the batch has merged.
         board.jobs[args.name]["check"] = "batch"
@@ -18403,16 +18424,16 @@ def cmd_mark(root: Path, args) -> int:
         scratch = gate_scratch(args.name)
         where = main_root() / scratch
         git("worktree", "prune")
+        # What comes after `jig gate`: with no check in the repo, only the mark.
+        run = "run the complete check it prints there, `jig checked` there, " if (root / CHECK).is_file() else ""
         if not where.exists():
-            die(f"no gate checkout for {args.name}: `jig gate {args.name}`, run the complete "
-                f"check it prints there, then `jig checked` there")
+            die(f"no gate checkout for {args.name}: `jig gate {args.name}`, {run}then `jig mark {args.name} gated`")
         problem = checkout_problem(where, scratch)
         if problem:
             die(f"{problem}, and `jig mark {args.name} gated` again")
         stale = gate_holds(board, args.name, where)
         if stale:
-            die(f"{stale}, run the complete check there, `jig checked` there, then "
-                f"`jig mark {args.name} gated`")
+            die(f"{stale}, {run}then `jig mark {args.name} gated`")
         head = git("rev-parse", "HEAD", cwd=str(where))
         asked = (where / CHECK).is_file()
         if asked and (left := steps_not_run(head)):

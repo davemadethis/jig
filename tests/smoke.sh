@@ -8354,11 +8354,17 @@ $J open K >/dev/null && git add -A && git commit -qm "open K"
 msg="no check: jig next says nothing runs the systems' tests, and doesn't send them to a gate's suite"
 out=$($J next K 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^K: gate ' && echo \"\$0\" | grep -q '^nothing runs the tests of app, ' && ! echo \"\$0\" | grep -q 'complete suite'" "$out"
+msg="no check: mark gated before the gate names the gate alone, never a check"
+out=$($J mark K gated 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'jig gate K\`, then \`jig mark K gated\`' && ! echo \"\$0\" | grep -q 'complete check'" "$out"
 msg="no check: gate says the repo has none, and asks for no run and no record"
 out=$($J gate K 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'no check: this repo has none' && ! echo \"\$0\" | grep -qE 'queue --full|jig.py checked|check step' && echo \"\$0\" | grep -q 'jig mark K gated'" "$out"
 msg="no check: once its checkout is made, next is marking it gated, with no checker"
 out=$($J next K 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^K: gate — hubnode.*no check: this repo has none: .jig mark K gated'" "$out"
+msg="no check: jig checkout check makes no checkout and says why"
+out=$($J checkout check 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^no check: this repo has none' && test ! -e .git/jig/worktrees/check-main" "$out"
 msg="no check: jig checked records nothing"
 out=$(cd .git/jig/worktrees/gate-K && $J checked --tier 3 --effort 4 --seconds 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'no check: this repo has none' && test ! -e .git/jig/checked.log" "$out"
@@ -8425,12 +8431,20 @@ msg="need: a missing tool fails the check, naming how to install it"
 out=$(./$C 2>&1); rc=$?; expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -qF \"check: jig-no-such-tool isn't installed: brew install it\" && ! echo \"\$0\" | grep -qx ran" "$out"
 usecheck <<'SH'
 need sh "it is there" && echo ran
-need --optional "ui tests: no display on every machine" jig-no-such-tool "brew install it" && echo ui
+if need --optional "ui tests: no display on every machine" jig-no-such-tool "brew install it"; then echo ui; fi
 SH
 msg="need: an optional step whose tool is missing is skipped, said, and the check goes on; one there runs"
 out=$(./$C 2>&1); rc=$?; expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx ran && ! echo \"\$0\" | grep -qx ui && echo \"\$0\" | grep -q '^check: not run: ui tests: no display on every machine'" "$out"
+usecheck <<'SH'
+if need --optional "ui tests: no display on every machine" sh "it is there"; then false || fail "ui tests failed"; fi
+SH
+msg="need: an optional step whose tool is there runs as the template says, and one that fails fails the check"
+out=$(./$C 2>&1); rc=$?; expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -qx 'check: ui tests failed' && grep -qF 'then <the step> || fail' '$TC'" "$out"
+usecheck <<'SH'
+if need --optional "ui tests: no display on every machine" jig-no-such-tool "brew install it"; then echo ui; fi
+SH
 msg="need: every example step in the template names its tool with it"
-expect_pass sh -c "test \"\$(grep -c '^ *# need ' '$TC')\" -ge 11 && ! grep -E '^ *# .*\|\| fail ' '$TC' | grep -vq '^ *# need '"
+expect_pass sh -c "test \"\$(grep -c '^ *# need ' '$TC')\" -ge 11 && ! grep -E '^ *# .*\|\| fail ' '$TC' | grep -vqE '^ *# *(if )?need '"
 
 git add -A && git commit -qm "a check with an optional step"
 export XDG_STATE_HOME="$T/nc-state"
@@ -8467,6 +8481,17 @@ $J gate Q >/dev/null 2>&1
 out=$(cd .git/jig/worktrees/gate-Q && $J queue --full -- ./$C --full 2>/dev/null; $J checked --tier 3 --effort 4 --seconds 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx 'quick ran' && echo \"\$0\" | grep -qx 'check: full' && $J mark Q gated >/dev/null 2>&1" "$out"
 
+$J merge Q >/dev/null 2>&1
+$J open Z >/dev/null && git add -A && git commit -qm "open Z"
+( cd .git/jig/worktrees/Z && git rm -q $C && git commit -qm z && $J reviewed >/dev/null \
+  && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note Z" )
+msg="no check: a job that removes the check trunk has is refused by the gate and by both marks, never passed as a repo with none"
+out=$($J gate Z 2>&1); rc=$?; out2=$($J mark Z gated 2>&1); rc2=$?; out3=$($J mark Z gated --batch 2>&1); rc3=$?
+expect_pass sh -c "test $rc != 0 -a $rc2 != 0 -a $rc3 != 0 && for o in \"\$0\" \"\$1\" \"\$2\"; do echo \"\$o\" | grep -qF 'job Z removes $C, which main has' || exit 1; done && ! echo \"\$0\" | grep -q 'no check:'" "$out" "$out2" "$out3"
+msg="checked: with no check.sh here while trunk has one, nothing is recorded"
+n=$(wc -l < .git/jig/checked.log)
+expect_refuse sh -c "cd .git/jig/worktrees/Z && $J checked --tier 3 --effort 4 --seconds 1"
+expect_pass test "$(wc -l < .git/jig/checked.log)" = "$n"
 # Lines that go on when a tool is absent.
 usecheck <<'SH'
 if command -v node >/dev/null 2>&1; then
@@ -8491,7 +8516,7 @@ fi
 command -v shopify >/dev/null 2>&1 || fail "shopify not found"
 command -v cc || { echo "no cc"; exit 2; }
 need npm "install Node.js"; npm test
-need --optional "ui: no display" npx "install Node.js" && npx ui
+if need --optional "ui: no display" npx "install Node.js"; then npx ui || fail "ui failed"; fi
 SH
 msg="survey: each line that goes on when a tool is absent is listed, none that fails, and neither form of the helper"
 out=$($J survey --json 2>/dev/null | python3 -c "import json, sys; print(' '.join(e['text'].split('command -v ')[-1].split()[0].rstrip(';') for e in json.load(sys.stdin)['silent_skips']))")
@@ -13310,7 +13335,7 @@ if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, it
   # A home of its own too, the one default left that names the machine: a command that drops the
   # variables above writes here, where the isolation case finds it, never in the owner's config.
   mkdir -p "$T/home" && export HOME="$T/home" USERPROFILE="$T/home"
-  unset JIG_QUEUE_RUN JIG_QUEUE_WIDTH JIG_QUEUE_SLOT
+  unset JIG_QUEUE_RUN JIG_QUEUE_WIDTH JIG_QUEUE_SLOT JIG_SKIPPED
   # A machine set up as the owner's are: a token key beside the repos list.
   python3 -c "import os, sys; open(sys.argv[1], 'wb').write(os.urandom(32))" "$T/token-key"
   exec > "$2/$3.out" 2>&1 < /dev/null

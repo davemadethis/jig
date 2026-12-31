@@ -13,7 +13,7 @@ set -u
 fail() { echo "check: $1" >&2; exit 2; }
 # A step names the tool it runs, so a missing one fails the check instead of passing it by.
 #   need <tool> "<how to install it>"
-#   need --optional "<step>: <reason>" <tool> "<how to install it>" && <the step>
+#   if need --optional "<step>: <reason>" <tool> "<how to install it>"; then <the step> || fail "<step> failed"; fi
 # The second may be skipped: jig then records the run as not complete, with the step and reason.
 need() {
   local step=
@@ -51,6 +51,7 @@ if [ "$full" = 1 ]; then
   # The complete suite, when there is more than the quick part.
   # need npm "install Node.js"; npm run test:e2e >/dev/null 2>&1 || fail "end-to-end tests failed"
   # need pytest "pip install pytest pytest-xdist"; pytest -q -n "$jobs" >/dev/null 2>&1 || fail "tests failed"
+  # if need --optional "browser tests: only on a machine with Chrome" google-chrome "install Chrome"; then npm run test:browser >/dev/null 2>&1 || fail "browser tests failed"; fi
   # need cargo "install Rust with rustup"; cargo test -j "$jobs" >/dev/null 2>&1 || fail "tests failed"
   :
 fi
