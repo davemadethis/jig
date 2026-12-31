@@ -99,7 +99,9 @@
       "plugin/skills/release/SKILL.md",
       "plugin/skills/checker/SKILL.md",
       "src/jig/workflows/roles.py",
-      "src/jig/reviews/checkouts.py"
+      "src/jig/reviews/checkouts.py",
+      "src/jig/rig/wave.py",
+      "src/jig/rig/rig.py"
     ],
     "reserved": {}
   },
