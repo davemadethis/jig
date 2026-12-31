@@ -94,7 +94,12 @@
       "plugin/templates/jig/process/rules/rules-handoff.md",
       "plugin/skills/adopt/SKILL.md",
       "plugin/skills/usher/SKILL.md",
-      "tests/fixtures/README.md"
+      "tests/fixtures/README.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "plugin/skills/release/SKILL.md",
+      "plugin/skills/checker/SKILL.md",
+      "src/jig/workflows/roles.py",
+      "src/jig/reviews/checkouts.py"
     ],
     "reserved": {}
   },
