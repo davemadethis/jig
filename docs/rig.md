@@ -17,7 +17,7 @@ straight to that card, for the first wave or the scope you name, without the res
 hubnode starts one worker for every spec on that turn, so no later step waits on you to start one. A
 spec that can start now opens as a job. A spec that waits has its worker read the spec and the code
 it waits for, send a short plan, and hold; when that job merges, the hubnode opens the spec's job
-and the same worker goes on. The wave's checker starts too. Each worker starts its
+and the same worker goes on. Where the repo has a `check.sh`, the wave's checker starts too. Each worker starts its
 own reviewers and its job's first investigator; where the host has no subagents, the wave starts
 those as well: two reviewers for each job, two spare, and one investigator. The hubnode records each worker it starts, and jig reminds it, on your prompts, of any it
 missed. A wave is one scope at most, and your yes on it covers no merge.

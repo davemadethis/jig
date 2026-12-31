@@ -8492,7 +8492,13 @@ msg="checked: with no check.sh here while trunk has one, nothing is recorded"
 n=$(wc -l < .git/jig/checked.log)
 expect_refuse sh -c "cd .git/jig/worktrees/Z && $J checked --tier 3 --effort 4 --seconds 1"
 expect_pass test "$(wc -l < .git/jig/checked.log)" = "$n"
+$J open Y >/dev/null && git add -A && git commit -qm "open Y"
 git rm -q $C && git commit -qm "no check, on the owner's word"
+( cd .git/jig/worktrees/Y && printf 'int y2;\n' > src/y2.c && git add -A && git commit -qm y && $J reviewed >/dev/null \
+  && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note Y" )
+msg="no check: a job opened before trunk's check was removed is promised none, by mark, by merge or by next"
+out=$($J mark Y gated 2>&1; $J merge Y 2>&1; $J mark Y gated --batch >/dev/null 2>&1; $J next Y 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'no gate checkout for Y' && echo \"\$0\" | grep -q 'not gated: gate it first' && echo \"\$0\" | grep -q '^Y: merge ' && ! echo \"\$0\" | grep -qE 'complete check|the check it prints|one check on|complete suite'" "$out"
 $J open F >/dev/null && git add -A && git commit -qm "open F"
 ( cd .git/jig/worktrees/F && withcheck && git add -A && git commit -qm f && $J reviewed >/dev/null \
   && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note F" )
@@ -9435,10 +9441,10 @@ all() { { git rev-parse HEAD; git status --porcelain; find . -path ./.git -prune
 msg="wave plan: a clean wave reports nothing, a slot per job, each role's settings, the append-only shared file and both session counts"
 was=$(all); out=$($J wave plan one/a 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx '  nothing would collide' && echo \"\$0\" | grep -qx '  a1: slot 0' && echo \"\$0\" | grep -qx '  a2: slot 1' && echo \"\$0\" | grep -qx '    worker: tier 2, effort 3' && echo \"\$0\" | grep -qx '    checker: tier 3, effort 4' && echo \"\$0\" | grep -qx '  docs/index.md: a1, a2 (append-only)' && echo \"\$0\" | grep -q '^  with subagents: 3 (2 workers, .* 1 checker)' && ! echo \"\$0\" | grep '^  with subagents' | grep -q investigator && echo \"\$0\" | grep -q '^  with none: 10,' && ! echo \"\$0\" | grep -q 'model family'" "$out"
+[ $rc = 0 ] || echo "$out"
 msg="wave plan: with no check.sh it counts no checker, with subagents or with none"
 mv .jig/process/scripts/check.sh "$T/wp-check"; out=$($J wave plan one/a 2>&1); mv "$T/wp-check" .jig/process/scripts/check.sh
 expect_pass sh -c "echo \"\$0\" | grep -qx '  with subagents: 2 (2 workers, each starting its own reviews and checks)' && echo \"\$0\" | grep -q '^  with none: 9,' && ! echo \"\$0\" | grep -q '1 checker'" "$out"
-[ $rc = 0 ] || echo "$out"
 msg="wave plan: an unclaimed Touches glob, a lockfile two specs change and an after between specs that don't meet are each reported once"
 out=$($J wave plan one/b 2>&1)
 expect_pass sh -c "test \"\$(echo \"\$0\" | sed -n '/^Before any/,/^\$/p' | sed 1d | grep -c .)\" = 3 && echo \"\$0\" | grep -q '^  b1: no system in .jig/product/systems.json claims .lib/\*\*.' && echo \"\$0\" | grep -q '^  b1, b2 would each change the lockfile .package-lock.json.' && echo \"\$0\" | grep -q '^  b4 builds after b1, but their Touches don.t meet' && echo \"\$0\" | grep -qx '  src/a.txt: b1, b2' && echo \"\$0\" | grep -qx '  src/c.txt: b2, b3' && echo \"\$0\" | grep -qx '  b4: slot 3, its worker starts by reading'" "$out"

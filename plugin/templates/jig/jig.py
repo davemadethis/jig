@@ -14685,8 +14685,11 @@ def complete_records() -> list[dict]:
 
 
 def check_due(board: Board, name: str) -> bool:
-    """Whether job NAME's gate has a check to run: trunk's, or the first one, which the job adds."""
-    return any(exists_at(rev, CHECK) for rev in (board.trunk, board.branch(name)))
+    """Whether job NAME's gate has a check to run: trunk's, or the first one, which the job adds.
+    One the job only started with is gone once it takes in the trunk that removed it."""
+    branch = board.branch(name)
+    return bool(exists_at(board.trunk, CHECK) or exists_at(branch, CHECK)
+                and not exists_at(git("merge-base", board.trunk, branch), CHECK))
 
 
 def check_removed(trunk: str, name: str, rev: str) -> str:
