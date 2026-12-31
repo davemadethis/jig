@@ -11,7 +11,7 @@ import os
 import sys
 from pathlib import Path
 
-from jig.base.paths import CITES, CONFIG, IDEAS
+from jig.base.paths import CHECK, CITES, CONFIG, IDEAS, NO_CHECK
 from jig.base.git import die, git, main_root, repo_root
 from jig.board.board import Board, KIND_NAMES, STATES, VISIBILITIES
 from jig.board.map import SYSTEMS
@@ -47,7 +47,7 @@ from jig.designers.designers import (
 from jig.reviews.sync import cmd_sync
 from jig.reviews.handoff import cmd_handoff, handoff_notes
 from jig.reviews.checkouts import cmd_checkout, gate_scratch, remove_gate_scratch
-from jig.reviews.checks import checked_records, cmd_checked
+from jig.reviews.checks import checked_records, cmd_checked, complete_records
 from jig.reviews.steps import cmd_next, cmd_reviewed
 from jig.reviews.gate import cmd_gate
 from jig.export.export import cmd_export, gate_exports
@@ -100,7 +100,11 @@ def cmd_status(root: Path, args) -> int:
         if isinstance(v, dict) and v.get("pattern"):
             print(f"reserve {k}: next free {next_number(board, k, v)}")
     # What a complete check costs here, so a plan for parallel jobs knows its price.
-    recs = checked_records()
+    recs, runs = complete_records(), checked_records()
+    if not (root / CHECK).is_file():
+        print(NO_CHECK)
+    elif runs and runs[-1]["not_run"]:
+        print(f"last check: not complete, on {runs[-1]['date']} ({runs[-1]['commit'][:12]}); not run: {runs[-1]['not_run']}")
     if recs:
         print(f"last complete check: {recs[-1]['seconds']}s on {recs[-1]['date']} "
               f"({recs[-1]['commit'][:12]})" + (f" on CI: {recs[-1]['url']}" if recs[-1]["url"] else ""))

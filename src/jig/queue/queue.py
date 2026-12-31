@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 from jig.base.git import die, git
+from jig.base.paths import skipped_file
 from jig.base.files import bash, read_text, script_cmd, write_text
 from jig.base.locks import held, remove_file, stamp, try_lock
 
@@ -281,7 +282,7 @@ def cmd_queue(root: Path, args) -> int:
             "since": int(time.time()), "full": args.full, "run": me}
     wait = try_lock(qdir / f"wait-{me}.lock")
     stamp(wait, info)
-    slot = None
+    slot = skipped = None
     said = False
     try:
         # Strictly in arrival order: only the earliest waiter looks for a free slot, so a later
@@ -316,9 +317,17 @@ def cmd_queue(root: Path, args) -> int:
                          daemon=True).start()
         env = dict(os.environ, JIG_QUEUE_RUN=me, JIG_QUEUE_WIDTH=str(want),
                    JIG_QUEUE_SLOT=str(number))
+        if args.full:
+            skipped = skipped_file().with_name(f"skipped-{me}")
+            skipped.parent.mkdir(parents=True, exist_ok=True)
+            write_text(skipped, "")
+            env["JIG_SKIPPED"] = str(skipped)
         return run_command(cmd, env)
     finally:
         with PoolLock(qdir):
             for f in (f"block-{me}", f"taking-{me}"):
                 remove_file(qdir / f)
         slot.close()
+        # Last, and only once the run has ended, so what is read there is always a whole run's.
+        if skipped:
+            os.replace(skipped, skipped_file())

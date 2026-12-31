@@ -168,6 +168,8 @@ wt() { git -c core.hooksPath=/dev/null worktree add -q "$@" 2>/dev/null; }
 # tjig: the template folder copied in as .jig/, as `jig init` would find it tracked: a bytecode
 # cache beside the template's jig.py (a worker's py_compile makes one, and git ignores it) stays out.
 tjig() { cp -r "$P/jig" .jig && rm -rf .jig/__pycache__; }
+# withcheck: this repo's check.sh, the template with one command: a repo set up without it has nothing to check.
+withcheck() { sed 's/^echo "check: quick"$/&\ntrue/' "$P/jig/process/templates/check.sh" > .jig/process/scripts/check.sh && chmod +x .jig/process/scripts/check.sh; }
 pcnew() {  # pcnew <dir>: a git repo with the template copied in, nothing committed
   mkdir -p "$1" && cd "$1" && git init -q -b main && git config user.email t@t && git config user.name t
   tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
@@ -380,8 +382,8 @@ expect_pass grep -qF -e '- The hubnode starts each session `jig next` names with
 msg="init: the glossary is seeded in the one form: # Glossary, then # Basic terms, then the repo's software product named for the board"
 expect_pass sh -c "test \"\$(ls docs)\" = glossary.md && head -1 docs/glossary.md | grep -qx '# Glossary' && grep '^# ' docs/glossary.md | sed -n 2p | grep -qx '# Basic terms' && grep -qx '# '\"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" docs/glossary.md && grep -qx 'Kind: software' docs/glossary.md && $J glossary \"\$(python3 -c 'import json; print(json.load(open(\".jig/process/config.json\"))[\"name\"])')\" | grep -qx 'Kind: software'"
 
-msg="init: .jig/ holds jig.py, the rulesets, config.json, systems.json, promises.md, jobs.json, roadmap.json, the five scripts, staging/.gitignore, inbox/.gitignore and the templates, nothing else"
-expect_pass test "$(find .jig -type f | LC_ALL=C sort | tr '\n' ' ')" = ".jig/jig.py .jig/process/config.json .jig/process/rules/rules-decisions.md .jig/process/rules/rules-docs.md .jig/process/rules/rules-export.md .jig/process/rules/rules-handoff.md .jig/process/rules/rules-inbox.md .jig/process/rules/rules-jobs.md .jig/process/rules/rules-release.md .jig/process/rules/rules-repos.md .jig/process/rules/rules-roadmap.md .jig/process/rules/rules-staging.md .jig/process/rules/rules-systems.md .jig/process/rules/rules-workflow.md .jig/process/scripts/check.sh .jig/process/scripts/derive.sh .jig/process/scripts/format.sh .jig/process/scripts/publish.sh .jig/process/scripts/release.sh .jig/process/scripts/setup.sh .jig/process/templates/cites.json .jig/process/templates/decision.md .jig/process/templates/deferred.md .jig/process/templates/glossary-product.md .jig/process/templates/glossary-term.md .jig/process/templates/guide.md .jig/process/templates/handoff.md .jig/process/templates/hardware.md .jig/process/templates/idea.md .jig/process/templates/no-phase-item.json .jig/process/templates/page.md .jig/process/templates/phase.json .jig/process/templates/process.md .jig/process/templates/promises.md .jig/process/templates/retro.md .jig/process/templates/scope.json .jig/process/templates/spec.md .jig/process/templates/workaround.md .jig/product/promises.md .jig/product/systems.json .jig/project/inbox/.gitignore .jig/project/jobs.json .jig/project/roadmap.json .jig/project/staging/.gitignore "
+msg="init: .jig/ holds jig.py, the rulesets, config.json, systems.json, promises.md, jobs.json, roadmap.json, the four scripts, staging/.gitignore, inbox/.gitignore and the templates, nothing else"
+expect_pass test "$(find .jig -type f | LC_ALL=C sort | tr '\n' ' ')" = ".jig/jig.py .jig/process/config.json .jig/process/rules/rules-decisions.md .jig/process/rules/rules-docs.md .jig/process/rules/rules-export.md .jig/process/rules/rules-handoff.md .jig/process/rules/rules-inbox.md .jig/process/rules/rules-jobs.md .jig/process/rules/rules-release.md .jig/process/rules/rules-repos.md .jig/process/rules/rules-roadmap.md .jig/process/rules/rules-staging.md .jig/process/rules/rules-systems.md .jig/process/rules/rules-workflow.md .jig/process/scripts/derive.sh .jig/process/scripts/format.sh .jig/process/scripts/publish.sh .jig/process/scripts/release.sh .jig/process/scripts/setup.sh .jig/process/templates/check.sh .jig/process/templates/cites.json .jig/process/templates/decision.md .jig/process/templates/deferred.md .jig/process/templates/glossary-product.md .jig/process/templates/glossary-term.md .jig/process/templates/guide.md .jig/process/templates/handoff.md .jig/process/templates/hardware.md .jig/process/templates/idea.md .jig/process/templates/no-phase-item.json .jig/process/templates/page.md .jig/process/templates/phase.json .jig/process/templates/process.md .jig/process/templates/promises.md .jig/process/templates/retro.md .jig/process/templates/scope.json .jig/process/templates/spec.md .jig/process/templates/workaround.md .jig/product/promises.md .jig/product/systems.json .jig/project/inbox/.gitignore .jig/project/jobs.json .jig/project/roadmap.json .jig/project/staging/.gitignore "
 
 msg="init: specs/ and ledgers/ wait for first use; each record's template is in .jig/process/templates/, the JSON records' from jig.py's one example"
 expect_pass sh -c "test ! -e .jig/project/specs -a ! -e .jig/process/ledgers && cmp -s .jig/process/templates/spec.md '$P/jig/process/templates/spec.md' && python3 -c \"import json, sys; sys.path.insert(0, '.jig'); import jig; assert json.load(open('.jig/process/templates/scope.json')) == jig.ROADMAP_RECORDS['scope']\""
@@ -391,17 +393,17 @@ expect_pass grep -q 'git show main:.jig/jig.py' .git/hooks/pre-commit
 
 msg="plugin hook: the Stop hook runs .jig/process/scripts/check.sh, and never a scripts/check.sh of the repo's own"
 mkdir -p scripts && printf '#!/bin/sh\necho root\n' > scripts/check.sh
-cp .jig/process/scripts/check.sh "$T/check.keep" && printf '#!/bin/sh\necho dot\n' > .jig/process/scripts/check.sh && chmod +x scripts/check.sh .jig/process/scripts/check.sh
+printf '#!/bin/sh\necho dot\n' > .jig/process/scripts/check.sh && chmod +x scripts/check.sh .jig/process/scripts/check.sh
 o1=$(CLAUDE_PROJECT_DIR="$I" bash "$P/../scripts/check.sh"); rm .jig/process/scripts/check.sh
 expect_pass test "$o1" = dot -a -z "$(CLAUDE_PROJECT_DIR="$I" bash "$P/../scripts/check.sh")"
-cp "$T/check.keep" .jig/process/scripts/check.sh && rm -r scripts
+rm -r scripts
 msg="plugin hook: every .sh in the plugin is tracked executable, and every hook command runs through bash"
 expect_pass sh -c "test -z \"\$(git -C '$CHECKOUT/plugin' ls-files -s -- '*.sh' | grep '^100644')\" && ! grep '\"command\"' '$P/../hooks/hooks.json' | grep -vq '\"command\": \"bash '"
 msg="plugin hook: a failing .jig/process/scripts/check.sh blocks the stop (exit 2), even with its executable bit lost"
-cp .jig/process/scripts/check.sh "$T/check.keep" && printf '#!/bin/sh\necho failed >&2; exit 2\n' > .jig/process/scripts/check.sh && chmod -x .jig/process/scripts/check.sh
+printf '#!/bin/sh\necho failed >&2; exit 2\n' > .jig/process/scripts/check.sh && chmod -x .jig/process/scripts/check.sh
 CLAUDE_PROJECT_DIR="$I" bash "$P/../scripts/check.sh" 2>/dev/null; rc=$?
 expect_pass test "$rc" = 2
-cp "$T/check.keep" .jig/process/scripts/check.sh && chmod +x .jig/process/scripts/check.sh
+rm .jig/process/scripts/check.sh
 
 msg="survey: a fresh init is missing no piece, and doesn't ask for the lazy files"
 expect_pass python3 -c "
@@ -1059,7 +1061,7 @@ expect_pass sh -c "test -z \"\$0\" && test $n = \$(wc -l < '$LOG' | tr -d ' ') &
 
 # ---------------------------------------------------------------- worktrees jig makes and removes
 sec_worktrees() {
-WK="$T/wk"; pcnew "$WK" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+WK="$T/wk"; pcnew "$WK" && withcheck && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 W=.git/jig/worktrees
 $J open k --owns 'k/**' >/dev/null && git add -A && git commit -qm "open k"
 (cd $W/k && mkdir k && printf 'x\n' > k/x.txt && git add -A && git commit -qm x)
@@ -1972,7 +1974,7 @@ expect_pass git commit -qm "doc"
 
 sec_release() {
 RL="$T/rl"; mkdir -p "$RL" && cd "$RL" && git init -q -b main && git config user.email t@t && git config user.name t
-tjig && printf 'dist/\n' > .gitignore && printf '0.0.0\n' > VERSION && git add -A && git commit -qm init
+tjig && withcheck && printf 'dist/\n' > .gitignore && printf '0.0.0\n' > VERSION && git add -A && git commit -qm init
 $J init --visibility private >/dev/null && git add -A && git commit -qm board
 msg="release: an undefined protocol refuses and points to /jig:release, naming the kind"
 out=$($JREL --version 1.0.0 2>&1)
@@ -2234,7 +2236,7 @@ rm .jig/project/staging/de.md
 # ---------------------------------------------------------------- merge after a sync, the gate's own scratch merge, jig reserve
 sec_merge_after_sync() {
 MS="$T/msync"; mkdir -p "$MS" && cd "$MS" && git init -q -b main && git config user.email t@t && git config user.name t
-tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs
+tjig && withcheck && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs
 printf '# D\n\n## 1 One\n' > docs/d.md && printf '# Changelog\n' > CHANGELOG.md
 git add -A && git commit -qm init && $J init --visibility private >/dev/null
 python3 - <<'EOF'
@@ -2867,7 +2869,7 @@ expect_pass sh -c "$J gate k 2>&1 | grep -q 'warning: the review.s tier and effo
 
 # ---------------------------------------------------------------- jig next and the contracts
 sec_next() {
-NX="$T/nx"; pcnew "$NX" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+NX="$T/nx"; pcnew "$NX" && withcheck && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 nx() { msg="next: $1"; out=$($J next $2 2>&1); expect_pass test "$out" = "$3"; [ "$out" = "$3" ] || echo "      got: $out"; }
 nx "no open job points at jig open" "" "no open jobs: the next job starts at \`jig open\`"
 $J open k --owns 'k/**' >/dev/null && git add -A && git commit -qm "open k"
@@ -3551,7 +3553,7 @@ git checkout -q main
 
 # jig merge: an unsynced job whose only conflicts are appends is resolved as sync would; any
 # other conflict beside an append is sent to jig sync.
-FS="$T/fu-sync"; pcnew "$FS" && printf '# Notes\n' > NOTES.md && printf 'base\n' > common.txt && git add -A && git commit -qm init \
+FS="$T/fu-sync"; pcnew "$FS" && withcheck && printf '# Notes\n' > NOTES.md && printf 'base\n' > common.txt && git add -A && git commit -qm init \
   && $J init --visibility private >/dev/null && board "b['append_files'].append('NOTES.md')" && git add -A && git commit -qm board
 for j in K L M N O; do $J open $j --shares NOTES.md common.txt >/dev/null; done; git add -A && git commit -qm "open K L M N O"
 for j in K L M N O; do
@@ -4624,7 +4626,7 @@ abehind
 out=$($UP 2>&1)
 msg="agents lines: no template diff and none of the filled text; the one AGENTS.md line proposes the template's setup: line"
 expect_pass sh -c "! echo \"\$0\" | grep -qE 'against the template|filled-' && test \"\$(echo \"\$0\" | grep -c '^  AGENTS.md: ')\" = 1 && echo \"\$0\" | grep -q '^  AGENTS.md: names no .\.jig/process/scripts/setup\.sh.: add under ## Commands .- setup:  .\.jig/process/scripts/setup\.sh. (runs itself'" "$out"
-grep '^- setup:' "$P/AGENTS.md" > s.tmp && sed -i.bak '/^- check:/r s.tmp' AGENTS.md && rm s.tmp AGENTS.md.bak && git commit -qam setup
+grep '^- setup:' "$P/AGENTS.md" > s.tmp && sed -i.bak '/^- run:/r s.tmp' AGENTS.md && rm s.tmp AGENTS.md.bak && git commit -qam setup
 msg="agents lines: with the setup: line restored, no AGENTS.md line prints"
 out=$(alines); expect_pass test -z "$out"
 sed -i.bak 's/^- Rulebook .*/- Read `.jig\/process\/rules\/` (the rulebook) first./' AGENTS.md && rm AGENTS.md.bak && git commit -qam aside
@@ -4908,7 +4910,7 @@ msg="page contract: update installs .jig/process/templates/page.md in a repo tha
 $UP --apply >/dev/null 2>&1; git add -A && git commit -qm update
 expect_pass sh -c "cmp -s .jig/process/templates/page.md '$P/jig/process/templates/page.md' && $UP | grep -qx 'up to date'"
 msg="promises: a hard rule held by review alone is held only by prose; one held by a check step the script has is not listed"
-PK="$T/page-check-holder"; pcnew "$PK" && mkdir -p src tools docs && printf 'x = 1\n' > src/store.py && printf 'print("ok")\n' > tools/schema_lint.py
+PK="$T/page-check-holder"; pcnew "$PK" && withcheck && mkdir -p src tools docs && printf 'x = 1\n' > src/store.py && printf 'print("ok")\n' > tools/schema_lint.py
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 sed -i.bak 's|^# --- full|python3 tools/schema_lint.py >/dev/null 2>\&1 \|\| fail "the schema lint failed"   # the schema step\n\n# --- full|' .jig/process/scripts/check.sh && rm .jig/process/scripts/check.sh.bak
 python3 - <<'PY'
@@ -8359,10 +8361,220 @@ c11() { test $rc = 0 && test ! -e .jig/project/specs/app-1.0-upgrade.md && dstat
 expect_pass c11
 }
 
+# ---------------------------------------------------------------- a repo with nothing to check, a tool that is missing, a step that was skipped
+sec_no_check() {
+export JIG_CONFIG="$T/repos.json"
+C=.jig/process/scripts/check.sh TC="$P/jig/process/templates/check.sh"
+NC="$T/nc"; pcnew "$NC" && printf 'dist/\n' > .gitignore && mkf src/app.c && git add -A && git commit -qm init && $J init --visibility private >/dev/null
+msg="no check: init writes no check.sh, brings its template, and AGENTS.md names no check"
+expect_pass sh -c "test ! -e $C && cmp -s .jig/process/templates/check.sh '$TC' && ! grep -q '^- check:' AGENTS.md"
+sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
+printf 'mkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh
+board "b['release'] = {'artifacts': ['dist/app-*.zip']}; b['systems'] = {'app': {'page': 'docs/app.md', 'code': ['src/**'], 'tests': ['t_app']}, 'odd': {'page': 'docs/odd.md', 'code': ['odd/**'], 'tests': []}}"
+# Past the hook, which refuses a new system with no tests: survey must leave that one out.
+git add -A && git commit -q --no-verify -m board
+msg="no check: the Stop hook starts nothing, prints nothing and lets the turn end"
+expect_pass sh -c "test -z \"\$(CLAUDE_PROJECT_DIR='$NC' bash '$P/../scripts/check.sh' </dev/null 2>&1)\" && test ! -e .git/jig/check.log"
+msg="no check: survey doesn't call it missing, and names the systems whose tests nothing runs, with how to add the command"
+out=$($J survey 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && ! echo \"\$0\" | grep 'missing:' | grep -q check.sh && echo \"\$0\" | grep -qx 'nothing runs the tests of app, since this repo has no check: copy .jig/process/templates/check.sh to $C and put its command there'" "$out"
+$J open K >/dev/null && git add -A && git commit -qm "open K"
+( cd .git/jig/worktrees/K && printf 'int y;\n' > src/k.c && git add -A && git commit -qm k && $J reviewed >/dev/null \
+  && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note K" )
+msg="no check: jig next says nothing runs the systems' tests, and doesn't send them to a gate's suite"
+out=$($J next K 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q '^K: gate ' && echo \"\$0\" | grep -q '^nothing runs the tests of app, ' && ! echo \"\$0\" | grep -q 'complete suite'" "$out"
+msg="no check: mark gated before the gate names the gate alone, never a check"
+out=$($J mark K gated 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'jig gate K\`, then \`jig mark K gated\`' && ! echo \"\$0\" | grep -q 'complete check'" "$out"
+msg="no check: gate says the repo has none, and asks for no run and no record"
+out=$($J gate K 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'no check: this repo has none' && ! echo \"\$0\" | grep -qE 'queue --full|jig.py checked|check step' && echo \"\$0\" | grep -q 'jig mark K gated'" "$out"
+msg="no check: once its checkout is made, next is marking it gated, with no checker"
+out=$($J next K 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^K: gate — hubnode.*no check: this repo has none: .jig mark K gated'" "$out"
+msg="no check: jig checkout check makes no checkout and says why"
+out=$($J checkout check 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx 'no check: main has none, so there is no checkout to run it in' && test ! -e .git/jig/worktrees/check-main" "$out"
+msg="no check: jig checked records nothing"
+out=$(cd .git/jig/worktrees/gate-K && $J checked --tier 3 --effort 4 --seconds 1 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'no check: this repo has none' && test ! -e .git/jig/checked.log" "$out"
+msg="no check: mark gated, then merge, go on"
+expect_pass sh -c "$J mark K gated >/dev/null 2>&1 && $J merge K >/dev/null 2>&1 && test -f src/k.c"
+$J open L >/dev/null && git add -A && git commit -qm "open L"
+( cd .git/jig/worktrees/L && printf 'int z;\n' > src/l.c && git add -A && git commit -qm l && $J reviewed >/dev/null \
+  && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note L" )
+$J mark L gated --batch >/dev/null 2>&1
+msg="no check: next promises a batch's job no check on trunk"
+out=$($J next L 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^L: merge' && ! echo \"\$0\" | grep -q 'one check'" "$out"
+$J merge L >/dev/null 2>&1
+msg="no check: status says so, and nothing is recorded as passed"
+out=$($J status 2>&1); expect_pass sh -c "echo \"\$0\" | grep -qx 'no check: this repo has none' && ! echo \"\$0\" | grep -q 'last complete check' && test ! -e .git/jig/checked.log" "$out"
+msg="no check: release says so and goes on, a batch's merge included"
+out=$($JREL --version 1.0.0 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx 'no check: this repo has none' && git tag | grep -qx v1.0.0" "$out"
+
+# What update removes: a template nobody filled in, and only that.
+UPC="copy .jig/process/templates/check.sh to $C and put its command there"
+printf -- '- check: `%s` (the quick part)\n' "$C" >> AGENTS.md
+sed 's/^exit 0$/make lint\nexit 0/' "$TC" > $C; git add -A && git commit -qm "the repo's check"
+msg="update: a check.sh with one command added is the repo's: not listed, and --apply keeps it"
+out=$($UP 2>&1); $UP --apply >/dev/null 2>&1; expect_pass sh -c "! echo \"\$0\" | grep -q 'it runs nothing\|which update removes' && grep -qx 'make lint' $C" "$out"
+cp "$TC" $C; git add -A && git commit -qm "an unfilled check"
+msg="update: an unfilled template is listed under Removed, with how to add a check and the AGENTS.md line to take out, and stays until --apply"
+out=$($UP 2>&1); expect_pass sh -c "echo \"\$0\" | sed -n '/^Removed:/,/^\$/p' | grep -qF '$C (it runs nothing. To add a check: $UPC)' && echo \"\$0\" | grep -qF 'AGENTS.md: names $C, which update removes: take out \`- check: \`$C\` (the quick part)\`' && test -f $C" "$out"
+msg="update: --apply removes the unfilled template, and says there is no check"
+out=$($UP --apply 2>&1); expect_pass sh -c "test ! -e $C && echo \"\$0\" | grep -q 'no check: this repo has none. Commit on trunk'" "$out"
+git reset -q --hard
+msg="update: the template, and each older one a repo still holds, is unfilled as it is or with comments added; one other line, an uncommented example, another language or a link is the repo's"
+cat > "$T/unfilled.py" <<'PY'
+import re, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import jig
+here, root = Path(sys.argv[1]), Path(sys.argv[3])
+f = root / jig.CHECK
+f.parent.mkdir(parents=True)
+def judged(text):
+    f.write_text(text, encoding="utf-8")
+    return jig.unfilled_check(root, here)
+shipped = [here / "process/templates/check.sh", *sorted(Path(sys.argv[2]).glob("*.sh"))]
+assert len(shipped) == 3
+for t in (p.read_text(encoding="utf-8") for p in shipped):
+    assert judged(t) and judged(t + "\n# our own note, and nothing to run\n")
+    filled = re.sub(r"(?m)^# (.*cargo test)", r"\1", t)
+    assert filled != t and not judged(filled)
+    assert not judged(t.replace("exit 0", "make lint\nexit 0")) and not judged(t + "exit 1\n")
+for own in ("#!/usr/bin/env -S make check\n", "#!/usr/bin/env python3\nimport lint\n", "// lint\n"):
+    assert not judged(own), own
+f.unlink()
+f.symlink_to(shipped[0])
+assert not jig.unfilled_check(root, here)
+PY
+expect_pass python3 "$T/unfilled.py" "$P/jig" "$FX/check" "$T/nc-unfilled"
+
+# The helper: a missing tool fails, and an optional step's is recorded.
+usecheck() { { sed '/^# --- quick/,$d' "$TC"; cat; printf 'exit 0\n'; } > $C; chmod +x $C; }
+usecheck <<'SH'
+need jig-no-such-tool "brew install it"; echo ran
+SH
+msg="need: a missing tool fails the check, naming how to install it"
+out=$(./$C 2>&1); rc=$?; expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -qF \"check: jig-no-such-tool isn't installed: brew install it\" && ! echo \"\$0\" | grep -qx ran" "$out"
+usecheck <<'SH'
+need sh "it is there" && echo ran
+if need --optional "ui tests: no display on every machine" jig-no-such-tool "brew install it"; then echo ui; fi
+SH
+msg="need: an optional step whose tool is missing is skipped, said, and the check goes on; one there runs"
+out=$(./$C 2>&1); rc=$?; expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx ran && ! echo \"\$0\" | grep -qx ui && echo \"\$0\" | grep -q '^check: not run: ui tests: no display on every machine'" "$out"
+usecheck <<'SH'
+if need --optional "ui tests: no display on every machine" sh "it is there"; then false || fail "ui tests failed"; fi
+SH
+msg="need: an optional step whose tool is there runs as the template says, and one that fails fails the check"
+out=$(./$C 2>&1); rc=$?; expect_pass sh -c "test $rc = 2 && echo \"\$0\" | grep -qx 'check: ui tests failed' && grep -qF 'then <the step> || fail' '$TC'" "$out"
+usecheck <<'SH'
+if need --optional "ui tests: no display on every machine" jig-no-such-tool "brew install it"; then echo ui; fi
+SH
+msg="need: every example step in the template names its tool with it"
+expect_pass sh -c "test \"\$(grep -c '^ *# need ' '$TC')\" -ge 11 && ! grep -E '^ *# .*\|\| fail ' '$TC' | grep -vqE '^ *# *(if )?need '"
+
+git add -A && git commit -qm "a check with an optional step"
+export XDG_STATE_HOME="$T/nc-state"
+full() { $J queue --full -- ./$C --full >/dev/null 2>&1; }
+full; $J checked --tier 3 --effort 4 --seconds 5 > "$T/nc.out" 2>&1
+h=$(git rev-parse HEAD)
+msg="skipped: jig checked records the step and its reason, from the newest jig queue --full run"
+expect_pass sh -c "grep -qx '$h	3	4	5	$(date +%Y-%m-%d)		ui tests: no display on every machine' .git/jig/checked.log && grep -q 'not complete. Not run: ui tests' '$T/nc.out'"
+msg="skipped: status shows the run as not complete, never as the last complete check"
+out=$($J status 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^last check: not complete, .*not run: ui tests: no display' && ! echo \"\$0\" | grep -q '^last complete check'" "$out"
+$J open M >/dev/null && git add -A && git commit -qm "open M"
+( cd .git/jig/worktrees/M && printf 'int m;\n' > src/m.c && git add -A && git commit -qm m && $J reviewed >/dev/null \
+  && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note M" )
+$J gate M >/dev/null 2>&1; ( cd .git/jig/worktrees/gate-M && full; $J checked --tier 3 --effort 4 --seconds 5 >/dev/null 2>&1 )
+msg="skipped: mark gated refuses the run, naming the step and --batch, and next says the same"
+out=$($J mark M gated 2>&1); rc=$?; out2=$($J next M 2>&1)
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"isn't complete (not run: ui tests.*gated --batch\" && echo \"\$1\" | grep -q \"^M: gate .*isn't complete (not run: ui tests.*gated --batch\"" "$out" "$out2"
+$J mark M gated --batch >/dev/null 2>&1; $J merge M >/dev/null 2>&1
+full; $J checked --tier 3 --effort 4 --seconds 5 >/dev/null 2>&1
+msg="skipped: a release refuses the batch's merge on a run that skipped a step, naming it"
+out=$($JREL --version 1.1.0 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"merge M.*isn't complete (not run: ui tests\" && ! git tag | grep -qx v1.1.0" "$out"
+mkdir -p "$T/nc-bin" && printf '#!/bin/sh\n' > "$T/nc-bin/jig-no-such-tool" && chmod +x "$T/nc-bin/jig-no-such-tool"
+PATH="$T/nc-bin:$PATH" full; $J checked --tier 3 --effort 4 --seconds 6 >/dev/null 2>&1
+msg="skipped: with the tool there, the next run is complete, and the release takes it"
+expect_pass sh -c "$J status | grep -q '^last complete check: 6s' && ! $J status | grep -q 'not complete' && $JREL --version 1.1.0 >/dev/null 2>&1 && git tag | grep -qx v1.1.0"
+
+msg="levels: a check with commands in its quick part alone is whole: --full runs both parts, the quick one ran, and its record gates a job"
+sed 's/^echo "check: quick"$/&\necho "quick ran"/' "$TC" > $C && git add -A && git commit -qm "quick alone"
+$J open Q >/dev/null && git add -A && git commit -qm "open Q"
+( cd .git/jig/worktrees/Q && printf 'int q;\n' > src/q.c && git add -A && git commit -qm q && $J reviewed >/dev/null \
+  && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note Q" )
+$J gate Q >/dev/null 2>&1
+out=$(cd .git/jig/worktrees/gate-Q && $J queue --full -- ./$C --full 2>/dev/null; $J checked --tier 3 --effort 4 --seconds 1 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qx 'quick ran' && echo \"\$0\" | grep -qx 'check: full' && $J mark Q gated >/dev/null 2>&1" "$out"
+
+$J merge Q >/dev/null 2>&1
+$J open Z >/dev/null && git add -A && git commit -qm "open Z"
+( cd .git/jig/worktrees/Z && git rm -q $C && git commit -qm z && $J reviewed >/dev/null \
+  && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note Z" )
+msg="no check: a job that removes the check trunk has is refused by the gate and by both marks, never passed as a repo with none"
+out=$($J gate Z 2>&1); rc=$?; out2=$($J mark Z gated 2>&1); rc2=$?; out3=$($J mark Z gated --batch 2>&1); rc3=$?
+expect_pass sh -c "test $rc != 0 -a $rc2 != 0 -a $rc3 != 0 && for o in \"\$0\" \"\$1\" \"\$2\"; do echo \"\$o\" | grep -qF 'job Z removes $C, which main has' || exit 1; done && ! echo \"\$0\" | grep -q 'no check:'" "$out" "$out2" "$out3"
+msg="checked: with no check.sh here while trunk has one, nothing is recorded"
+n=$(wc -l < .git/jig/checked.log)
+expect_refuse sh -c "cd .git/jig/worktrees/Z && $J checked --tier 3 --effort 4 --seconds 1"
+expect_pass test "$(wc -l < .git/jig/checked.log)" = "$n"
+$J open Y >/dev/null && git add -A && git commit -qm "open Y"
+git rm -q $C && git commit -qm "no check, on the owner's word"
+( cd .git/jig/worktrees/Y && printf 'int y2;\n' > src/y2.c && git add -A && git commit -qm y && $J reviewed >/dev/null \
+  && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note Y" )
+msg="no check: a job opened before trunk's check was removed is promised none, by mark, by merge or by next"
+out=$($J mark Y gated 2>&1; $J merge Y 2>&1; $J mark Y gated --batch >/dev/null 2>&1; $J next Y 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -q 'no gate checkout for Y' && echo \"\$0\" | grep -q 'not gated: gate it first' && echo \"\$0\" | grep -q '^Y: merge ' && ! echo \"\$0\" | grep -qE 'complete check|the check it prints|one check on|complete suite'" "$out"
+$J open F >/dev/null && git add -A && git commit -qm "open F"
+( cd .git/jig/worktrees/F && withcheck && git add -A && git commit -qm f && $J reviewed >/dev/null \
+  && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note F" )
+msg="no check: a job that adds the first check.sh is gated on it: the gate prints the run, next names the checker, and mark waits for the record"
+out=$($J gate F 2>&1); out2=$($J next F 2>&1); out3=$($J mark F gated 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'queue --full -- .*check.sh --full' && echo \"\$1\" | grep -q '^F: check . checker' && echo \"\$2\" | grep -q 'no complete check is recorded'" "$out" "$out2" "$out3"
+$J mark F gated --batch >/dev/null 2>&1
+msg="no check: gated in a batch, that job's next still promises the one check on trunk"
+out=$($J next F 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^F: merge .*then one check on main for the batch'" "$out"
+# Lines that go on when a tool is absent.
+usecheck <<'SH'
+if command -v node >/dev/null 2>&1; then
+  npm test || fail "tests failed"
+fi
+if command -v idf.py >/dev/null; then
+  idf.py build || fail "build failed"
+else
+  echo "idf.py not found, skipping"
+fi
+which ruff && ruff check .
+command -v shellcheck || echo "no shellcheck"
+command -v jq || { 
+  echo "no jq"
+}
+if ! command -v go; then echo skip; else go vet; fi
+# command -v commented && nothing
+if command -v cmake; then cmake --build b; else fail "install cmake"; fi
+if ! command -v pnpm; then
+  exit 2
+fi
+command -v shopify >/dev/null 2>&1 || fail "shopify not found"
+command -v cc || { echo "no cc"; exit 2; }
+need npm "install Node.js"; npm test
+if need --optional "ui: no display" npx "install Node.js"; then npx ui || fail "ui failed"; fi
+SH
+msg="survey: each line that goes on when a tool is absent is listed, none that fails, and neither form of the helper"
+out=$($J survey --json 2>/dev/null | python3 -c "import json, sys; print(' '.join(e['text'].split('command -v ')[-1].split()[0].rstrip(';') for e in json.load(sys.stdin)['silent_skips']))")
+expect_pass test "$out" = "node idf.py which shellcheck jq go"
+msg="survey: it prints them with their line, and what to use instead"
+out=$($J survey 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^Lines of $C that go on when a tool' && echo \"\$0\" | grep -qE '^  [0-9]+: which ruff'" "$out"
+}
+
 # ---------------------------------------------------------------- check levels: --full, jig checked, batches, the Stop hook's skip
 sec_check_levels() {
 # A main/ folder beside trunk main, as firmware has: release finds trunk's last complete check (last_checked_on) by name.
-CL="$T/cl"; pcnew "$CL" && printf 'dist/\n' > .gitignore && mkf main/app.c && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+CL="$T/cl"; pcnew "$CL" && withcheck && printf 'dist/\n' > .gitignore && mkf main/app.c && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 msg="check levels: the template check.sh runs only its quick part with no argument"
 out=$(bash .jig/process/scripts/check.sh 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx 'check: quick' && ! echo \"\$0\" | grep -q 'check: full'" "$out"
@@ -8553,7 +8765,7 @@ msg="update: with a test: line in AGENTS.md, the check.sh finding names it as th
 sed -i.bak 's/^- test:   `TODO`$/- test: `npm test`/' AGENTS.md && rm AGENTS.md.bak && git commit -qam "test command"
 expect_pass sh -c "$UP 2>&1 | grep '.jig/process/scripts/check.sh: never reads --full' | grep -qF 'test command, \`npm test\`, is the candidate for the --full part'"
 msg="update: the template's check.sh, which reads --full, is not listed"
-cp "$P/jig/process/scripts/check.sh" .jig/process/scripts/check.sh && git commit -qam "two levels"
+withcheck && git commit -qam "two levels"
 expect_refuse sh -c "$UP 2>&1 | grep -q 'never reads --full'"
 
 # The CI route is gone: a complete check runs on the machine's queue like any run.
@@ -9185,7 +9397,7 @@ out=$($J roadmap unhold one/panel $OFF 2>&1); git commit -qm "let offline go" >/
 msg="rig placement: unhold takes the wait on the entry with it, naming it, as staging drop does, and the commit passes"
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q \"dropped one/w's wait on one/panel/$OFF\" && python3 -c \"import json, re; d = json.load(open('.jig/project/roadmap.json')); s = {x['id']: x for x in d['phases'][0]['scopes']}; assert 'after' not in s['w'], s\"" "$out"; [ $rc = 0 ] || echo "$out"
 # Waves: each scope with two or more specs that can start now is one wave, never across scopes.
-WV="$T/rgw"; pcnew "$WV" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+WV="$T/rgw"; pcnew "$WV" && withcheck && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 mkdir -p .jig/project/specs && for s in a1 a2 a3 b1 c1 c2 loose; do rspec $s "src/$s.txt"; done
 rspec a4 src/a4.txt 'Build after `a1` merges.'
 printf '# Roadmap\n\n## one\nScopes:\n- `a`: a\n- `b`: b\n\n## two\nScopes:\n- `c`: c\n' > .jig/roadmap.md && rj
@@ -9241,7 +9453,7 @@ expect_pass rstate "c = i['.jig/project/specs/c2.md']; assert c['waits_on'] == [
 
 # ---------------------------------------------------------------- a wave's plan, worked out before its jobs open
 sec_wave() {
-WP="$T/wp"; pcnew "$WP" && mkdir -p src lib docs && for f in src/a.txt src/b.txt lib/l.txt package-lock.json; do printf 'x\n' > $f; done && printf '# I\n' > docs/index.md
+WP="$T/wp"; pcnew "$WP" && mkdir -p src lib docs && for f in src/a.txt src/b.txt lib/l.txt package-lock.json; do printf 'x\n' > $f; done && printf '# I\n' > docs/index.md && withcheck
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 board "b['systems'] = {'src': {'page': 'docs/index.md', 'code': ['src/**', 'package-lock.json'], 'tests': ['smoke'], 'depends': []}}"
 wspec() {  # wspec <name> <Touches lines> [extra line]
@@ -9260,6 +9472,9 @@ msg="wave plan: a clean wave reports nothing, a slot per job, each role's settin
 was=$(all); out=$($J wave plan one/a 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx '  nothing would collide' && echo \"\$0\" | grep -qx '  a1: slot 0' && echo \"\$0\" | grep -qx '  a2: slot 1' && echo \"\$0\" | grep -qx '    worker: tier 2, effort 3' && echo \"\$0\" | grep -qx '    checker: tier 3, effort 4' && echo \"\$0\" | grep -qx '  docs/index.md: a1, a2 (append-only)' && echo \"\$0\" | grep -q '^  with subagents: 3 (2 workers, .* 1 checker)' && ! echo \"\$0\" | grep '^  with subagents' | grep -q investigator && echo \"\$0\" | grep -q '^  with none: 10,' && ! echo \"\$0\" | grep -q 'model family'" "$out"
 [ $rc = 0 ] || echo "$out"
+msg="wave plan: with no check.sh it counts no checker, with subagents or with none"
+mv .jig/process/scripts/check.sh "$T/wp-check"; out=$($J wave plan one/a 2>&1); mv "$T/wp-check" .jig/process/scripts/check.sh
+expect_pass sh -c "echo \"\$0\" | grep -qx '  with subagents: 2 (2 workers, each starting its own reviews and checks)' && echo \"\$0\" | grep -q '^  with none: 9,' && ! echo \"\$0\" | grep -q '1 checker'" "$out"
 msg="wave plan: an unclaimed Touches glob, a lockfile two specs change and an after between specs that don't meet are each reported once"
 out=$($J wave plan one/b 2>&1)
 expect_pass sh -c "test \"\$(echo \"\$0\" | sed -n '/^Before any/,/^\$/p' | sed 1d | grep -c .)\" = 3 && echo \"\$0\" | grep -q '^  b1: no system in .jig/product/systems.json claims .lib/\*\*.' && echo \"\$0\" | grep -q '^  b1, b2 would each change the lockfile .package-lock.json.' && echo \"\$0\" | grep -q '^  b4 builds after b1, but their Touches don.t meet' && echo \"\$0\" | grep -qx '  src/a.txt: b1, b2' && echo \"\$0\" | grep -qx '  src/c.txt: b2, b3' && echo \"\$0\" | grep -qx '  b4: slot 3, its worker starts by reading'" "$out"
@@ -11036,7 +11251,7 @@ msg="python: what jig starts gets the Python running jig as JIG_PYTHON, check.sh
 printf '#!/bin/sh\necho "JIG_PYTHON=$JIG_PYTHON"\n' > .jig/process/scripts/check.sh
 out=$(XDG_STATE_HOME="$T/state" $RJ queue -- bash .jig/process/scripts/check.sh 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx \"JIG_PYTHON=$REAL\"" "$out"
-git checkout -q -- .jig/process/scripts/check.sh
+rm .jig/process/scripts/check.sh
 msg="python: the commands jig prints name python3 off Windows, py -3 on it"
 out=$($J open PX 2>&1)
 if [ -n "$win" ]; then want='py -3'; else want=python3; fi
@@ -12209,8 +12424,8 @@ msg="survey: a repo that sets data and doesn't run jig schema check in check.sh 
 out=$($J survey 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q \"doesn't run .jig schema check.\"" "$out"
 msg="survey: uncommented, the step is no longer listed"
-sed -i.bak 's/^# python3 .jig\/jig.py schema check/python3 .jig\/jig.py schema check/' .jig/process/scripts/check.sh && rm .jig/process/scripts/check.sh.bak
-out=$($J survey 2>&1); git checkout -q -- .jig/process/scripts/check.sh
+sed 's/^# \(need python3 .*jig.py schema check\)/\1/' .jig/process/templates/check.sh > .jig/process/scripts/check.sh
+out=$($J survey 2>&1); rm .jig/process/scripts/check.sh
 expect_pass sh -c "! echo \"\$0\" | grep -q \"doesn't run .jig schema check.\"" "$out"
 
 # D24: a released repo with a hazard raising its exposure.
@@ -12880,7 +13095,7 @@ python3 -c "import json; f='.jig/product/systems.json'; d=json.load(open(f)); d[
 git add -A && git -c core.hooksPath=/dev/null commit -qm boards && $UP --apply >/dev/null 2>&1
 expect_pass fwhas
 msg="survey: a firmware repo whose check.sh doesn't run the firmware check is told, and no longer once it does"
-a=$($J survey 2>/dev/null | grep -c "doesn't run elf_ksf_check.py"); sed -i.bak 's/^# \(NM=.*elf_ksf_check\)/\1/' .jig/process/scripts/check.sh && rm .jig/process/scripts/check.sh.bak
+a=$($J survey 2>/dev/null | grep -c "doesn't run elf_ksf_check.py"); sed 's/^# \(need .*elf_ksf_check\)/\1/' .jig/process/templates/check.sh > .jig/process/scripts/check.sh
 expect_pass test "$a$($J survey 2>/dev/null | grep -c "doesn't run elf_ksf_check.py")" = 10
 msg="firmware: init, run from the repo's own copy, writes both back from the clone's stash"
 rm -f $FR $FC; $J init --visibility private >/dev/null 2>&1
@@ -13113,6 +13328,7 @@ findings
 headings
 cheaper_rounds
 waiting
+no_check
 check_levels
 role_line
 svg
@@ -13172,7 +13388,7 @@ if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, it
   # A home of its own too, the one default left that names the machine: a command that drops the
   # variables above writes here, where the isolation case finds it, never in the owner's config.
   mkdir -p "$T/home" && export HOME="$T/home" USERPROFILE="$T/home"
-  unset JIG_QUEUE_RUN JIG_QUEUE_WIDTH JIG_QUEUE_SLOT
+  unset JIG_QUEUE_RUN JIG_QUEUE_WIDTH JIG_QUEUE_SLOT JIG_SKIPPED
   # A machine set up as the owner's are: a token key beside the repos list.
   python3 -c "import os, sys; open(sys.argv[1], 'wb').write(os.urandom(32))" "$T/token-key"
   exec > "$2/$3.out" 2>&1 < /dev/null

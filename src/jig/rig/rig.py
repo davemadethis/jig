@@ -37,7 +37,7 @@ from jig.cites.links import links_line, links_report, links_text, reach_of
 from jig.staging.staging import built_by, cmd_staging, quiet_resolve, staged_records
 from jig.reviews.handoff import close_specs
 from jig.reviews.steps import in_flight_line, next_line, next_step
-from jig.rig.wave import WAVE_PER_JOB, WAVE_SHARED
+from jig.rig.wave import WAVE_PER_JOB, wave_shared
 
 # The order every list in `jig rig` keeps, so the same state prints the same bytes.
 RIG_KINDS = ("spec", "staged", "feedback", "next-step")
@@ -500,7 +500,7 @@ def rig_waves(items: list[dict]) -> list[dict]:
             reading.append(pick["path"])
         if not now or len(held) < 2:
             continue
-        sessions = {k: v * len(held) for k, v in WAVE_PER_JOB.items()} | WAVE_SHARED
+        sessions = {k: v * len(held) for k, v in WAVE_PER_JOB.items()} | wave_shared()
         out.append({"scope": scope, "specs": now + reading, "reading": reading,
                     "sessions": dict(sessions, total=sum(sessions.values()))})
     return out

@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from jig.base.paths import CHECK, CITES, DECISIONS, DIR, IDEAS, SPECS
+from jig.base.paths import CHECK, CITES, DECISIONS, DIR, IDEAS, NO_CHECK, SPECS
 from jig.base.git import die, differing, git, main_root, matches, show_at
 from jig.base.files import python, runs_itself, shell_word
 from jig.board.board import Board
@@ -25,6 +25,7 @@ from jig.reviews.sync import changed_since, merge_trunk
 from jig.reviews.handoff import handoff_notes
 from jig.reviews.checkouts import (
     abandon_gate_merge, gate_scratch, remove_checkout, remove_gate_scratch)
+from jig.reviews.checks import check_removed
 from jig.reviews.steps import last_review, read_blocking
 
 
@@ -138,6 +139,9 @@ def cmd_gate(root: Path, args) -> int:
             return 1
     m = re.search(r"^Commit: (\w+)", body, re.M)
     commit = m.group(1) if m else branch
+    if job is not None and (removed := check_removed(trunk, name, commit)):
+        print(removed, file=sys.stderr)
+        return 1
     unpaged = board_refusals(board.data, trunk, commit)
     if unpaged:
         for u in unpaged:
@@ -219,21 +223,11 @@ def cmd_gate(root: Path, args) -> int:
                 for l in lines:
                     print(f"  {l}", file=sys.stderr)
         return 1
-    print(f"{scratch} holds {commit[:12]} with {trunk} merged in. Run the project checks there; "
-          "jig never runs them:\n")
-    # As the hooks run it: itself when executable (any language), through bash when not.
-    check = f"./{CHECK}"
-    # A subshell: a shell left inside the checkout would sit in a deleted folder once it's removed.
-    # The complete level: the gate is the check step's, the one place it runs per job.
-    # Through the queue: two complete checks at once each run slower than both in turn.
-    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py queue --full -- "
-          f"{'' if runs_itself(where / check) or os.name == 'nt' else 'bash '}{check} --full)")
-    step = role_settings(board.data)[0]["checker"]
-    print(f"\nThe check step runs it: tier {step['tier']}, effort {step['effort']}. When it passes, "
-          f"record it there, with the seconds it took:")
-    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py checked --tier {step['tier']} "
-          f"--effort {step['effort']} --seconds <s>)")
-    print()
+    holds = f"{scratch} holds {commit[:12]} with {trunk} merged in."
+    if (where / CHECK).is_file():
+        say_check(board, where, scratch, holds)
+    else:
+        print(f"{holds} {NO_CHECK}\n")
     # The merge closes the job's spec and its `Bug-for:` specs alike (close_specs).
     closing = []
     if job is not None:
@@ -257,6 +251,24 @@ def cmd_gate(root: Path, args) -> int:
         print("Then merge it, and remove the checkout (no job: solo work, so there is no board "
               f"state to mark):\n  git worktree remove --force {shell_word(scratch)}")
     return 0
+
+
+def say_check(board: Board, where: Path, scratch: str, holds: str) -> None:
+    """Print the complete check to run in the gate's checkout WHERE, and the command that records it."""
+    print(f"{holds} Run the project checks there; jig never runs them:\n")
+    # As the hooks run it: itself when executable (any language), through bash when not.
+    check = f"./{CHECK}"
+    # A subshell: a shell left inside the checkout would sit in a deleted folder once it's removed.
+    # The complete level: the gate is the check step's, the one place it runs per job.
+    # Through the queue: two complete checks at once each run slower than both in turn.
+    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py queue --full -- "
+          f"{'' if runs_itself(where / check) or os.name == 'nt' else 'bash '}{check} --full)")
+    step = role_settings(board.data)[0]["checker"]
+    print(f"\nThe check step runs it: tier {step['tier']}, effort {step['effort']}. When it passes, "
+          f"record it there, with the seconds it took:")
+    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py checked --tier {step['tier']} "
+          f"--effort {step['effort']} --seconds <s>)")
+    print()
 
 
 def closes_with(spec: str) -> list[str]:

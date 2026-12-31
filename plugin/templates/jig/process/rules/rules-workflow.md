@@ -88,12 +88,13 @@ read is refused outright: its publics are written only by the export (`rules-exp
 after it, one trunk commit rewrites each note's `Commit:`, full or short, to its new hash, read from
 `git filter-repo`'s commit map (`.git/filter-repo/commit-map`). The hook passes it as it is. A
 record's `idea NN (<commit>)` and a documents-map entry's `commit` stay as they are: jig reads
-each only when it is added. A complete check is recorded on the rewritten trunk before the next
+each only when it is added. In a repo with a `check.sh`, a complete check is recorded on the rewritten trunk before the next
 release.
 
 **Fixed, whatever the config says:** the owner's word before merge, push, publish and release;
 a live grant's holder may give it for merge, never for push, release or publish; no config key
-widens a grant; a fresh context for every review; a complete check before a release. The commit
+widens a grant; a fresh context for every review; a complete check before a release, in a repo with a
+`check.sh`. The commit
 hook refuses any key that weakens a fixed rule.
 
 **Grant.** The owner lends their word to one node only by typing `/jig:grant` with one bound:
@@ -257,15 +258,30 @@ it refuses and writes nothing.
 
 ### Two levels of check
 
-`.jig/process/scripts/check.sh` has two levels. With no argument it runs the quick part: what runs
+`.jig/process/scripts/check.sh` is the repo's own, written from `.jig/process/templates/check.sh`
+once there is a command to run. A repo with nothing to check has none: jig starts no check there,
+asks for none, refuses nothing for the lack of one and records nothing as passed, and the gate,
+`jig status` and the release say `no check: this repo has none`. The gate reads the
+checkout it makes, so a job that adds the first `check.sh` runs it. It refuses a job that removes the
+one trunk has: the owner decides that a repo has no check.
+
+It has two levels. With no argument it runs the quick part: what runs
 on every stop and while working (lint, type-check, unit tests). With `--full` it runs the
-quick part, then the complete one (the full suite, slow and end-to-end tests). While working,
-the worker runs `check.sh` and the parts its change touched, never `--full`. Review
+quick part, then the complete one (the full suite, slow and end-to-end tests). A quick part alone
+is a whole check. While working, the worker runs `check.sh` and the parts its change touched, never `--full`. Review
 reruns no check the builder's report shows for the same commit. Only the checker runs
 `--full`.
 
+A step whose tool is missing fails the check, saying how to install it: the template's `need` does
+that. A step the repo marks optional, `if need --optional "<step>: <reason>" …`, may be skipped, and
+writes its step and reason to the file `jig queue --full` names in `JIG_SKIPPED`. `jig checked`
+reads that file from the newest finished `jig queue --full` run in the checkout, and its record
+says what was not run. Such a run is not a complete check: `jig mark <job> gated` refuses it, a
+release doesn't take it for the check a batch owes, and `jig status` says it is not complete.
+`jig survey` lists each line of `check.sh` that goes on without its tool and doesn't use `need`.
+
 `jig checked --tier N --effort N --seconds S` records a complete run that passed: HEAD, the
-checker's numbers, the seconds and the date, in `.git/jig/checked.log` (never committed;
+checker's numbers, the seconds, the date and each optional step not run, in `.git/jig/checked.log` (never committed;
 shared by every worktree). It warns when the numbers differ from the checker's. In a
 job's gate checkout that no longer holds the commit the job's newest note names, it records
 nothing and names `jig gate <job>`. In a check's checkout (`jig checkout check`) it records
@@ -315,11 +331,12 @@ and takes no lock of its own, so two complete checks queue like any two runs.
 
 A single job keeps its own gate check: `jig queue --full -- ./.jig/process/scripts/check.sh --full`
 once in the gate's checkout, `jig
-checked` there, then `jig mark <job> gated`, which refuses without that record.
+checked` there, then `jig mark <job> gated`, which refuses without that record. With no `check.sh`
+in the checkout it needs none.
 
 A batch of jobs gated together owes one complete check instead: each is marked `jig mark <job>
 gated --batch`, they merge in sequence with `jig sync` between them, and `jig merge` writes
-`Check: batch` into each one's merge commit. Then, before a push or a release, `check.sh
+`Check: batch` into each one's merge commit. Then, in a repo with a `check.sh`, before a push or a release, `check.sh
 --full` runs once on trunk's tip, in the checkout `jig checkout check` makes, and `jig checked`
 there. `jig release` refuses while a merge on
 trunk since its last recorded check carries `Check: batch`. When that check fails, `jig

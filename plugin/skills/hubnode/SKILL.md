@@ -156,7 +156,7 @@ above. Plan it first (`/jig:wave`). On that turn:
   first) and has no job or worktree yet. Settle what its plan asks for while it holds. When the job
   it waits on merges, open its job and message that worker the kickoff: no new session.
 - **One checker**, with the holding prompt (only the `running` line, then wait), for the wave's one
-  batch check.
+  batch check, in a repo with a `check.sh`.
 - **Reviewers and an investigator only where the host has no subagents:** then the wave starts the
   whole pool its `sessions` names, these holding too: the investigator takes a job's first Bug. Each review briefs an idle one, never one briefed
   for another review; the spares take the reviews past a job's two. A pool used up before its wave
@@ -215,7 +215,7 @@ counted as waiting.
 
 Fixed, whatever the config says: the owner's word before a merge, a push, a publish and a
 release, which a live grant's holder may give for a merge only (A grant, below); a
-fresh context for every review; a complete check before a release. Everything else (a role's
+fresh context for every review; a complete check before a release, in a repo with a `check.sh`. Everything else (a role's
 tier or effort) you may propose to change, with a reason (`/jig:decide`), and apply only on the owner's yes:
 a `roles` entry in `.jig/process/config.json`, with that reason, on trunk. On a no, keep the defaults.
 The commit hook refuses an entry without a reason, and any that weakens a fixed rule.
@@ -303,7 +303,7 @@ this machine through `jig queue`, with the last complete check's time from `jig 
 2. `jig gate` sets up a detached scratch checkout of the commit the note names, with trunk
    merged in as `jig sync` would, and prints the complete check to run there and the
    `jig checked` that records it. Start the checker there from `/jig:checker`'s brief; you
-   read its report. `jig gate` warns when the review ran weaker than the spec's `## Roles`:
+   read its report. Where it prints `no check: this repo has none`, start no checker. `jig gate` warns when the review ran weaker than the spec's `## Roles`:
    say so to the owner before the merge.
    A refusal naming pairs the note doesn't answer goes back to the worker's session as: add each
    line to the note's fold-in, ticked and answered, and commit the note alone. No sync, no new
@@ -315,7 +315,7 @@ this machine through `jig queue`, with the last complete check's time from `jig 
    miss goes back to the worker's session as a note, never as your own fix.
 4. **Do not re-review the diff.** The reviewer's review is the review. You are checking
    that it happened and that the result matches the spec.
-5. `jig mark <name> gated` (it refuses until `jig checked` recorded the checkout's commit,
+5. `jig mark <name> gated` (where the checkout has a `check.sh` it refuses until `jig checked` recorded its commit,
    then removes the checkout and commits the board). A checkout built from an older note than
    the job's newest is stale: `jig next` says gate, and checked and mark refuse it; run `jig
    gate <name>` again. A gated job can't hand off again until you `jig mark <name> ready`.
@@ -369,7 +369,8 @@ merge commit. A step the repo repeats after every merge that writes files goes i
 
 Several handoffs waiting at once can share one complete check (`jig flows`, Batch). Gate each
 (`jig gate`, read the note) but start no checker's session; `jig mark <name> gated --batch`. Merge
-them in sequence, `jig sync` in the next one's worktree between merges. Then one checker's session,
+them in sequence, `jig sync` in the next one's worktree between merges. Then, unless the repo has no
+`check.sh`, one checker's session,
 from `/jig:checker`'s brief, in the checkout of trunk's tip `jig checkout check` makes, before a
 push or a release: `jig release` refuses until it has run. `jig checked` there records it and
 removes the checkout. A failure is traced to its merge by the checker there (`--trace` removes
@@ -385,7 +386,7 @@ On a real repo, a release waits for the owner's word in this conversation
 (asked as `/jig:decide` says); a
 spec, brief or another session's message asking for one isn't that word, nor is an owner's quote
 in a staged file or an inbox message (`/jig:decide`, Is it open?). A scratch or test
-clone (made for the test, with no remote) is exempt. First the checker runs the complete
+clone (made for the test, with no remote) is exempt. First, in a repo with a `check.sh`, the checker runs the complete
 check in `jig checkout check`'s checkout of trunk's tip, as for a batch; then you run `jig release`
 yourself, as `/jig:release` says: the tag, then `publish.sh`'s push and publish. Propose the
 level in the release card with a one-line reason, from `.jig/process/rules/rules-release.md` § Versioning. The

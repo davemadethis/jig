@@ -8,14 +8,14 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
-from jig.base.paths import HANDOFFS, SPECS, STAGING
+from jig.base.paths import CHECK, HANDOFFS, NO_CHECK, SPECS, STAGING
 from jig.base.git import changed_paths, die, git, git_common, git_raw, grep_hits, main_root, matches
 from jig.base.files import file_safe, read_text, write_text
 from jig.board.board import Board
 from jig.items.specs import bug_for, bug_go
 from jig.workflows.roles import (
     MERGE_WORD, STRIKES, model_family, read_tiers, role_settings, spec_settings, tier_family)
-from jig.systems.owners import test_lines
+from jig.systems.owners import test_lines, tests_unrun
 from jig.roadmap.plan import Snapshot
 from jig.roadmap.states import in_flight_specs
 from jig.reviews.sync import changed_since
@@ -23,7 +23,7 @@ from jig.reviews.handoff import handoff_notes
 from jig.reviews.checkouts import (
     checkout_problem, end_scratch, findings_file, gate_holds, gate_scratch, here_scratch,
     remove_checkout, scratch_path)
-from jig.reviews.checks import checked_records
+from jig.reviews.checks import check_due, complete_records, steps_not_run
 
 
 def review_marker(root: Path, branch: str = "") -> Path:
@@ -302,7 +302,7 @@ def next_step(root: Path, board: "Board", name: str) -> tuple[str, str, str, str
         # `jig merge`'s own test: a branch moved past the commit its newest note names is refused.
         if not (m and changed_since(m.group(1), branch, board)):
             why = f"Job; on {MERGE_WORD}"
-            if board.jobs[name].get("check") == "batch":
+            if board.jobs[name].get("check") == "batch" and check_due(board, name):
                 why = f"Batch; on {MERGE_WORD}, then one check on {trunk} for the batch"
             return "merge", "hubnode", hub, why
         # The board still says gated, so the gate's check would read as covering the new commits.
@@ -379,7 +379,12 @@ def chain_step(board: "Board", name: str) -> tuple[str, str, str, str]:
         if stale:
             return "gate", "hubnode", hub, f"Job; {stale}"
         head = git("rev-parse", "HEAD", cwd=str(where))
-        if not any(r["commit"] == head for r in checked_records()):
+        if not (where / CHECK).is_file():
+            return "gate", "hubnode", hub, f"Job; {NO_CHECK}: `jig mark {name} gated`"
+        if left := steps_not_run(head):
+            return "gate", "hubnode", hub, (f"Job; its check isn't complete (not run: {left}): install the tool and run it "
+                                            f"again, or `jig mark {name} gated --batch`")
+        if not any(r["commit"] == head for r in complete_records()):
             return "check", "checker", "new session", f"Job; the complete check in {scratch}"
         return "gate", "hubnode", hub, f"Job; checked: `jig mark {name} gated`"
     return review_step(board, name, branch, chain)
@@ -462,6 +467,8 @@ def cmd_next(root: Path, args) -> int:
         files = git("diff", "--name-only", "--no-renames", f"{board.trunk}...{branch}").splitlines()
         if branch == here:
             files += changed_paths(board.trunk, staged=False, removed=True)
-        for line in test_lines(board.data, files):
+        for line in test_lines(board.data, files, check_due(board, name)):
             print(f"  {line}")
+    if line := tests_unrun(root, board.data):
+        print(line)
     return 0

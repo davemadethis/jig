@@ -48,7 +48,7 @@ Your kickoff comes as a message once the job you wait on has merged. Check in th
 
 ## Work
 
-While working, run `.jig/process/scripts/check.sh` and the tests `jig next` names for your change
+While working, run `.jig/process/scripts/check.sh`, where the repo has one, and the tests `jig next` names for your change
 (its systems' tests, then those of the systems that depend on them: a change across every system
 runs every system's tests), never `check.sh --full`: the complete check is the checker's, once per gate or batch. Run
 each through the queue, `jig queue -- <command>`: it waits for one of the machine's slots, so

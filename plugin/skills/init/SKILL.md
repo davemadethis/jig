@@ -74,11 +74,23 @@ Then:
 
 1. **Firmware?** If the repo has `sdkconfig`, `platformio.ini`, `idf_component.yml`, `west.yml`, `*.ino`, or a `main/` with C, keep the "Firmware" section of `AGENTS.md` and copy nothing else for it: when a board is ready to spec, `/jig:hardware` writes its page from a definition the owner gives, and lists the skills that fit it. Otherwise delete the "Firmware" section. If unsure, ask one question.
 2. `chmod +x .jig/process/scripts/*.sh`.
-3. **Fill what the code tells you.** In `AGENTS.md` Commands and `.jig/process/scripts/check.sh`: detect the build system (`package.json`, `Cargo.toml`, `pyproject.toml`, `CMakeLists.txt`, `idf.py`, `platformio.ini`) and replace the matching `TODO` lines. Leave anything you can't infer as `TODO` — don't guess.
+3. **Fill what the code tells you.** In `AGENTS.md` Commands: detect the build system (`package.json`, `Cargo.toml`, `pyproject.toml`, `CMakeLists.txt`, `idf.py`, `platformio.ini`) and replace the matching `TODO` lines. Leave anything you can't infer as `TODO` — don't guess.
+   **The check.** `init` writes no `.jig/process/scripts/check.sh`. Where the code shows a command
+   to check it with, copy `.jig/process/templates/check.sh` there, `chmod +x` it, uncomment or
+   write the steps, and delete the example steps you don't use. Keep `need <tool> "<how to install
+   it>"` on each step, so a missing tool fails the check. Use its `--optional` form only for a step
+   the owner says may be skipped. Then add this line to `AGENTS.md` Commands, after `run`:
+
+   ```
+   - check:  `.jig/process/scripts/check.sh` (the quick part: runs on every stop; must pass before you're done). `check.sh --full` adds the complete suite: the check step's, once per gate or batch
+   ```
+
+   Where the code shows no command, write no `check.sh` and ask nothing: jig then starts no check.
+   The quick part always has a command: the build, a lint, or the language's own syntax check.
    `check.sh` has two parts: the quick one (build, lint, fast unit tests) runs on every stop;
    the complete one, after `--full`, holds the full suite and slow or end-to-end tests, run only
-   by the checker at a gate. A suite you can't split yet goes in the complete part, and the
-   quick part keeps the build.
+   by the checker at a gate. A suite you can't split yet goes in the complete part. With nothing
+   slow, leave the complete part empty: the quick part alone is a whole check.
    In `.jig/process/scripts/setup.sh`, install from what is there, and leave a TODO for anything else:
    `uv.lock` → `uv sync`; `poetry.lock` → `poetry install`; `requirements*.txt` → a venv and
    `pip install -r`; each `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock` → that tool's
@@ -114,7 +126,7 @@ Then:
    rest as the `database` skill's Set up once lists them), then run
    `python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" update --apply`, which writes
    `.jig/process/rules/rules-data.md`; uncomment the `jig schema check` step
-   in `check.sh`; and list each table the database holds under its system's `tables` with
+   in `check.sh`, writing the script first where there is none (step 3); and list each table the database holds under its system's `tables` with
    `"spec": "adopted"`. A repo with no database gets none of it.
 6. Write one sentence for the Project line in `AGENTS.md` from the README or the code. Mark it `(inferred)` so the owner corrects it.
 7. If the repo already has a `CLAUDE.md` with content, don't replace it; append `@AGENTS.md` and say so.

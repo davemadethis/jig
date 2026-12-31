@@ -30,7 +30,7 @@ checkout; a failure nobody can reproduce is reported with that path, so it can b
 
 ## Check
 
-Run the complete check once, through the queue: `(cd <checkout> && python3 .jig/jig.py queue
+A checkout with no `check.sh` has nothing to run: say so and stop. Otherwise run the complete check once, through the queue: `(cd <checkout> && python3 .jig/jig.py queue
 --full -- ./.jig/process/scripts/check.sh --full)`, output to `<out>`, timed. It waits for a slot and for
 any other complete check; jig holds the slot and never chooses what runs. When the suite makes repos, in any throwaway repo set both variables on every jig command, not by one `export`: an agent's shell may not keep it to the next command. Point them at a folder `<dir>` beside the repo, not inside its working tree, so jig's files never show as untracked there: `JIG_CONFIG=<dir>/repos.json XDG_CONFIG_HOME=<dir>/config python3 .jig/jig.py …`. That keeps the owner's own jig config untouched.
 
@@ -61,7 +61,7 @@ prints; the plan from it is the drafter's.
 
 ## Before a release
 
-Before a release: the complete check, as Check says, in the check checkout of trunk's tip,
+Before a release, in a repo with a `check.sh`: the complete check, as Check says, in the check checkout of trunk's tip,
 recorded with `jig checked`. That is all of it. You never run `jig release`: it commits on
 trunk, tags, and runs `publish.sh`, the push and the publish, which are the hubnode's on the
 owner's word (`/jig:release`).

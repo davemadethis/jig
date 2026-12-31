@@ -7,7 +7,8 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from jig.base.git import die, git, main_root
+from jig.base.paths import CHECK, NO_CHECK, skipped_file
+from jig.base.git import die, exists_at, git, main_root
 from jig.base.files import read_text
 from jig.board.board import Board
 from jig.workflows.roles import role_settings
@@ -21,21 +22,52 @@ def checked_log() -> Path:
 
 
 def checked_records() -> list[dict]:
-    """Every recorded complete check, oldest first."""
+    """Every recorded run of the complete check, oldest first, with the optional steps it skipped."""
     log = checked_log()
     out = []
     for line in (read_text(log).splitlines() if log.exists() else []):
         f = line.split("\t")
         # A sixth field is a CI run's URL, from when a complete check could run on GitHub Actions.
-        if len(f) in (5, 6) and all(x.isdigit() for x in f[1:4]):
+        # A seventh is the optional steps that didn't run: that run isn't complete.
+        if len(f) in (5, 6, 7) and all(x.isdigit() for x in f[1:4]):
             out.append({"commit": f[0], "tier": int(f[1]), "effort": int(f[2]),
-                        "seconds": int(f[3]), "date": f[4], "url": f[5] if len(f) == 6 else ""})
+                        "seconds": int(f[3]), "date": f[4], "url": f[5] if len(f) > 5 else "",
+                        "not_run": f[6] if len(f) > 6 else ""})
     return out
+
+
+def complete_records() -> list[dict]:
+    """The recorded runs that ran every step, oldest first: what a gate or a release takes."""
+    return [r for r in checked_records() if not r["not_run"]]
+
+
+def check_due(board: Board, name: str) -> bool:
+    """Whether job NAME's gate has a check to run: trunk's, or the first one, which the job adds.
+    One the job only started with is gone once it takes in the trunk that removed it."""
+    branch = board.branch(name)
+    return bool(exists_at(board.trunk, CHECK) or exists_at(branch, CHECK)
+                and not exists_at(git("merge-base", board.trunk, branch), CHECK))
+
+
+def check_removed(trunk: str, name: str, rev: str) -> str:
+    """Why REV, job NAME's, can't be gated: it deletes the check TRUNK has, which would skip it.
+    A repo with nothing to check has none on trunk, so the owner's removal is made there."""
+    if not exists_at(trunk, CHECK) or not git("diff", "--name-only", "--no-renames", "--diff-filter=D",
+                                       f"{trunk}...{rev}", "--", f":(top){CHECK}"):
+        return ""
+    return (f"job {name} removes {CHECK}, which {trunk} has, so its complete check can't run: put it back. "
+            f"If the repo is to have no check, the owner decides: remove it on {trunk}, then `jig sync` in the job")
+
+
+def steps_not_run(commit: str) -> str:
+    """The steps COMMIT's newest recorded run skipped, when no run of it is complete."""
+    runs = [r["not_run"] for r in checked_records() if r["commit"] == commit]
+    return runs[-1] if runs and all(runs) else ""
 
 
 def last_checked_on(rev: str) -> str | None:
     """The newest commit on REV's first-parent line that has a complete check recorded."""
-    have = {r["commit"] for r in checked_records()}
+    have = {r["commit"] for r in complete_records()}
     # `--` on every call naming trunk: a branch named like a folder (firmware's main/) is
     # otherwise ambiguous to git, which fails, and git() reads that as nothing found.
     for c in git("rev-list", "--first-parent", rev, "--").splitlines():
@@ -71,7 +103,7 @@ def gate_job(root: Path) -> None:
 
 
 def cmd_checked(root: Path, args) -> int:
-    """Record that the complete check passed on HEAD; with --trace, how to find the merge that
+    """Record that the complete check passed on HEAD, and the steps it skipped; with --trace, how to find the merge that
     broke trunk since its last recorded one. jig records and prints; it never runs a check."""
     if args.trace is not None:
         trunk = Board.load(root).trunk
@@ -105,12 +137,22 @@ def cmd_checked(root: Path, args) -> int:
     head = git("rev-parse", "HEAD")
     if not head:
         die("no commit to record")
+    if not (root / CHECK).is_file():
+        if exists_at(trunk := Board.load(root).trunk, CHECK):
+            die(f"nothing recorded: there is no {CHECK} here, and {trunk} has one")
+        print(f"{NO_CHECK}, so nothing is recorded")
+        return 0
     gate_job(root)
+    left = skipped_file()
+    not_run = "; ".join(" ".join(l.split()) for l in read_text(left, errors="replace").splitlines() if l.strip()) \
+        if left.is_file() else ""
     log = checked_log()
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a", encoding="utf-8", newline="\n") as f:
-        f.write(f"{head}\t{args.tier}\t{args.effort}\t{args.seconds}\t{date.today().isoformat()}\n")
-    print(f"checked {head[:12]}: tier {args.tier}, effort {args.effort}, {args.seconds}s")
+        f.write(f"{head}\t{args.tier}\t{args.effort}\t{args.seconds}\t{date.today().isoformat()}"
+                + (f"\t\t{not_run}" if not_run else "") + "\n")
+    print(f"checked {head[:12]}: tier {args.tier}, effort {args.effort}, {args.seconds}s"
+          + (f", not complete. Not run: {not_run}" if not_run else ""))
     step = role_settings(Board.load(root).data)[0]["checker"]
     if (args.tier, args.effort) != (step["tier"], step["effort"]):
         print(f"warning: recorded tier {args.tier}, effort {args.effort}; the check step is "

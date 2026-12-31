@@ -176,7 +176,8 @@ Copy `${CLAUDE_PLUGIN_ROOT}/templates/jig/` to `.jig/` as `/jig:init` does, and
 `chmod +x .jig/process/scripts/*.sh`. `AGENTS.md` and `CLAUDE.md` are the plan's diet, not this copy.
 Where the diet moves lines to `.jig/process/process.md`, create it from
 `.jig/process/templates/process.md`, and add `AGENTS.md`'s pointer line naming its trigger ("Before a release, read `.jig/process/process.md` § Release").
-Keep `.jig/process/scripts/check.sh` and `format.sh` to fast checks — the Stop hook has a time limit.
+Write `.jig/process/scripts/check.sh` the way `/jig:init` does (step 3), only where there is a command to run,
+and keep its quick part and `format.sh` fast: the Stop hook has a time limit.
 Fill `.jig/process/scripts/setup.sh` the way `/jig:init` does. It replaces whatever the predecessor
 did to set up each new worktree, which goes with the predecessor in 6.5.
 Then ask the owner whether this repo is public (anyone may read it) or private, as `/jig:init`

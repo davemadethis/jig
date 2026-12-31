@@ -112,7 +112,7 @@ file. On a yes, show and make two edits:
    stays. Otherwise ask for the schema's name, and in a member of a family offer its head's. It is
    the only key this skill writes there.
 2. Uncomment the `jig schema check` step in `.jig/process/scripts/check.sh`; add it if the script
-   has none. Make this the last edit of the whole run, after The pointer in `AGENTS.md`.
+   has none, and write the script first if the repo has none (`/jig:init`, step 3). Make this the last edit of the whole run, after The pointer in `AGENTS.md`.
 
 After that edit a failing `jig schema check` step is expected, and the owner's to clear: never
 work around it. A failure in any other step of `check.sh` is not: look into it. Tell the owner

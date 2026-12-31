@@ -75,7 +75,7 @@ comment on that line reading `jig D15: <reason>`. A `library_tables` entry namin
 database holds is reported under D8, as a stale exemption.
 
 With no `pg_dump`, no URL in the variable, or a database it can't reach, the check fails and says
-what it lacks. It never passes having read nothing. `.jig/process/scripts/check.sh` carries its
+what it lacks. It never passes having read nothing. The template for `.jig/process/scripts/check.sh` carries its
 step commented in the quick part, so each stop runs it once uncommented. `jig survey` lists a repo
 with a database that doesn't run it.
 
@@ -112,7 +112,8 @@ By hand, in a repo with a database:
 3. Run `jig schema setup --existing` on the owner's word that `$<url_env>` holds the development
    database, or `jig schema setup` on a new one ([below](#commands)); the roles,
    `search_path` and TLS stay the `database` skill's steps.
-4. Uncomment the `jig schema check` step in `.jig/process/scripts/check.sh`.
+4. Uncomment the `jig schema check` step in `.jig/process/scripts/check.sh`; with no such file, copy
+   `.jig/process/templates/check.sh` there first.
 5. List each table the database already holds under its system's `tables` with
    `"spec": "adopted"`.
 
