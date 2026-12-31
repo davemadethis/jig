@@ -69,6 +69,7 @@ jig's tests are one file per system. A change runs its systems' tests, and each 
 - Interpreted: the staged `rules-code-and-tests.md` was one of three the owner dropped on 2026-12-24 ("drop all three"), as answered by `standards-rulesets`, which sets the standard for another repo's tests.
 - Interpreted: the proportional-checks report's issue 3 (tests that guard a whole schema) is answered by the list that follows `depends`: a system every other one depends on puts every test file on the list. A repo's own schema tests are that repo's map, under `rules-tests.md`.
 - The owner, 2026-12-30, leaving this in the build wave while the check work goes ahead of it: "I think we can leave this in the build wave". `check-records` is built first, and takes the item on which tests a change runs.
+- Interpreted: `tests_run_all`, a key saying that every test here runs the whole `jig.py`, is gone from this spec. It kept a pass from being reused across a code change, and since 2026-12-30 `check-records` reuses a pass on the same files only.
 - Corrected on the owner's word, 2026-12-29, "make all the spec corrections once the split has merged": a test file per system, since a system now holds several modules; no skill sentence; the suite once per batch.
 
 ## Roles
