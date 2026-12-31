@@ -54,9 +54,10 @@ def check_removed(trunk: str, name: str, rev: str) -> str:
 
 
 def steps_not_run(commit: str) -> str:
-    """The steps the newest complete check of COMMIT's files skipped, once `jig checked` recorded it."""
+    """The steps the newest complete check of COMMIT's files skipped, when it passed without them and
+    `jig checked` recorded it."""
     r = newest_complete(by_tree().get(tree_of(commit), []))
-    return "; ".join(r["skipped"]) if r and r.get("checked") else ""
+    return "; ".join(r["skipped"]) if r and r.get("checked") and run_passed(r) else ""
 
 
 def last_checked_on(rev: str) -> str | None:
@@ -64,7 +65,7 @@ def last_checked_on(rev: str) -> str | None:
     have = complete_checks()
     # `--` on every call naming trunk: a branch named like a folder (firmware's main/) is
     # otherwise ambiguous to git, which fails, and git() reads that as nothing found.
-    for line in git("log", "--first-parent", "--format=%H %T", rev, "--").splitlines():
+    for line in git("-c", "log.showSignature=false", "log", "--first-parent", "--format=%H %T", rev, "--").splitlines():
         commit, tree = line.split()
         if tree in have:
             return commit

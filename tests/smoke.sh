@@ -8783,7 +8783,7 @@ if [ "$full" = 1 ]; then
   [ ! -e "$CTL/edit" ] || printf 'late\n' >> src/a.py
 fi
 SH
-{ sed '/^# --- quick/,$d' "$TC"; printf 'printf x >> "$CTL/quick"\n[ ! -e "$CTL/quick-edit" ] || date +%%s%%N > during.txt\n'; cat "$T/rr-suite"; printf 'exit 0\n'; } > .jig/process/scripts/check.sh; chmod +x .jig/process/scripts/check.sh
+{ sed '/^# --- quick/,$d' "$P/jig/process/templates/check.sh"; printf 'printf x >> "$CTL/quick"\n[ ! -e "$CTL/quick-edit" ] || date +%%s%%N > during.txt\n'; cat "$T/rr-suite"; printf 'exit 0\n'; } > .jig/process/scripts/check.sh; chmod +x .jig/process/scripts/check.sh
 git add -A && git commit -qm init && $J init --visibility private >/dev/null
 board "b['systems'] = {'app': {'page': 'docs/page.md', 'code': ['src/**'], 'tests': ['tests/*.py', 'docs/page.md', 'suite']}, 'bare': {'page': 'docs/page.md', 'code': ['lib/**'], 'tests': ['docs/page.md']}}" && git add -A && git commit -qm board
 export XDG_STATE_HOME="$T/rr-state"

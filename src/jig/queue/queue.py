@@ -250,7 +250,7 @@ def run_command(cmd: list[str], env: dict | None = None, keep: Path | None = Non
     for sig in (signal.SIGTERM, getattr(signal, "SIGHUP", None)):
         if sig is not None:
             signal.signal(sig, forward)
-    kept = keep.open("ab", buffering=0) if keep else None
+    kept = open(keep, "ab", buffering=0) if keep else None
     tees = [Tee(proc.stdout, sys.stdout.buffer, kept), Tee(proc.stderr, sys.stderr.buffer, kept)] if kept else []
     while True:
         try:
