@@ -9816,6 +9816,9 @@ expect_pass sh -c "$J item show $O1 | grep -qF 'far-api ($O1): of, specced'"; [ 
 msg="interop: with that member giving no answer, its entries read not reached and the reason prints beside them"
 echo 'exit 5' > "$OF/hook.sh"; out=$($J roadmap --json 2>"$T/err"); rm "$OF/hook.sh"
 expect_pass oj "$out" "{h['state'] for h in d['phases'][0]['scopes'][0]['entries']} == {'not reached'}"; expect_pass grep -q "^of: its .* (exit 5: .*: its items read not reached" "$T/err"; [ "$fail" = 0 ] || cat "$T/err"
+msg="interop: and jig rig and jig item show give that reason, not that the repo isn't here"
+echo 'exit 5' > "$OF/hook.sh"; o1=$($J rig); o2=$($J item show $O1); rm "$OF/hook.sh"
+expect_pass sh -c "echo \"\$0\" | grep -q '^Not read: of: its .* (exit 5: .*: its items read not reached' && ! echo \"\$0\" | grep -q 'of can.t be reached' && echo \"\$1\" | grep -q '^  not read: of: its .* (exit 5'" "$o1" "$o2"; [ "$fail" = 0 ] || echo "$o1 / $o2"
 msg="interop: no commit asks a launcher"
 : > "$ASKLOG"; printf 'x\n' > docs/x.txt; git add -A; git commit -qm x >/dev/null 2>&1; expect_pass test ! -s "$ASKLOG"
 msg="interop: links in the head reaches the member nothing else names"
@@ -11652,7 +11655,12 @@ qg update-ref refs/remotes/origin/main master; qg branch -qD master; qsee quartz
 expect_pass sh -c "test $a = 11 && test \$(echo \"\$0\" | grep -c 'quartz-lamp → $QT') = 2" "$out"; [ "$fail" = 0 ] || echo "$a$out"
 msg="privacy: a member that moved to another flavor on trunk stays in its family while its checkout is on an older branch"
 Q="$PV/zorvil-app"; qg checkout -q -b old && qg checkout -q main && qg mv .jig .cjig && sed -i.bak 's/"flavor": "jig"/"flavor": "cjig"/' "$Q/.cjig/process/config.json" && rm "$Q/.cjig/process/config.json.bak" && qg add -A && qg commit -qm moved && qg checkout -q old
-expect_pass commit_ok "see zorvil-app"; back; qg checkout -q main; qg reset -q --hard HEAD~1; qg branch -qD old
+expect_pass commit_ok "see zorvil-app"; back; qg checkout -q main
+msg="privacy: and while an older copy of that trunk is around: an origin the move isn't pushed to, a leftover master, or a local main behind the origin's"
+qg update-ref refs/remotes/origin/main old; a=0; commit_ok "see zorvil-app" >/dev/null 2>&1 || a=1; back
+qg update-ref -d refs/remotes/origin/main; qg branch master old; commit_ok "see zorvil-app" >/dev/null 2>&1 || a=${a}2; back; qg branch -qD master
+qg update-ref refs/remotes/origin/main main; qg checkout -q -b feat; qg branch -qf main old; commit_ok "see zorvil-app" >/dev/null 2>&1 || a=${a}3; back
+expect_pass test "$a" = 0; [ "$fail" = 0 ] || echo "$a"; qg checkout -q main; qg branch -qD old feat; qg update-ref -d refs/remotes/origin/main
 msg="privacy: a listed repo whose trunk is no text stops nothing: jig repos names it in one line, and the search runs"
 Q="$PV/zorvil"; cp "$Q/.jig/process/config.json" "$T/zorvil.json"; a=""; out=""
 for t in '["main"]' '{"b": 1}'; do sed "s/\"trunk\": \"main\"/\"trunk\": $t/" "$T/zorvil.json" > "$Q/.jig/process/config.json"; r=$($J repos 2>&1); a=$a$?$(echo "$r" | grep -c '`trunk` isn.t text'); qsee zorvil; done; cp "$T/zorvil.json" "$Q/.jig/process/config.json"

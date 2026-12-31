@@ -88,11 +88,16 @@ def _ask(loc: Path) -> Answer:
                    for i, e in items.items() if isinstance(e, dict)}, waits, "")
 
 
+def unanswered(name: str) -> str:
+    """Why the repo NAME, asked for its items, gave none; "" for one that did, or that isn't asked."""
+    loc = repo_path(name)
+    return ask(loc).why if loc is not None and is_asked(loc) else ""
+
+
 def unreached(name: str) -> str:
     """Why the repo NAME can't be read: a name that finds several repos says so, never one of them."""
     if len(repo_matches(name)) > 1:
         return unknown_repo(name)
-    loc = repo_path(name)
-    if loc is not None and is_asked(loc):
-        return f"{name}: {ask(loc).why}"
+    if why := unanswered(name):
+        return f"{name}: {why}"
     return f"{name} isn't on this machine (`jig repos add {name} <path>`)"

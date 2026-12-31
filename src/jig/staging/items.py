@@ -9,6 +9,7 @@ from jig.base.paths import ROADMAP, SPECS, STAGING
 from jig.base.git import at_rev, die, git, in_index, is_main_worktree, main_root, on_trunk, read_raw
 from jig.base.files import read_text, shell_word, write_text
 from jig.board.board import Board
+from jig.family.ask import unreached
 from jig.items.items import (
     ITEM_KEYS, OLD_ENTRY_IN_JSON, RETIRED_ITEM_KEYS, ULID, after_file, body_top, header_list,
     id_items, is_item, is_item_id, is_spec, item_header, item_id_of, item_renames,
@@ -142,6 +143,8 @@ def item_show(root: Path, ids: list[str]) -> int:
             where = next(n for (n, _), a in zip(fam.asked, fam.answers) if i in a.items)
         print(f"{names[i]} ({i})" if i in names else i, end="")
         print(f": {where or 'found in no repo reachable here'}" + (f", {f}" if f else "") + f", {said}")
+        for n in fam.unreachable if fam is not None and said == "not reached" else []:
+            print(f"  not read: {unreached(n)}")
         for h in holding.get(i, []):
             print(f"  held by {h}")
         if not holding.get(i):

@@ -33,6 +33,7 @@ from jig.roadmap.held import ref_label
 from jig.roadmap.show import entry_names
 from jig.decisions.records import log_entries, render_entry
 from jig.decisions.touches import entry_touches
+from jig.family.ask import unanswered, unreached
 from jig.cites.links import links_line, links_report, links_text, reach_of
 from jig.staging.staging import built_by, cmd_staging, quiet_resolve, staged_records
 from jig.reviews.handoff import close_specs
@@ -525,9 +526,11 @@ def rig_text(state: dict) -> str:
     out = [line for line in (links_line(state["links"]), state.get("family_line"),
                              tuneup_line(state["tuneup_advisory"])) if line]
     out.append(f"{n} thing{'s' if n != 1 else ''} waiting on your answers; {m} can start now.")
-    if state.get("unreachable") and not state.get("headless"):
-        out.append(f"Not read: {', '.join(state['unreachable'])} can't be reached here (`jig repos`): "
+    away = [] if state.get("headless") else state.get("unreachable", [])
+    if gone := [n for n in away if not unanswered(n)]:
+        out.append(f"Not read: {', '.join(gone)} can't be reached here (`jig repos`): "
                    "the roadmap steps its trunk holds or takes aren't shown.")
+    out += [f"Not read: {unreached(n)}: its items read not reached." for n in away if n not in gone]
     out.append("\nCan start now:")
     for g, group in enumerate(state["groups"], 1):
         paths = group["paths"]

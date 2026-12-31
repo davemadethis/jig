@@ -137,7 +137,7 @@ class Board:
 
     @property
     def trunk(self) -> str:
-        return self.data.get("trunk", "main")
+        return trunk_of(self.data)
 
     def open_jobs(self) -> dict:
         return self.jobs        # a merge deletes the entry, so every one is open

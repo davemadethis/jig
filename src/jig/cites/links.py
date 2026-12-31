@@ -212,7 +212,8 @@ class RepoLinks:
 
 def links_report(root: Path, board: "Board", every: bool = False, everyone: bool = False) -> dict:
     """What `jig links` prints: `open`, each unsettled link as its kind, its repos and its line;
-    `scopes`, each scope other repos wait on; `not_reached`, each repo named and not on this machine.
+    `scopes`, each scope other repos wait on; `not_reached`, each repo named and not on this machine; `not_asked`,
+    each on another flavor that nothing seen here ties to this one.
     This repo's own, or, for EVERY, that of each repo tied to it. EVERYONE as in RepoLinks."""
     ln = RepoLinks(root, board, everyone)
     out: list[dict] = []
@@ -229,7 +230,7 @@ def links_report(root: Path, board: "Board", every: bool = False, everyone: bool
         bad, rows = cites_report(root, ln.cites[n], only)
         if bad and not rows:
             for line in bad:
-                add("cite", [n], f"{n}: {line}")
+                add("cite", [n], f"{n}: {line.replace(DIR, dotfolder(ln.locs[n])[0] or DIR, 1)}")
         for r in rows:
             if r.state in ("changed", "missing", "behind"):
                 add("cite", [n, ln.repo(CITE.match(r.row["cite"]).group(1))],
@@ -301,13 +302,15 @@ def links_report(root: Path, board: "Board", every: bool = False, everyone: bool
                              f"wait{'s' if len(who) == 1 else ''} on it; it is {'taken' if state == 'taken' else 'not taken'}"})
     order = list(LINK_KINDS)
     return {"open": sorted(out, key=lambda r: order.index(r["kind"])), "scopes": said,
-            "not_reached": [{"repo": x, "text": unreached(x)} for x in sorted(gone)]}
+            "not_reached": [{"repo": x, "text": unreached(x)} for x in sorted(gone)],
+            "not_asked": sorted(n for n, loc in ln.locs.items() if n not in ln.asked and is_asked(loc))}
 
 
 def links_line(links: dict) -> str:
     """The line `jig rig` and `jig status` open with; "" with nothing open."""
-    n = len(links["open"])
-    return f"Links: {n} open between this repo and others (`jig links`)" if n else ""
+    n, unasked = len(links["open"]), len(links["not_asked"])
+    more = f"; {unasked} on another flavor not asked" if unasked else ""
+    return f"Links: {n} open between this repo and others{more} (`jig links`)" if n else ""
 
 
 def links_text(links: dict) -> str:

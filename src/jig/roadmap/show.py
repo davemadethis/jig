@@ -12,7 +12,7 @@ from jig.registry.names import name_in
 from jig.registry.registry import repo_matches
 from jig.family.family import load_meta
 from jig.family.names import this_repo_names
-from jig.family.ask import unreached
+from jig.family.ask import unanswered, unreached
 from jig.items.items import after_repos
 from jig.roadmap.plan import (
     NO_PHASE, PHASE_TYPES, Snapshot, ensure_roadmap, held_scope, item_heads, leftover_roadmap, phase_key,
@@ -305,7 +305,7 @@ def cmd_roadmap(root: Path, args) -> int:
     for x in problems:
         say(x if x.startswith(ROADMAP) else f"{ROADMAP} {x}")
     for name in fam.unreachable:
-        say(f"{unreached(name)}: its items read not reached" if name in dict(fam.asked) else
+        say(f"{unreached(name)}: its items read not reached" if unanswered(name) else
             f"{name} can't be reached here (`jig repos`): its products' scopes read unknown")
     if fam.kind == "meta":
         for who, ref in unconfirmed(text, fam.owners):

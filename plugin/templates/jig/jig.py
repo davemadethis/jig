@@ -1260,7 +1260,7 @@ class Board:
 
     @property
     def trunk(self) -> str:
-        return self.data.get("trunk", "main")
+        return trunk_of(self.data)
 
     def open_jobs(self) -> dict:
         return self.jobs        # a merge deletes the entry, so every one is open
@@ -1985,25 +1985,33 @@ def family_loc(name: str) -> Path | None:
     return loc if loc is not None and loc.is_dir() else None
 
 
+def has_commit(loc: Path, ref: str) -> bool:
+    return bool(git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}", cwd=str(loc)))
+
+
+def newest_copy(loc: Path, branch: str) -> str:
+    """The one copy of BRANCH to read in the checkout at LOC: the origin's when the checkout has no
+    local one, or when its local one is behind the origin's, which the last fetch brought. The other
+    is out of date, and speaks for nothing."""
+    up = f"refs/remotes/origin/{branch}"
+    if has_commit(loc, up) and (not has_commit(loc, f"refs/heads/{branch}") or subprocess.run(
+            ["git", "merge-base", "--is-ancestor", f"refs/heads/{branch}", up], cwd=loc, capture_output=True).returncode == 0):
+        return up
+    return branch
+
+
 @functools.cache
 def repo_trunk(loc: Path) -> str:
-    """Any registered repo's trunk as its checkout at LOC knows it. The branch is the one its
-    config names, whichever flavor's, else its origin's default branch, else a local `main`, else `master`, and only
-    when it has neither, the branch it has checked out: a feature branch checked out there is
-    never read as its trunk. It is read at the origin's copy when the checkout has no local one,
-    or when its local one is behind the origin's, which the last fetch brought."""
-    def has(ref: str) -> bool:
-        return bool(git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}", cwd=str(loc)))
+    """Any registered repo's trunk as its checkout at LOC knows it, at its newest copy. The branch is
+    the one its config names, whichever flavor's, else its origin's default branch, else a local
+    `main`, else `master`, and only when it has neither, the branch it has checked out: a feature
+    branch checked out there is never read as its trunk."""
     origin = git("symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD", cwd=str(loc))
     t = (Board.trunk_name(loc) if any(dotfolder(loc))
          else origin.removeprefix("origin/") if origin
-         else next((b for b in ("main", "master") if has(f"refs/heads/{b}")), None)
+         else next((b for b in ("main", "master") if has_commit(loc, f"refs/heads/{b}")), None)
          or git("symbolic-ref", "--short", "-q", "HEAD", cwd=str(loc)) or "main")
-    up = f"refs/remotes/origin/{t}"
-    if has(up) and (not has(f"refs/heads/{t}") or subprocess.run(
-            ["git", "merge-base", "--is-ancestor", f"refs/heads/{t}", up], cwd=loc, capture_output=True).returncode == 0):
-        return up
-    return t
+    return newest_copy(loc, t)
 
 
 @functools.cache
@@ -2011,7 +2019,8 @@ def trunk_configs(loc: Path) -> list[dict]:
     """Every config the trunk of the repo checked out at LOC may hold. A checkout can be on a branch
     with another flavor's config, which names another trunk, so what it has out only adds a place to
     look: jig's own config is always read where the checkout's `.jig` says, else on `main`, else on
-    the origin's trunk or `master`. A config missed here is a family name the privacy search lets through."""
+    the origin's trunk, with `master` for a repo that has no `main`, each at its
+    newest copy. A config missed here is a family name the privacy search lets through."""
     paths = {f: f".{f}/process/config.json" for f in FLAVORS}
     here = {f: trunk_of(config_of(read_text(loc / p, errors="replace")))
             for f, p in paths.items() if (loc / p).is_file()}
@@ -2020,11 +2029,14 @@ def trunk_configs(loc: Path) -> list[dict]:
         texts = texts_at(rev, [paths[f] for f in flavors], loc)
         found.extend((f, t) for f in flavors if (t := texts[paths[f]]) and (f, t) not in found)
     for rev in dict.fromkeys(here.values()):
-        read(rev, [f for f in FLAVORS if here.get(f, rev) == rev])
+        read(newest_copy(loc, rev), [f for f in FLAVORS if here.get(f, rev) == rev])
     if "jig" not in here:
         # A flavor found on the trunk it names may have an old copy on main.
         had, n = {f for f, _ in found} - {"jig"}, len(found)
-        for rev in ("main", "refs/remotes/origin/HEAD", "refs/remotes/origin/main", "master"):
+        origin = git("symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD", cwd=str(loc)).removeprefix("origin/")
+        main = newest_copy(loc, "main")
+        for rev in dict.fromkeys((main, newest_copy(loc, origin or "main"),
+                                  main if has_commit(loc, main) else newest_copy(loc, "master"))):
             read(rev, [f for f in FLAVORS if f not in had])
             had |= {f for f, _ in found[n:]}
     if not found:
@@ -2039,7 +2051,7 @@ def trunk_config(loc: Path) -> dict:
     found = trunk_configs(loc)
     if len(found) != 1 or not (loc / CONFIG).is_file():
         return found[0] if len(found) == 1 else {}
-    there = texts_at(Board.trunk_name(loc), [f".{f}/process/config.json" for f in FLAVORS], loc)
+    there = texts_at(newest_copy(loc, Board.trunk_name(loc)), [f".{f}/process/config.json" for f in FLAVORS], loc)
     return found[0] if found[0] in map(config_of, there.values()) else {}
 
 
@@ -2471,13 +2483,18 @@ def _ask(loc: Path) -> Answer:
                    for i, e in items.items() if isinstance(e, dict)}, waits, "")
 
 
+def unanswered(name: str) -> str:
+    """Why the repo NAME, asked for its items, gave none; "" for one that did, or that isn't asked."""
+    loc = repo_path(name)
+    return ask(loc).why if loc is not None and is_asked(loc) else ""
+
+
 def unreached(name: str) -> str:
     """Why the repo NAME can't be read: a name that finds several repos says so, never one of them."""
     if len(repo_matches(name)) > 1:
         return unknown_repo(name)
-    loc = repo_path(name)
-    if loc is not None and is_asked(loc):
-        return f"{name}: {ask(loc).why}"
+    if why := unanswered(name):
+        return f"{name}: {why}"
     return f"{name} isn't on this machine (`jig repos add {name} <path>`)"
 
 
@@ -8315,7 +8332,7 @@ def cmd_roadmap(root: Path, args) -> int:
     for x in problems:
         say(x if x.startswith(ROADMAP) else f"{ROADMAP} {x}")
     for name in fam.unreachable:
-        say(f"{unreached(name)}: its items read not reached" if name in dict(fam.asked) else
+        say(f"{unreached(name)}: its items read not reached" if unanswered(name) else
             f"{name} can't be reached here (`jig repos`): its products' scopes read unknown")
     if fam.kind == "meta":
         for who, ref in unconfirmed(text, fam.owners):
@@ -11203,7 +11220,8 @@ class RepoLinks:
 
 def links_report(root: Path, board: "Board", every: bool = False, everyone: bool = False) -> dict:
     """What `jig links` prints: `open`, each unsettled link as its kind, its repos and its line;
-    `scopes`, each scope other repos wait on; `not_reached`, each repo named and not on this machine.
+    `scopes`, each scope other repos wait on; `not_reached`, each repo named and not on this machine; `not_asked`,
+    each on another flavor that nothing seen here ties to this one.
     This repo's own, or, for EVERY, that of each repo tied to it. EVERYONE as in RepoLinks."""
     ln = RepoLinks(root, board, everyone)
     out: list[dict] = []
@@ -11220,7 +11238,7 @@ def links_report(root: Path, board: "Board", every: bool = False, everyone: bool
         bad, rows = cites_report(root, ln.cites[n], only)
         if bad and not rows:
             for line in bad:
-                add("cite", [n], f"{n}: {line}")
+                add("cite", [n], f"{n}: {line.replace(DIR, dotfolder(ln.locs[n])[0] or DIR, 1)}")
         for r in rows:
             if r.state in ("changed", "missing", "behind"):
                 add("cite", [n, ln.repo(CITE.match(r.row["cite"]).group(1))],
@@ -11292,13 +11310,15 @@ def links_report(root: Path, board: "Board", every: bool = False, everyone: bool
                              f"wait{'s' if len(who) == 1 else ''} on it; it is {'taken' if state == 'taken' else 'not taken'}"})
     order = list(LINK_KINDS)
     return {"open": sorted(out, key=lambda r: order.index(r["kind"])), "scopes": said,
-            "not_reached": [{"repo": x, "text": unreached(x)} for x in sorted(gone)]}
+            "not_reached": [{"repo": x, "text": unreached(x)} for x in sorted(gone)],
+            "not_asked": sorted(n for n, loc in ln.locs.items() if n not in ln.asked and is_asked(loc))}
 
 
 def links_line(links: dict) -> str:
     """The line `jig rig` and `jig status` open with; "" with nothing open."""
-    n = len(links["open"])
-    return f"Links: {n} open between this repo and others (`jig links`)" if n else ""
+    n, unasked = len(links["open"]), len(links["not_asked"])
+    more = f"; {unasked} on another flavor not asked" if unasked else ""
+    return f"Links: {n} open between this repo and others{more} (`jig links`)" if n else ""
 
 
 def links_text(links: dict) -> str:
@@ -11683,6 +11703,8 @@ def item_show(root: Path, ids: list[str]) -> int:
             where = next(n for (n, _), a in zip(fam.asked, fam.answers) if i in a.items)
         print(f"{names[i]} ({i})" if i in names else i, end="")
         print(f": {where or 'found in no repo reachable here'}" + (f", {f}" if f else "") + f", {said}")
+        for n in fam.unreachable if fam is not None and said == "not reached" else []:
+            print(f"  not read: {unreached(n)}")
         for h in holding.get(i, []):
             print(f"  held by {h}")
         if not holding.get(i):
@@ -17335,9 +17357,11 @@ def rig_text(state: dict) -> str:
     out = [line for line in (links_line(state["links"]), state.get("family_line"),
                              tuneup_line(state["tuneup_advisory"])) if line]
     out.append(f"{n} thing{'s' if n != 1 else ''} waiting on your answers; {m} can start now.")
-    if state.get("unreachable") and not state.get("headless"):
-        out.append(f"Not read: {', '.join(state['unreachable'])} can't be reached here (`jig repos`): "
+    away = [] if state.get("headless") else state.get("unreachable", [])
+    if gone := [n for n in away if not unanswered(n)]:
+        out.append(f"Not read: {', '.join(gone)} can't be reached here (`jig repos`): "
                    "the roadmap steps its trunk holds or takes aren't shown.")
+    out += [f"Not read: {unreached(n)}: its items read not reached." for n in away if n not in gone]
     out.append("\nCan start now:")
     for g, group in enumerate(state["groups"], 1):
         paths = group["paths"]

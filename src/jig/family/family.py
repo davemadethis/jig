@@ -25,25 +25,33 @@ def family_loc(name: str) -> Path | None:
     return loc if loc is not None and loc.is_dir() else None
 
 
+def has_commit(loc: Path, ref: str) -> bool:
+    return bool(git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}", cwd=str(loc)))
+
+
+def newest_copy(loc: Path, branch: str) -> str:
+    """The one copy of BRANCH to read in the checkout at LOC: the origin's when the checkout has no
+    local one, or when its local one is behind the origin's, which the last fetch brought. The other
+    is out of date, and speaks for nothing."""
+    up = f"refs/remotes/origin/{branch}"
+    if has_commit(loc, up) and (not has_commit(loc, f"refs/heads/{branch}") or subprocess.run(
+            ["git", "merge-base", "--is-ancestor", f"refs/heads/{branch}", up], cwd=loc, capture_output=True).returncode == 0):
+        return up
+    return branch
+
+
 @functools.cache
 def repo_trunk(loc: Path) -> str:
-    """Any registered repo's trunk as its checkout at LOC knows it. The branch is the one its
-    config names, whichever flavor's, else its origin's default branch, else a local `main`, else `master`, and only
-    when it has neither, the branch it has checked out: a feature branch checked out there is
-    never read as its trunk. It is read at the origin's copy when the checkout has no local one,
-    or when its local one is behind the origin's, which the last fetch brought."""
-    def has(ref: str) -> bool:
-        return bool(git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}", cwd=str(loc)))
+    """Any registered repo's trunk as its checkout at LOC knows it, at its newest copy. The branch is
+    the one its config names, whichever flavor's, else its origin's default branch, else a local
+    `main`, else `master`, and only when it has neither, the branch it has checked out: a feature
+    branch checked out there is never read as its trunk."""
     origin = git("symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD", cwd=str(loc))
     t = (Board.trunk_name(loc) if any(dotfolder(loc))
          else origin.removeprefix("origin/") if origin
-         else next((b for b in ("main", "master") if has(f"refs/heads/{b}")), None)
+         else next((b for b in ("main", "master") if has_commit(loc, f"refs/heads/{b}")), None)
          or git("symbolic-ref", "--short", "-q", "HEAD", cwd=str(loc)) or "main")
-    up = f"refs/remotes/origin/{t}"
-    if has(up) and (not has(f"refs/heads/{t}") or subprocess.run(
-            ["git", "merge-base", "--is-ancestor", f"refs/heads/{t}", up], cwd=loc, capture_output=True).returncode == 0):
-        return up
-    return t
+    return newest_copy(loc, t)
 
 
 @functools.cache
@@ -51,7 +59,8 @@ def trunk_configs(loc: Path) -> list[dict]:
     """Every config the trunk of the repo checked out at LOC may hold. A checkout can be on a branch
     with another flavor's config, which names another trunk, so what it has out only adds a place to
     look: jig's own config is always read where the checkout's `.jig` says, else on `main`, else on
-    the origin's trunk or `master`. A config missed here is a family name the privacy search lets through."""
+    the origin's trunk, with `master` for a repo that has no `main`, each at its
+    newest copy. A config missed here is a family name the privacy search lets through."""
     paths = {f: f".{f}/process/config.json" for f in FLAVORS}
     here = {f: trunk_of(config_of(read_text(loc / p, errors="replace")))
             for f, p in paths.items() if (loc / p).is_file()}
@@ -60,11 +69,14 @@ def trunk_configs(loc: Path) -> list[dict]:
         texts = texts_at(rev, [paths[f] for f in flavors], loc)
         found.extend((f, t) for f in flavors if (t := texts[paths[f]]) and (f, t) not in found)
     for rev in dict.fromkeys(here.values()):
-        read(rev, [f for f in FLAVORS if here.get(f, rev) == rev])
+        read(newest_copy(loc, rev), [f for f in FLAVORS if here.get(f, rev) == rev])
     if "jig" not in here:
         # A flavor found on the trunk it names may have an old copy on main.
         had, n = {f for f, _ in found} - {"jig"}, len(found)
-        for rev in ("main", "refs/remotes/origin/HEAD", "refs/remotes/origin/main", "master"):
+        origin = git("symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD", cwd=str(loc)).removeprefix("origin/")
+        main = newest_copy(loc, "main")
+        for rev in dict.fromkeys((main, newest_copy(loc, origin or "main"),
+                                  main if has_commit(loc, main) else newest_copy(loc, "master"))):
             read(rev, [f for f in FLAVORS if f not in had])
             had |= {f for f, _ in found[n:]}
     if not found:
@@ -79,7 +91,7 @@ def trunk_config(loc: Path) -> dict:
     found = trunk_configs(loc)
     if len(found) != 1 or not (loc / CONFIG).is_file():
         return found[0] if len(found) == 1 else {}
-    there = texts_at(Board.trunk_name(loc), [f".{f}/process/config.json" for f in FLAVORS], loc)
+    there = texts_at(newest_copy(loc, Board.trunk_name(loc)), [f".{f}/process/config.json" for f in FLAVORS], loc)
     return found[0] if found[0] in map(config_of, there.values()) else {}
 
 
