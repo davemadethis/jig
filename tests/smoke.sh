@@ -8773,7 +8773,7 @@ withcheck && git commit -qam "two levels"
 expect_refuse sh -c "$UP 2>&1 | grep -q 'never reads --full'"
 
 # What a run records, and what counts. The suite reads fail.<n> files outside the repo to choose what fails.
-RR="$T/rr"; pcnew "$RR" && mkdir -p src tests docs && printf 'x=1\n' > src/a.py && printf 'x\n' > docs/page.md && printf 'a\n' > tests/a.py && printf 'b\n' > tests/b.py
+RR="$T/rr"; pcnew "$RR" && mkdir -p src tests docs && printf 'x=1\n' > src/a.py && printf '# App\n\nApp is.\n' > docs/page.md && printf '# Bare\n\nBare is.\n' > docs/bare.md && printf 'a\n' > tests/a.py && printf 'b\n' > tests/b.py
 export CTL="$T/rr-ctl"; mkdir -p "$CTL"
 cat > "$T/rr-suite" <<'SH'
 one() { [ ! -e "$CTL/fail.${1##*/}" ]; }
@@ -8783,9 +8783,9 @@ if [ "$full" = 1 ]; then
   [ ! -e "$CTL/edit" ] || printf 'late\n' >> src/a.py
 fi
 SH
-{ sed '/^# --- quick/,$d' "$P/jig/process/templates/check.sh"; printf 'printf x >> "$CTL/quick"\n[ ! -e "$CTL/quick-edit" ] || date +%%s%%N > during.txt\n'; cat "$T/rr-suite"; printf 'exit 0\n'; } > .jig/process/scripts/check.sh; chmod +x .jig/process/scripts/check.sh
+{ sed '/^# --- quick/,$d' "$P/jig/process/templates/check.sh"; printf 'echo "check: quick"\nprintf x >> "$CTL/quick"\n[ ! -e "$CTL/quick-edit" ] || date +%%s%%N > during.txt\n'; cat "$T/rr-suite"; printf 'exit 0\n'; } > .jig/process/scripts/check.sh; chmod +x .jig/process/scripts/check.sh
 git add -A && git commit -qm init && $J init --visibility private >/dev/null
-board "b['systems'] = {'app': {'page': 'docs/page.md', 'code': ['src/**'], 'tests': ['tests/*.py', 'docs/page.md', 'suite']}, 'bare': {'page': 'docs/page.md', 'code': ['lib/**'], 'tests': ['docs/page.md']}}" && git add -A && git commit -qm board
+board "b['systems'] = {'app': {'page': 'docs/page.md', 'code': ['src/**'], 'tests': ['tests/*.py', 'docs/page.md', 'suite']}, 'bare': {'page': 'docs/bare.md', 'code': ['lib/**'], 'tests': ['docs/page.md']}}" && git add -A && git commit -qm board
 export XDG_STATE_HOME="$T/rr-state"
 # lastrun <python expression on r, the newest run, its lines joined>
 cat > "$T/lastrun.py" <<'PY'
@@ -8809,7 +8809,7 @@ printf 'y\n' >> $CM/src/a.py; printf 'n\n' > $CM/new.txt; out=$(cd $CM && $J que
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'src/a.py, new.txt changed or untracked' && test ! -e .git/jig/checks.log" "$out"
 msg="record: a pass holds its start and end, exit code, seconds, date, command, tests, those that passed, cores and tree, and its output and passed file are kept"
 out=$(cd $CM && $J queue --full 2>&1)
-expect_pass lastrun "r['exit'] == 0 and r['end'] >= r['start'] and r['seconds'] >= 0 and r['date'] and 'check.sh --full' in r['cmd'] and r['tests'] == ['tests/a.py', 'tests/b.py', 'suite'] and r['passed'] == r['tests'] and r['skipped'] == [] and r['held'] >= 1 and 'used' in r and r['tree'] == r['tree_after'] == '$(git rev-parse 'HEAD^{tree}')' and 'check: full' in kept('.out') and kept('.passed').split() == r['tests']"
+expect_pass lastrun "r['exit'] == 0 and r['end'] >= r['start'] and r['seconds'] >= 0 and r['date'] and 'check.sh --full' in r['cmd'] and r['tests'] == ['tests/a.py', 'tests/b.py', 'suite'] and r['passed'] == r['tests'] and r['skipped'] == [] and r['held'] >= 1 and 'used' in r and r['tree'] == r['tree_after'] == '$(git rev-parse 'HEAD^{tree}')' and 'check: quick' in kept('.out') and kept('.passed').split() == r['tests']"
 msg="record: until jig checked, that run makes no commit checked"
 expect_refuse sh -c "$J status | grep -q '^last complete check'"
 msg="record: a complete check that passes saves its tree as the quick check's pass, so a stop on those files runs nothing"
