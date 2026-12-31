@@ -18,6 +18,7 @@ from jig.registry.registry import (
     load_repos, near_duplicates, repo_entry, repo_matches, repo_path, repos_file, shown_path,
     unknown_repo, unreadable)
 from jig.family.family import family_loc, load_meta
+from jig.family.ask import ask, is_asked
 from jig.family.names import addressed_here, repo_ref, with_names
 from jig.items.items import (
     REPO_ITEM, after_names, after_refs, after_repos, after_strays, bare_path, header_list,
@@ -29,8 +30,8 @@ from jig.items.attachments import (
 from jig.workflows.roles import role_lines, role_settings
 from jig.pages.checks import RULES_NAMES
 from jig.roadmap.plan import (
-    NO_REF, Snapshot, ensure_roadmap, item_heads, plan_phases, roadmap_dumps, roadmap_load,
-    roadmap_records)
+    NO_REF, Snapshot, asked_heads, ensure_roadmap, item_heads, plan_phases, roadmap_dumps,
+    roadmap_load, roadmap_records)
 from jig.roadmap.states import carried_lines, carrier_of, finished_specs, names_item, note_carrying
 from jig.roadmap.held import drop_entry, held_in_roadmap
 from jig.decisions.records import (
@@ -180,12 +181,17 @@ def sender_half(head: dict, receiver: Path) -> tuple[str, str]:
     if loc is None:
         return "", (f"moved-from: {sender} is not reached, as `jig repos` lists no checkout of it here, "
                     "so whether it holds a spec waiting on this one wasn't checked")
-    heads = [h for _, h in item_heads(Snapshot(Board.trunk_name(loc), cwd=loc)).values()]
-    heads += [item_header(read_text(f, errors="replace"))[0]
-              for d in (STAGING, SPECS) for f in sorted((loc / d).glob("*.md"))]
+    if is_asked(loc):
+        heads = [h for _, h in asked_heads(loc, ask(loc)).values()]
+    else:
+        heads = [h for _, h in item_heads(Snapshot(Board.trunk_name(loc), cwd=loc)).values()]
+        heads += [item_header(read_text(f, errors="replace"))[0]
+                  for d in (STAGING, SPECS) for f in sorted((loc / d).glob("*.md"))]
     for repo, item in (REPO_ITEM.fullmatch(n).groups() for h in heads for n in after_repos(h)):
         if item == iid and (at := repo_path(repo)) and at.resolve() == receiver.resolve():
             return "", ""
+    if is_asked(loc) and (why := ask(loc).why):
+        return "", f"moved-from: {sender} is not reached, so whether it holds a spec waiting on this one wasn't checked: {why}"
     return (f"moved-from: {sender} holds no spec waiting on this one: its spec for deleting what moved "
             f"needs `after: {repo_ref(head['target'], loc)}:{iid}`"), ""
 

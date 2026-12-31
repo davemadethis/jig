@@ -12,11 +12,13 @@ from jig.registry.names import name_in
 from jig.registry.registry import repo_matches
 from jig.family.family import load_meta
 from jig.family.names import this_repo_names
+from jig.family.ask import unreached
+from jig.items.items import after_repos
 from jig.roadmap.plan import (
-    NO_PHASE, PHASE_TYPES, Snapshot, ensure_roadmap, held_scope, leftover_roadmap, phase_key,
-    records_in, roadmap_file_problems, roadmap_problems, roadmap_raw, roadmap_records, unconfirmed)
-from jig.roadmap.states import family, roadmap_full
-from jig.roadmap.held import name_labels, ref_label
+    NO_PHASE, PHASE_TYPES, Snapshot, ensure_roadmap, held_scope, item_heads, leftover_roadmap, phase_key,
+    records_in, repo_item_state, roadmap_file_problems, roadmap_problems, roadmap_raw, roadmap_records, unconfirmed)
+from jig.roadmap.states import family, read_once, repo_states, roadmap_full
+from jig.roadmap.held import item_names, name_labels, own_items, ref_label
 from jig.roadmap.edit import roadmap_draft, roadmap_edit, roadmap_hold
 
 # `jig roadmap show`: one width per entry, so a column is a step in the order and nothing else.
@@ -240,7 +242,9 @@ def roadmap_filter(phases: list[dict], items: list[dict], filt: dict[str, set[st
 def cmd_roadmap(root: Path, args) -> int:
     board = Board.load(root, working_tree=True)
     trunk = board.trunk
-    ensure_roadmap(root, trunk)
+    # A query only reads: it commits no empty roadmap, and answers in JSON whatever is missing.
+    query = args.json or bool(args.id)
+    ensure_roadmap(root, trunk, write=not query)
     fam = family(root, trunk)
     if left := leftover_roadmap(main_root(), trunk):
         # On stderr, so `--json` stays parseable.
@@ -267,16 +271,19 @@ def cmd_roadmap(root: Path, args) -> int:
         die("show draws a chart; --json and --id ask for records: one or the other")
     filt = roadmap_filters(args)
     snap = Snapshot(trunk)
+    # The chart and the query go to stdout alone, so they can be piped; the problems still
+    # print, to stderr.
+    say = (lambda *a: print(*a, file=sys.stderr)) if args.show or query else print
     if fam.reads_meta and fam.meta_loc is None:
-        print(f"the roadmap is {fam.meta_name}'s, which can't be reached here (`jig repos`)")
-        return 0
+        say(f"the roadmap is {fam.meta_name}'s, which can't be reached here (`jig repos`)")
+        return print_query(args, snap, "", [], []) if query else 0
     full = roadmap_full(snap, fam)
     if full is None:
         # ensure_roadmap said above why trunk has none yet, and where it is written.
         if fam.kind == "meta":
-            print(f"{trunk} has no {ROADMAP}: each repo of this family plans from its own; `jig init` writes "
-                  "one here for the whole family")
-        return 0
+            say(f"{trunk} has no {ROADMAP}: each repo of this family plans from its own; `jig init` writes "
+                "one here for the whole family")
+        return print_query(args, snap, "", [], []) if query else 0
     phases, items = full
     text = fam.text if fam.reads_meta else snap.show(ROADMAP)
     me = fam.meta_name if fam.reads_meta else \
@@ -290,9 +297,6 @@ def cmd_roadmap(root: Path, args) -> int:
         found = repo_matches(name)
         return (found[0] if len(found) == 1 else name).casefold()
     shown, shown_items = roadmap_filter(phases, items, filt, fam.owners, me, mine, names, repo_ident)
-    # The chart and the query go to stdout alone, so they can be piped; the problems still
-    # print, to stderr.
-    say = (lambda *a: print(*a, file=sys.stderr)) if args.show or args.json or args.id else print
     if fam.reads_meta:
         say(f"{ROADMAP} is {fam.meta_name}'s, read from its trunk")
     raw = roadmap_raw(Board.trunk_name(fam.meta_loc), cwd=fam.meta_loc) if fam.reads_meta else roadmap_raw(trunk)
@@ -301,7 +305,8 @@ def cmd_roadmap(root: Path, args) -> int:
     for x in problems:
         say(x if x.startswith(ROADMAP) else f"{ROADMAP} {x}")
     for name in fam.unreachable:
-        say(f"{name} can't be reached here (`jig repos`): its products' scopes read unknown")
+        say(f"{unreached(name)}: its items read not reached" if name in dict(fam.asked) else
+            f"{name} can't be reached here (`jig repos`): its products' scopes read unknown")
     if fam.kind == "meta":
         for who, ref in unconfirmed(text, fam.owners):
             say(f"unconfirmed: {who} waits on {ref}, whose section doesn't say (needed by {who}): "
@@ -315,8 +320,8 @@ def cmd_roadmap(root: Path, args) -> int:
     if args.show == "show":
         print(render_show(shown, shown_items, args.width), end="")
         return 1 if problems else 0
-    if args.json or args.id:
-        print(json.dumps(roadmap_query(raw, shown, shown_items, args.id), indent=2, ensure_ascii=False))
+    if query:
+        print_query(args, snap, raw, shown, shown_items)
         return 1 if problems else 0
     after = lambda x: f"after {', '.join(ref_label(r, called) for r in x['waits'])}" if x.get("waits") else ""
     for p in shown:
@@ -355,6 +360,22 @@ def entry_names(phases: list[dict], items: list[dict]) -> dict[str, str]:
     return name_labels([h["entry"] for h in held], {h["entry"]: h.get("name", h["entry"]) for h in held})
 
 
+def print_query(args, snap: Snapshot, raw: str, phases: list[dict], items: list[dict]) -> int:
+    """`jig roadmap --json`: the records chosen, and for the whole of it what any flavor reads: the
+    envelope, this repo's own items, and what each waits on in other repos. `--id` asks for records alone."""
+    own = {}
+    if not args.id:
+        read, names, own = read_once(repo_states, snap), item_names(snap), dict(args.envelope())
+        own["items"] = {i: {"name": names.get(i, i), "state": read(i)} for i in sorted(own_items(snap))}
+        own["waits"] = [{"from": i, "target": ref, "target_state": repo_item_state(ref)}
+                        for i, (_, head) in sorted(item_heads(snap).items())
+                        if own["items"][i]["state"] not in ("done", "cancelled") for ref in after_repos(head)]
+        for name in dict.fromkeys(w["target"].partition(":")[0] for w in own["waits"] if w["target_state"] == "not reached"):
+            print(f"jig: {unreached(name)}", file=sys.stderr)
+    print(json.dumps({**own, **roadmap_query(raw, phases, items, args.id)}, indent=2, ensure_ascii=False))
+    return 0
+
+
 def roadmap_query(raw: str, phases: list[dict], items: list[dict], ids: list[str]) -> dict:
     """The records the filters chose (PHASES, ITEMS), each with its key and its derived state,
     as `jig roadmap --json` prints them: an agent asks jig for the records it needs rather than
@@ -378,7 +399,8 @@ def roadmap_query(raw: str, phases: list[dict], items: list[dict], ids: list[str
         if whole or scopes:
             out["phases"].append({"key": p["name"], "type": p["type"], "state": p["state"],
                                   "record": own.get(p["name"], {}), "scopes": scopes})
-    out["no_phase"] = [{"list": i["list"], "entry": i["entry"], "name": i["entries"][0]["name"], "state": i["state"],
+    out["no_phase"] = [{"list": i["list"], "entry": i["entry"], "name": i["entries"][0]["name"],
+                        "state": i["entries"][0]["state"],
                         **({"waits": i["waits"]} if i["waits"] else {}),
                         "record": {k: v for k, v in (("entry", i["entry"]), ("product", i["product"])) if v}}
                        for i in items if not want or i["list"] in want]

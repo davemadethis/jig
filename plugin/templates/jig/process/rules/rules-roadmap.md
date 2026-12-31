@@ -225,8 +225,8 @@ keeps one roadmap with no product level in it.
   one item in two repos, and an entry in no repo reached. Repos are tied by a cite, a wait, a `head` or
   a `moved-from:`, whichever of the two holds it, or by the same `head`; `--all` lists the same for
   every repo tied to this one, directly or through another. Each is read on its trunk, and in its
-  folders for a staged file or spec no commit has yet; one not on this machine is named once as not
-  reached. `jig rig` and `jig status` open with the count. It refuses nothing: whether a wait is still
+  folders for a staged file or spec no commit has yet; one not on this machine, or on another
+  flavor and giving no answer, is named once as not reached. `jig rig` and `jig status` open with the count. It refuses nothing: whether a wait is still
   real, or one is missing, is judged by who reads it.
 - **Unconfirmed waits.** A scope or phase may say what waits on it, `needed_by`, as it says
   what it waits on. A cross-product `after` the waited-on scope or phase doesn't

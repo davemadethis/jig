@@ -136,9 +136,12 @@ def item_show(root: Path, ids: list[str]) -> int:
         # An id names no repo: the repo is the one whose trunk knows the item.
         where = "this repo" if i in here else next(
             (label for label, sn in (fam.others if fam is not None else []) if i in known_items(sn)), "")
-        f = item_index(snap).get(i, "")
+        f, said = item_index(snap).get(i, ""), state(i)
+        if fam is not None and i in fam.told:
+            names[i] = fam.told[i]
+            where = next(n for (n, _), a in zip(fam.asked, fam.answers) if i in a.items)
         print(f"{names[i]} ({i})" if i in names else i, end="")
-        print(f": {where or 'found in no repo reachable here'}" + (f", {f}" if f else "") + f", {state(i)}")
+        print(f": {where or 'found in no repo reachable here'}" + (f", {f}" if f else "") + f", {said}")
         for h in holding.get(i, []):
             print(f"  held by {h}")
         if not holding.get(i):

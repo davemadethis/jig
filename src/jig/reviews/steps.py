@@ -452,23 +452,30 @@ def cmd_next(root: Path, args) -> int:
     else:
         here = board.job_for_branch(git("branch", "--show-current"))[0]
         names = [here] if here else list(board.jobs)
-    if not names:
-        print("no open jobs: the next job starts at `jig open`")
-    if not args.name and not here:
-        for f, note in in_flight_specs(Snapshot(board.trunk), board):
+    flight = in_flight_specs(Snapshot(board.trunk), board) if not args.name and not here else []
+    if not args.json:
+        if not names:
+            print("no open jobs: the next job starts at `jig open`")
+        for f, note in flight:
             print(in_flight_line(f, note))
-    if not names:
-        return 0
+        if not names:
+            return 0
+    steps = []
     here = git("branch", "--show-current")
     for name in names:
-        print(next_line(name, *next_step(root, board, name)))
+        step = next_step(root, board, name)
         branch = board.jobs[name].get("branch", name) if isinstance(board.jobs.get(name), dict) else name
         # What the branch committed, and in its own checkout what isn't committed yet.
         files = git("diff", "--name-only", "--no-renames", f"{board.trunk}...{branch}").splitlines()
         if branch == here:
             files += changed_paths(board.trunk, staged=False, removed=True)
-        for line in test_lines(board.data, files, check_due(board, name)):
-            print(f"  {line}")
+        tests = test_lines(board.data, files, check_due(board, name))
+        steps.append({"job": name, **dict(zip(("step", "who", "session", "why"), step)), "tests": tests})
+        if not args.json:
+            print("\n  ".join([next_line(name, *step), *tests]))
+    if args.json:
+        print(json.dumps({**args.envelope(), "next": steps, "in_flight": [{"spec": f, "note": n} for f, n in flight]}, indent=2))
+        return 0
     if line := tests_unrun(root, board.data):
         print(line)
     return 0

@@ -238,6 +238,8 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `cites` | `stamp` | next | Write a row's hash and the cited commit, once someone has read the change |
 | `cites` | `path` | next | Print where a held row's file is at its tag, in an uncommitted folder under `.git/jig/` |
 | `cites` | `--hold` | next | Stamp: hold the row at this tag of the cited repo |
+| `next` | `--json` | next | Each job's next step as JSON, with the fields every flavor carries |
+| `status` | `--json` | next | The open jobs as JSON, with the fields every flavor carries |
 | `links` | `--all` | next | The same for every repo tied to this one |
 | `links` | `--json` | next | The same as JSON: `open`, `scopes`, `not_reached` |
 | `reviewed` | `--tier` | 0.4.0 | The model tier the review ran at |
@@ -261,7 +263,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `roadmap` | `--type` | 0.16.0 | Only prototype, pilot or production; repeatable |
 | `roadmap` | `--state` | 0.16.0 | Only open, taken, done, blocked (open and waiting) or unknown; repeatable |
 | `roadmap` | `--owner` | 0.16.0 | Only the repo that owns the work: a product's Repo:, or this repo for its own phases; repeatable |
-| `roadmap` | `--json` | 0.17.0 | Print the records the filters choose as JSON, each with its key and state |
+| `roadmap` | `--json` | 0.17.0 | Print the records the filters choose as JSON, each with its key and state, and the fields every flavor carries |
 | `roadmap` | `--id` | 0.17.0 | Print only this phase, scope or item's record (implies --json); repeatable |
 | `ideas` | `--label` | 0.16.0 | Only ideas carrying this label; repeatable |
 | `reading-list` | `--claims` | 0.14.0 | The arguments are decision ids or glossary terms: list every tracked place naming each |
@@ -300,7 +302,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `repos` | `--remove` | 0.15.0 | Alias: drop it; family: take it off the repos named |
 | `repos` | `--name` | 0.3.0 | Add: the name to call it by (default: its own) |
 | `update` | `--apply` | 0.3.0 | Make the changes the dry run lists |
-| `rig` | `--json` | 0.14.0 | The picture as JSON |
+| `rig` | `--json` | 0.14.0 | The picture as JSON, with the [fields every flavor carries](interoperability.md#read-only-json) |
 | `rig` | `--fresh` | 0.14.0 | Forget every stored judgment first |
 | `rig` | `--store-get` | 0.14.0 | Print an item's stored judgment, if it still holds |
 | `rig` | `--store-put` | 0.14.0 | Store an item's judgment, a JSON object on stdin |

@@ -141,6 +141,14 @@ def note_rows(root: Path) -> list[dict]:
     return out
 
 
+def document_rows(root: Path) -> list[dict]:
+    """The reports here: each document's slug and its path."""
+    d = root / DOCUMENTS
+    at = lambda slug: next((p for p in document_paths(slug) if (root / p).is_file()), "")
+    slugs = sorted({f.stem if f.is_file() else f.name for f in d.iterdir()}) if d.is_dir() else []
+    return [{"slug": s, "path": p} for s in slugs if (p := at(s))]
+
+
 def document_paths(slug: str) -> tuple[str, str]:
     """Where document SLUG's report sits: alone, or in its folder with its data."""
     return f"{DOCUMENTS}/{slug}.md", f"{DOCUMENTS}/{slug}/{slug}.md"

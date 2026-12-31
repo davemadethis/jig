@@ -15,8 +15,9 @@ from jig.base.git import (
     texts_at)
 from jig.base.files import (
     json_error, one_of_each, read_text, rings, same_type, strs, type_said, write_text)
-from jig.board.board import Board, config_here, config_of, trunk_show
+from jig.board.board import Board, config_here, config_of, dotfolder, trunk_show
 from jig.family.family import family_loc, load_meta, load_para, meta_checkout, para_of
+from jig.family.ask import Answer, ask, is_asked
 from jig.items.items import (
     ITEM_ID, REPO_ITEM, after_file, after_names, after_refs, after_repos, header_list, is_item,
     is_item_id, is_spec, item_header, item_id_of)
@@ -37,13 +38,30 @@ def roadmap_raw(rev: str = "", staged: bool = False, cwd: Path | None = None) ->
 
 
 def repo_item_state(ref: str) -> str:
-    """The state of another repo's item, `<repo>:<item id>`, read on that repo's trunk: `not
-    reached` where the repo isn't on this machine, `not found` where its trunk has no such item."""
+    """The state of another repo's item, `<repo>:<item id>`, on that repo's trunk, read there or asked
+    of its launcher: `not reached` where the repo isn't on this machine or gave no answer,
+    `not found` where its trunk has no such item."""
     repo, item = REPO_ITEM.fullmatch(ref).groups()
     loc = family_loc(repo)
-    if loc is None:
+    if loc is None or is_asked(loc) and ask(loc).why:
         return "not reached"
+    if is_asked(loc):
+        return ask(loc).items.get(item, {}).get("state") or "not found"
     return read_once(repo_states, Snapshot(Board.trunk_name(loc), cwd=loc))(item) or "not found"
+
+
+def asked_heads(loc: Path, said: Answer) -> dict[str, tuple[str, dict]]:
+    """The items of the repo at LOC, which runs another flavor, as item_heads gives a jig repo's: each
+    its launcher SAID hasn't ended, and each file in its staging folder, committed or not. An
+    `after:` keeps only its waits on other repos' items."""
+    flavor = dotfolder(loc)[0]
+    out = {i: (f"{e['name']}.md", {"id": i, "after": ", ".join(said.waits.get(i, []))})
+           for i, e in said.items.items() if e["state"] not in ("done", "cancelled")}
+    folder = STAGING.replace(DIR, flavor, 1)
+    for f in sorted((loc / folder).glob("*.md")) if flavor else []:
+        if (head := item_header(read_text(f, errors="replace"))[0]).get("id"):
+            out[head["id"]] = (f"{folder}/{f.name}", {**head, "after": ", ".join(after_repos(head))})
+    return out
 
 
 def plan_phases(loc: Path) -> set[str]:

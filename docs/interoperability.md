@@ -92,6 +92,11 @@ A public repo that another repo ships may carry no config.
 A flavor's launcher is `<dir>/<flavor>.py`, as the repo's trunk holds it. One repo runs another's
 commands by running that repo's launcher with that repo as the working directory.
 
+A command that asks another repo's launcher for its state sets `JIG_ASKED=1` for it. A launcher started
+with that set asks no other launcher: what it would have asked for reads `not reached`. So two repos
+that wait on each other never ask in a ring. The rule rests on each launcher handing its environment on
+to whatever it runs.
+
 ## Staging folder
 
 A file meant for another repo is [staged](glossary.md#staging) there, as
@@ -291,7 +296,7 @@ envelope beside the command's own fields:
 | `interop_version` | `1` |
 | `flavor` | the repo's flavor |
 | `repo` | the repo's name |
-| `open_jobs` | its open jobs, each with its state |
+| `open_jobs` | its open jobs, a list of `{"job", "state", "spec"}` |
 | `waves` | its waves |
 | `notes` | its notes for the owner |
 | `documents` | its reports |
@@ -299,15 +304,22 @@ envelope beside the command's own fields:
 `roadmap --json` also carries:
 
 - each scope's items, in order, under `entries`, each with its state;
-- each wait on another repo's item;
-- each row of `cites.json`, with its state.
+- `items`: the repo's own items and no other's, ended ones too, as `{"<id>": {"name", "state"}}`. The
+  state is one of `staged`, `specced`, `under way`, `done`, `cancelled` and `unknown`;
+- `waits`: each wait on another repo's item, a list of `{"from", "target", "target_state"}`, where `from`
+  is the waiting item's id and `target` is `<repo>:<item id>`;
+- `cites`: each row of `cites.json`, a list of `{"cite", "state"}`.
 
 A family's roadmap is its docs-only head's. Each entry's state is asked, when the roadmap is shown, of
 the member that holds the item, on this machine, and is the state on that member's trunk. A member of
 another flavor is asked through its launcher, with `roadmap --json`, and its files are never read for
 it. Asking is the only way an item's end reaches the head. An entry whose member isn't on the machine reads `not reached`.
 
-These four only read. A change to another repo goes through `delegate <reponame> -- <args…>`, which
+A repo of another flavor is asked once in a command, and for 30 seconds at most. When it gives no
+answer, or one without `items`, its items read `not reached` and the command says why. There is no
+second way to its state.
+
+These four only read. With `--json` they print JSON whatever the repo lacks. A change to another repo goes through `delegate <reponame> -- <args…>`, which
 runs that repo's launcher, so its own hooks judge the change.
 
 ## Command surface
@@ -323,7 +335,7 @@ Each command and flag has one name and no alias. The commands are:
 | `cites` | `path <cite>` |
 | `links` | |
 | `delegate` | `<reponame> -- <args…>` |
-| `open`, `reviewed`, `handoff`, `gate`, `merge`, `drop` | |
+| `open`, `reviewed`, `handoff`, `gate`, `merge` | |
 | `check` | `--full`, the complete level |
 | `decision` | |
 | `survey` | `--json` |
@@ -365,7 +377,8 @@ jig meets the contract except for these points.
 - **Registry.** A lookup also finds a repo by its privacy [token](glossary.md#token). jig also writes a [designer](glossary.md#designer)'s folder
   into an entry, as `designer` and `product_designers`.
 - **Dotfolder.** jig looks for all three to read a repo's config: its name, its trunk, its `head`,
-  its family's name and its `data.schema`. It reads a repo's other files in `.jig` only, and refuses to
+  its family's name and its `data.schema`. Of a repo on another flavor it also reads `cites.json` and the
+  staging folder, and asks the launcher for the rest. It refuses to
   forward a staged file to a repo without one. So a member whose head runs another flavor plans from its
   own roadmap. `jig repos` lists a repo with no dotfolder as an ortho.
 - **Declaration.** `jig repos add` refuses a repo whose config lacks one of the four required keys, or can't be read. The
@@ -392,20 +405,16 @@ jig meets the contract except for these points.
 - **Cites.** `jig cites stamp <cite>` writes a row's `hash` and `at`. It also writes `guarded`, the blob
   id of each file under the row's `guards`, and jig refuses a row with any other key. `behind` counts
   release tags only. A heading that is in the file more than once is `missing`.
-- **Waits, moves and links.** jig reads a repo's items, cites and `head` only where the repo runs jig,
-  so `jig links` neither reaches nor lists a member of another flavor that nothing else names. A wait on
-  another flavor's item never ends, and `staging check` refuses a file moved from another flavor's repo.
+- **Waits, moves and links.** A wait on an item the other repo never had reads `not found`. A move left
+  half done isn't listed when the repo it lands in runs another flavor, since no answer says where an item
+  was moved from. `jig rig` and `jig status` open with the count of what `jig links` prints, but they ask a
+  repo of another flavor only when something read here ties it to this one.
   `jig links` prints this repo's own ties. `jig links --all` prints those of every repo it reaches.
 - **Docs boundary.** The commit hook refuses neither kind of stray. `jig survey` lists them.
-- **Read-only JSON.** `jig rig --json` and `jig roadmap --json` print jig's own fields, without the
-  envelope. Run in the trunk checkout with nothing staged, both first commit an empty roadmap where
-  trunk has none. In a metarepo without one, neither commits one, and `jig roadmap --json` prints a line
-  of text in place of JSON. `jig roadmap --json` gives a wait on another repo's item in the waiting
-  entry's `waits`, without the far item's state, and carries no `cites` rows. An entry with no phase
-  reads `unknown` when its product's repo isn't on the machine. In a member that has no
-  roadmap of its own and whose head isn't on the machine, the command prints a line of text in place of
-  JSON. `jig status` and `jig next` have no `--json`.
-- **Command surface.** jig has no `delegate`, `check` or top-level `drop`. The complete check is the
+- **Read-only JSON.** `waves` lists the roadmap scopes whose specs could start on one yes. `jig roadmap
+  --json --id <id>` prints the records named and nothing else. A member that
+  jig itself runs is read on its trunk, not asked.
+- **Command surface.** jig has no `delegate` or `check`. The complete check is the
   repo's own check script, run with `--full`. `jig staging` with no action word is the list, and
   `forward` is part of `resolve`. The three skills don't dispatch to another flavor's launcher. One
   decision card is drawn without a command: a grant's run card, when the owner asks for a grant in plain words

@@ -9680,6 +9680,152 @@ print(round(best * 1000), 'ms')" 2>&1); rc=$?
 expect_pass test $rc = 0; [ $rc = 0 ] || echo "$o"
 }
 
+# ---------------------------------------------------------------- a repo on another flavor, asked
+sec_interop() {
+# A repo on another flavor is asked through its launcher and its private files are never read. This
+# one's prints answer.json, runs hook.sh first where there is one, and logs what it was run with.
+OF="$T/of"; mkdir -p "$OF/.cjig/process" "$OF/.cjig/product" "$OF/.cjig/project/staging"; cd "$OF"
+git init -q -b main && git config user.email t@t && git config user.name t && mkdir -p docs && printf '# P\n\none\n' > docs/p.md
+echo '{"name": "of", "flavor": "cjig", "version": 3, "trunk": "main"}' > .cjig/process/config.json
+cat > .cjig/cjig.py <<'PY'
+import os, subprocess, sys
+with open(os.environ["ASKLOG"], "a") as f:
+    f.write(f"{os.path.basename(os.getcwd())} {' '.join(sys.argv[1:])} asked={os.environ.get('JIG_ASKED')} git={os.environ.get('GIT_INDEX_FILE')}\n")
+if os.path.isfile("hook.sh"):
+    sys.exit(subprocess.run(["bash", "hook.sh"]).returncode)
+print(open("answer.json").read())
+PY
+export ASKLOG="$T/asks"
+oplain() { git add -A && git -c core.hooksPath=/dev/null commit -qm "$1"; }
+O1=01KCZ3Q8M2V7H4N6PXRB5TAD9Y; O2=01KCZ3Q8M2V7H4N6PXRB5TAD9Z
+# answers <O1's state> [waits]: what the other repo says from now on
+answers() { printf '{"interop_version": 1, "flavor": "cjig", "repo": "of", "items": {"%s": {"name": "far-api", "state": "%s"}, "%s": {"name": "far-old", "state": "cancelled"}}, "waits": [%s]}' $O1 "$1" $O2 "${2:-}" > "$OF/answer.json"; }
+answers specced; oplain init
+ON="$T/on"; pcnew "$ON" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+$J repos add "$OF" --name of >/dev/null && $J repos add "$ON" --name on >/dev/null
+mkdir -p .jig/project/specs
+ospec() { printf '# %s\n\nSource: smoke\n\n## Intent\nx\n' "$1" > ".jig/project/specs/$1.md" && inum ".jig/project/specs/$1.md"
+  [ -z "${2:-}" ] || { sed -i.bak "s|^source:.*|&\n$2|" ".jig/project/specs/$1.md" && rm ".jig/project/specs/$1.md.bak"; }; oplain "spec $1"; }
+ospec app "after: of:$O1"; APP=$(idof .jig/project/specs/app.md)
+oj() { python3 -c "import json,sys; d=json.loads(sys.argv[1]); assert ($2), d" "$1"; }   # oj <json> <python test of d>
+
+msg="interop: jig roadmap --json lists the repo's own items by name and state, and its wait on another flavor's item with the state that repo gives"
+: > "$ASKLOG"; out=$($J roadmap --json 2>/dev/null)
+expect_pass oj "$out" "d['items'] == {'$APP': {'name': 'app', 'state': 'specced'}} and d['waits'] == [{'from': '$APP', 'target': 'of:$O1', 'target_state': 'specced'}] and d['cites'] == []"
+msg="interop: the other repo is asked once in a command, with roadmap --json, in its own folder, JIG_ASKED set and no hook's index"
+expect_pass test "$(cat "$ASKLOG")" = "of roadmap --json asked=1 git=None"
+: > "$ASKLOG"; GIT_INDEX_FILE="$ON/.git/index" $J links >/dev/null; expect_pass test "$(cat "$ASKLOG")" = "of roadmap --json asked=1 git=None"
+msg="interop: what is run is trunk's copy of the launcher, not the checkout's"
+echo 'raise SystemExit(3)' > "$OF/.cjig/cjig.py"; out=$($J roadmap --json 2>/dev/null); git -C "$OF" checkout -q -- .cjig/cjig.py
+expect_pass oj "$out" "d['waits'][0]['target_state'] == 'specced'"
+
+msg="interop: each of the four --json carries the envelope, and commits no empty roadmap; next and status name the open job"
+$J open run --spec .jig/project/specs/app.md >/dev/null 2>&1; ospec free; $J open run --spec .jig/project/specs/free.md >/dev/null 2>&1; git add -A; git -c core.hooksPath=/dev/null commit -qm open >/dev/null
+printf '# Ask\n\nx\n' > .jig/project/notes/ask.md 2>/dev/null || { mkdir -p .jig/project/notes && printf '# Ask\n\nx\n' > .jig/project/notes/ask.md; }
+mkdir -p .jig/project/documents/deep && printf '# D\n' > .jig/project/documents/deep/deep.md && printf '# F\n' > .jig/project/documents/flat.md && oplain papers
+git rm -q .jig/project/roadmap.json && oplain "no roadmap"; was=$(git rev-parse HEAD)
+four() { for c in rig status roadmap next; do o=$($J $c --json 2>"$T/err") || { cat "$T/err"; return 1; }
+  oj "$o" "d['interop_version'] == 1 and d['flavor'] == 'jig' and d['repo'] == 'on' and [(j['job'], j['spec']) for j in d['open_jobs']] == [('run', '.jig/project/specs/free.md')] and d['open_jobs'][0]['state'] and d['waves'] == [] and [n['path'] for n in d['notes']] == ['.jig/project/notes/ask.md'] and [(x['slug'], x['path']) for x in d['documents']] == [('deep', '.jig/project/documents/deep/deep.md'), ('flat', '.jig/project/documents/flat.md')]" || return 1
+  [ "$c" != next ] || oj "$o" "[(s['job'], bool(s['step'] and s['who'])) for s in d['next']] == [('run', True)]" || return 1
+  [ "$c" != status ] || oj "$o" "list(d['jobs']) == ['run'] and d['trunk'] == 'main'" || return 1
+  [ "$c" != roadmap ] || oj "$o" "d['phases'] == d['no_phase'] == [] and '$APP' in d['items']" || return 1; done
+  test "$(git rev-parse HEAD)" = "$was" && test -z "$(git status --porcelain)"; }
+expect_pass four
+
+msg="interop: jig open refuses a spec whose wait another flavor's repo says isn't done, and takes it once it is"
+out=$($J open --dry-run .jig/project/specs/app.md 2>&1); answers done; o2=$($J open --dry-run .jig/project/specs/app.md 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qF 'of:$O1, by its own \`after:\`: specced in of' && ! echo \"\$1\" | grep -q waits" "$out" "$o2"; [ "$fail" = 0 ] || echo "$out / $o2"
+msg="interop: links prints a wait on another flavor's item by name with both states, and nothing once it is done"
+o2=$($J links); answers staged; out=$($J links)
+expect_pass sh -c "echo \"\$0\" | grep -qF \"on's \\\`app\\\` (specced) waits on of's \\\`far-api\\\` (staged)\" && test \"\$1\" = 'nothing open between this repo and others'" "$out" "$o2"; [ "$fail" = 0 ] || echo "$out / $o2"
+
+# With the wait gone from here, only the other repo's launcher knows what ties the two.
+msg="interop: jig status asks no launcher of a repo nothing seen here ties to this one; jig links asks it, and lists its wait"
+answers specced "{\"from\": \"$O1\", \"target\": \"on:$APP\", \"target_state\": \"not reached\"}"
+sed -i.bak '/^after:/d' .jig/project/specs/app.md && rm .jig/project/specs/app.md.bak && oplain "no wait"; : > "$ASKLOG"; $J status >/dev/null; a=$(cat "$ASKLOG"); out=$($J links)
+expect_pass sh -c "test -z \"\$1\" && echo \"\$0\" | grep -qF \"of's \\\`far-api\\\` (specced) waits on on's \\\`app\\\` (specced)\"" "$out" "$a"; [ "$fail" = 0 ] || echo "$out / $a"
+git revert --no-commit HEAD && oplain "a wait"
+
+# Two repos that wait on each other: the other's launcher asks this repo's in turn.
+msg="interop: where each repo's launcher asks the other, the one asked asks no more: its waits read not reached and the first command ends with one ask"
+answers specced "{\"from\": \"$O1\", \"target\": \"on:$APP\", \"target_state\": \"not reached\"}"
+printf 'cd "%s" && %s roadmap --json > "%s" 2>/dev/null; cat "%s"\n' "$ON" "$J" "$T/back.json" "$OF/answer.json" > "$OF/hook.sh"
+: > "$ASKLOG"; out=$($J links --all)
+expect_pass sh -c "test \$(wc -l < '$ASKLOG') = 1 && echo \"\$0\" | grep -q 'each waits on another of them' && echo \"\$0\" | grep -qF \"of's \\\`far-api\\\` (specced) waits on on's \\\`app\\\` (specced)\"" "$out"; [ "$fail" = 0 ] || { echo "$out"; cat "$ASKLOG"; }
+expect_pass oj "$(cat "$T/back.json")" "d['waits'][0]['target_state'] == 'not reached' and d['items']['$APP']['state'] == 'specced'"
+rm "$OF/hook.sh"
+
+# notreached <what the reason says>: open, links and roadmap each read the wait as not reached, and why.
+notreached() { a=$($J open --dry-run .jig/project/specs/app.md 2>&1); b=$($J links); c=$($J roadmap --json 2>"$T/err")
+  echo "$a" | grep -F "of is not reached, as" | grep -qF "$1" && echo "$b" | grep -qF "waits on of's \`$O1\` (not reached)" && echo "$b" | grep -F "  of: " | grep -qF "$1" \
+    && oj "$c" "d['waits'][0]['target_state'] == 'not reached'" && grep -qF "$1" "$T/err" || { echo "$a"; echo "$b"; cat "$T/err"; return 1; }; }
+answers specced
+msg="interop: a launcher that fails reads not reached with its exit and last line"
+printf 'echo first >&2; echo broken here >&2; exit 4\n' > "$OF/hook.sh"; expect_pass notreached "printed no JSON (exit 4: broken here)"
+msg="interop: one that prints JSON without items, such as a flavor not on the envelope yet, reads not reached"
+printf 'echo "{\\"interop_version\\": 1, \\"phases\\": []}"\n' > "$OF/hook.sh"; expect_pass notreached 'has no `interop_version` 1 with `items`'
+rm "$OF/hook.sh"
+msg="interop: a trunk with no launcher reads not reached, naming the file"
+( cd "$OF" && git rm -q .cjig/cjig.py && oplain "no launcher" ); expect_pass notreached "main there has no .cjig/cjig.py"; ( cd "$OF" && git revert --no-commit HEAD && oplain "launcher" )
+msg="interop: a repo with two flavors' folders reads not reached, naming both"
+mkdir -p "$OF/.fjig/process" && echo '{}' > "$OF/.fjig/process/config.json"; expect_pass notreached ".cjig and .fjig each hold"; rm -r "$OF/.fjig"
+msg="interop: a launcher that never ends is given up on at the limit, whatever it left running"
+printf 'sleep 60 &\nsleep 60\n' > "$OF/hook.sh"
+out=$(python3 - "$OF" <<PY
+import importlib.util, pathlib, sys, time
+s = importlib.util.spec_from_file_location("j", "$P/jig/jig.py"); j = importlib.util.module_from_spec(s); s.loader.exec_module(j)
+assert j.ASK_SECONDS == 30
+j.ASK_SECONDS = 1; t = time.time(); print(j.ask(pathlib.Path(sys.argv[1])).why, time.time() - t < 20)
+PY
+); rm "$OF/hook.sh"; expect_pass sh -c "echo \"\$0\" | grep -q 'gave no answer in 1 seconds True'" "$out"; [ "$fail" = 0 ] || echo "$out"
+
+msg="interop: a cite in another flavor's repo of a file changed here is listed, a key of that flavor's own aside"
+( cd "$OF" && echo '[{"cite": "on/docs/q.md", "hash": "0", "at": "x", "mood": "calm"}]' > .cjig/product/cites.json && oplain cites )
+mkdir -p docs && printf '# Q\n' > docs/q.md && oplain q; out=$($J links)
+expect_pass sh -c "echo \"\$0\" | grep -q \"^  of hasn't re-read on/docs/q.md, which is changed\"" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="interop: jig roadmap --json carries each cites row with its state, ok for one read as it was"
+printf '[{"cite": "of/docs/p.md"}, {"cite": "gone/x.md"}]\n' > .jig/product/cites.json && $J cites stamp of/docs/p.md >/dev/null; o1=$($J roadmap --json 2>/dev/null); printf 'more\n' >> "$OF/docs/p.md" && ( cd "$OF" && oplain p ); o2=$($J roadmap --json 2>/dev/null); git checkout -q -- .jig/product 2>/dev/null; git clean -qf .jig/product
+expect_pass oj "[$o1, $o2]" "[[(c['cite'], c['state']) for c in x['cites']] for x in d] == [[('of/docs/p.md', s), ('gone/x.md', 'not reached')] for s in ('ok', 'changed')]"
+
+# A move from the other flavor's repo to this one, whose half waits on what lands here.
+mkdir -p .jig/project/staging; MID=$(ulid)
+printf -- '---\nid: %s\ntarget: on\nkind: spec\nchange: new\ndestination: .jig/project/specs/land.md\nsource: smoke\nmoved-from: of\n---\n# land\n\nSource: smoke\n\n## Intent\nx\n' "$MID" > .jig/project/staging/land.md
+chk() { out=$($J staging check .jig/project/staging/land.md 2>&1); rc=$?; }
+msg="interop: staging check refuses a file moved from another flavor's repo that holds no item waiting on it"
+answers specced; chk; expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'of holds no spec waiting on this one'" "$out"; [ "$fail" = 0 ] || echo "$out"
+msg="interop: and passes it once that repo's launcher names the wait, or its staging folder holds it"
+answers specced "{\"from\": \"$O1\", \"target\": \"on:$MID\", \"target_state\": \"staged\"}"; chk; a=$rc; answers specced
+printf -- '---\nid: %s\nafter: on:%s\n---\n# leave\n' 01KCZ3Q8M2V7H4N6PXRB5TAD9X "$MID" > "$OF/.cjig/project/staging/leave.md"; chk
+expect_pass test "$a $rc" = "0 0"; [ "$fail" = 0 ] || echo "$out"; rm "$OF/.cjig/project/staging/leave.md"
+msg="interop: and warns, passing it, when that repo gives no answer"
+echo 'exit 1' > "$OF/hook.sh"; chk; rm "$OF/hook.sh" .jig/project/staging/land.md
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'warning: moved-from: of is not reached'" "$out"; [ "$fail" = 0 ] || echo "$out"
+
+# A family whose docs-only head runs jig and one of whose members doesn't.
+OH="$T/oh"; pcnew "$OH" && git add -A && git commit -qm init && tometa oh >/dev/null && git add -A && git commit -qm meta && $J repos add "$OH" --name oh >/dev/null
+git rm -q .jig/project/roadmap.json && oplain "no roadmap"
+msg="interop: in a docs-only head with no roadmap, --json is JSON, and the text says why there is none"
+out=$($J roadmap --json 2>"$T/err"); expect_pass oj "$out" "d['phases'] == d['no_phase'] == [] and d['repo'] == 'oh'"; expect_pass grep -q "has no .jig/project/roadmap.json" "$T/err"
+( cd "$OF" && echo '{"name": "of", "flavor": "cjig", "version": 3, "trunk": "main", "head": "oh"}' > .cjig/process/config.json && oplain head )
+printf '%s\n' '{"products": [], "phases": [{"name": "Demos", "scopes": [{"id": "d", "text": "a demo", "entries": ["'$O1'", "'$O2'", "01KCZ3Q8M2V7H4N6PXRB5TAD9W"]}]}], "no_phase": []}' > .jig/project/roadmap.json; oplain roadmap
+held="[(h['name'], h['state']) for h in d['phases'][0]['scopes'][0]['entries']]"
+msg="interop: a family roadmap's entries read their name and state from the member on another flavor that has them, asked once, and not reached where none has"
+: > "$ASKLOG"; expect_pass oj "$($J roadmap --json 2>/dev/null)" "$held == [('far-api', 'specced'), ('far-old', 'cancelled'), ('01KCZ3Q8M2V7H4N6PXRB5TAD9W', 'not reached')]"; expect_pass test "$(wc -l < "$ASKLOG" | tr -d ' ')" = 1
+msg="interop: jig item show names the member that has the item"
+expect_pass sh -c "$J item show $O1 | grep -qF 'far-api ($O1): of, specced'"; [ "$fail" = 0 ] || $J item show $O1
+msg="interop: with that member giving no answer, its entries read not reached and the reason prints beside them"
+echo 'exit 5' > "$OF/hook.sh"; out=$($J roadmap --json 2>"$T/err"); rm "$OF/hook.sh"
+expect_pass oj "$out" "{h['state'] for h in d['phases'][0]['scopes'][0]['entries']} == {'not reached'}"; expect_pass grep -q "^of: its .* (exit 5: .*: its items read not reached" "$T/err"; [ "$fail" = 0 ] || cat "$T/err"
+msg="interop: no commit asks a launcher"
+: > "$ASKLOG"; printf 'x\n' > docs/x.txt; git add -A; git commit -qm x >/dev/null 2>&1; expect_pass test ! -s "$ASKLOG"
+msg="interop: links in the head reaches the member nothing else names"
+answers specced "{\"from\": \"$O1\", \"target\": \"gone:$O2\", \"target_state\": \"not reached\"}"
+expect_pass sh -c "$J links --all | grep -qF \"of's \\\`far-api\\\` (specced) waits on gone:$O2 (not reached)\""; [ "$fail" = 0 ] || $J links --all
+msg="interop: a member whose head isn't on this machine gets JSON from --json, its own items in it"
+cd "$ON" && famkeys .jig/process/config.json '{"head": "away"}' && oplain away
+expect_pass oj "$($J roadmap --json 2>/dev/null)" "d['phases'] == [] and '$APP' in d['items']"
+}
+
 # ---------------------------------------------------------------- jig links: what ties a repo to others
 sec_links() {
 # Two repos in no family, tied by a cite, then waits, a move and shared ids.
@@ -13347,6 +13493,7 @@ help
 entries
 repo_waits
 links
+interop
 rig
 wave
 versioning

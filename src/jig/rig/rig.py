@@ -636,7 +636,7 @@ def cmd_rig(root: Path, args) -> int:
     none (ensure_roadmap); its one file is the store, and it writes staging only to drop what
     `--close` closes."""
     board = Board.load(root)
-    ensure_roadmap(root, board.trunk)
+    ensure_roadmap(root, board.trunk, write=not args.json)
     if args.close:
         return rig_close(root, board)
     if args.fresh:
@@ -676,6 +676,8 @@ def cmd_rig(root: Path, args) -> int:
     # What ties this repo to others (rules-roadmap.md, Links): reported, never refused here.
     state["links"] = links_report(root, board)
     state["tuneup_advisory"] = tuneup_advisory(root, board)
+    if args.json:
+        state.update(args.envelope(state))
     # A token is read here with its repo beside it: this machine's reader only, never written. The
     # JSON keeps its values as they are, and names the tokens apart.
     names = token_names()

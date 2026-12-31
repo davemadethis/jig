@@ -22,7 +22,8 @@ Which repo a claim lives in is in [Family](family.md#what-a-metarepo-holds).
 ## Links
 
 Cites are one of the things that tie repos together; waits and moves are the others. `jig links` reads
-them all as it runs.
+them all as it runs. Each repo on another flavor of jig takes a few seconds to answer, so `jig rig` and
+`jig status`, which open with the count, ask only those that something read here ties to this repo.
 
 ## Commands
 
