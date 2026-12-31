@@ -12,7 +12,7 @@ from jig.base.paths import CONFIG, ROADMAP, RULES_DIR
 from jig.base.files import read_text
 from jig.base.git import git, main_root, texts_at
 from jig.board.board import (
-    Board, FLAVORS, MOVED_EXPORT_KEYS, REMOVED_FAMILY_KEYS, VISIBILITIES, config_at, config_of, docs_only, dotfolder, trunk_show,
+    Board, FLAVORS, MOVED_EXPORT_KEYS, REMOVED_FAMILY_KEYS, VISIBILITIES, config_at, config_of, docs_only, dotfolder, trunk_of, trunk_show,
     visibility_step)
 from jig.registry.names import name_in
 from jig.registry.registry import load_repos, repo_path
@@ -50,10 +50,10 @@ def repo_trunk(loc: Path) -> str:
 def trunk_configs(loc: Path) -> list[dict]:
     """Every config the trunk of the repo checked out at LOC may hold. A checkout can be on a branch
     with another flavor's config, which names another trunk, so what it has out only adds a place to
-    look: jig's own config is always read where the checkout's `.jig` says, else on `main`. A config
-    missed here is a family name the privacy search lets through."""
+    look: jig's own config is always read where the checkout's `.jig` says, else on `main`, else on
+    the origin's trunk or `master`. A config missed here is a family name the privacy search lets through."""
     paths = {f: f".{f}/process/config.json" for f in FLAVORS}
-    here = {f: config_of(read_text(loc / p, errors="replace")).get("trunk", "main")
+    here = {f: trunk_of(config_of(read_text(loc / p, errors="replace")))
             for f, p in paths.items() if (loc / p).is_file()}
     found: list[tuple[str, str]] = []
     def read(rev: str, flavors: list) -> None:
@@ -63,7 +63,10 @@ def trunk_configs(loc: Path) -> list[dict]:
         read(rev, [f for f in FLAVORS if here.get(f, rev) == rev])
     if "jig" not in here:
         # A flavor found on the trunk it names may have an old copy on main.
-        read("main", [f for f in FLAVORS if f == "jig" or f not in {g for g, _ in found}])
+        had, n = {f for f, _ in found} - {"jig"}, len(found)
+        for rev in ("main", "refs/remotes/origin/HEAD", "refs/remotes/origin/main", "master"):
+            read(rev, [f for f in FLAVORS if f not in had])
+            had |= {f for f, _ in found[n:]}
     if not found:
         read(repo_trunk(loc), list(FLAVORS))
     return [config_of(t) for _, t in found]
@@ -72,9 +75,12 @@ def trunk_configs(loc: Path) -> list[dict]:
 def trunk_config(loc: Path) -> dict:
     """What the repo checked out at LOC says of itself on its trunk, whichever flavor it runs; {} for
     one with no config there, or with more than one, which is then in no family. Beside a `.jig` in the
-    checkout, another flavor's config never speaks for the repo, even where jig's own can't be read."""
+    checkout, only a config on the trunk that `.jig` names speaks for the repo."""
     found = trunk_configs(loc)
-    return found[0] if len(found) == 1 and (not (loc / CONFIG).is_file() or trunk_show(loc, CONFIG)) else {}
+    if len(found) != 1 or not (loc / CONFIG).is_file():
+        return found[0] if len(found) == 1 else {}
+    there = texts_at(Board.trunk_name(loc), [f".{f}/process/config.json" for f in FLAVORS], loc)
+    return found[0] if found[0] in map(config_of, there.values()) else {}
 
 
 @functools.cache

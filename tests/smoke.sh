@@ -11500,6 +11500,17 @@ sed -i.bak 's/"next"/"gone"/' "$Q/.fjig/process/config.json"; qsee quarfam; rm -
 mkdir -p "$Q/.fjig/process" && echo '{"name": "quartz-lamp", "flavor": "fjig", "version": 1, "trunk": "main", "head": "vexaro"}' > "$Q/.fjig/process/config.json" && sed -i.bak 's/"main"/"gone"/' "$Q/.jig/process/config.json" && rm "$Q/.jig/process/config.json.bak" && qg add -A && qg commit -qm both; qsee quartz-lamp; qg reset -q --hard HEAD~1
 mkdir -p .fjig/process && echo '{"name": "quartz-lamp", "flavor": "fjig", "version": 1, "trunk": "main"}' > .fjig/process/config.json; echo .fjig/ >> .git/info/exclude; qsee quartz-lamp; rm -rf .fjig
 expect_pass sh -c "test $a = 11111111111 && test \$(echo \"\$0\" | grep -c 'quarfam → $(tok quarfam)') = 5 && test \$(echo \"\$0\" | grep -c 'quartz-lamp → $QT') = 3 && echo \"\$0\" | grep -q 'quartz-own → $QT' && echo \"\$0\" | grep -q 'otherfam → $(tok otherfam)'" "$out"; [ "$fail" = 0 ] || echo "$a$out"
+msg="privacy: jig's own trunk is found on master, or only at the origin, so a branch on another flavor doesn't put that repo in this family"
+a=""; out=""; qg branch -m main master && qg checkout -q -b next && qg rm -rq .jig && mkdir -p "$Q/.fjig/process" && echo '{"name": "quartz-lamp", "flavor": "fjig", "version": 1, "trunk": "next", "head": "vexaro"}' > "$Q/.fjig/process/config.json" && qg add -A && qg commit -qm next; qsee quartz-lamp
+qg update-ref refs/remotes/origin/main master; qg branch -qD master; qsee quartz-lamp; qg branch main refs/remotes/origin/main; qg checkout -q main; qg branch -qD next; qg update-ref -d refs/remotes/origin/main
+expect_pass sh -c "test $a = 11 && test \$(echo \"\$0\" | grep -c 'quartz-lamp → $QT') = 2" "$out"; [ "$fail" = 0 ] || echo "$a$out"
+msg="privacy: a member that moved to another flavor on trunk stays in its family while its checkout is on an older branch"
+Q="$PV/zorvil-app"; qg checkout -q -b old && qg checkout -q main && qg mv .jig .cjig && sed -i.bak 's/"flavor": "jig"/"flavor": "cjig"/' "$Q/.cjig/process/config.json" && rm "$Q/.cjig/process/config.json.bak" && qg add -A && qg commit -qm moved && qg checkout -q old
+expect_pass commit_ok "see zorvil-app"; back; qg checkout -q main; qg reset -q --hard HEAD~1; qg branch -qD old
+msg="privacy: a listed repo whose trunk is no text stops nothing: jig repos names it in one line, and the search runs"
+Q="$PV/zorvil"; cp "$Q/.jig/process/config.json" "$T/zorvil.json"; a=""; out=""
+for t in '["main"]' '{"b": 1}'; do sed "s/\"trunk\": \"main\"/\"trunk\": $t/" "$T/zorvil.json" > "$Q/.jig/process/config.json"; r=$($J repos 2>&1); a=$a$?$(echo "$r" | grep -c '`trunk` isn.t text'); qsee zorvil; done; cp "$T/zorvil.json" "$Q/.jig/process/config.json"
+expect_pass sh -c "test $a = 011011 && ! echo \"\$0\" | grep -q Traceback" "$out$r"; [ "$fail" = 0 ] || echo "$a$out$r"
 msg="privacy: an item id's repo prefix is refused like the repo's name"
 out=$(printf 'quartz-lamp-00042\n' >> doc.md; git add -A; git commit -qm k 2>&1); git reset -q --hard "$BASE"
 expect_pass sh -c "echo \"\$0\" | grep -q 'quartz-lamp → $QT'" "$out"

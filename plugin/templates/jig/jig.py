@@ -1252,7 +1252,7 @@ class Board:
         """The trunk the config of the repo checked out at ROOT names, whichever flavor's it is; the
         first in FLAVORS where the checkout holds two."""
         found = (root / f".{f}" / "process" / "config.json" for f in FLAVORS)
-        return next((config_of(read_text(p, errors="replace")).get("trunk", "main") for p in found if p.is_file()), "main")
+        return next((trunk_of(config_of(read_text(p, errors="replace"))) for p in found if p.is_file()), "main")
 
     def save(self) -> None:
         """Only the jobs: nothing the hubnode does day to day changes the config."""
@@ -1314,6 +1314,12 @@ def config_of(raw: str) -> dict:
     return conf if isinstance(conf, dict) else {}
 
 
+def trunk_of(conf: dict) -> str:
+    """The trunk a config names: `main` where it names none, or one that isn't text (missing_keys says so)."""
+    t = conf.get("trunk")
+    return t if isinstance(t, str) and t else "main"
+
+
 FLAVORS = ("jig", "cjig", "fjig")
 
 
@@ -1350,8 +1356,7 @@ def missing_keys(conf: dict, flavor: str = "jig") -> dict[str, str]:
     need = {"name": "the repo's name", "flavor": f"`{flavor}`", "version": "the version of its layout",
             "trunk": "the trunk branch's name"}
     wrong = {k: "is missing" for k in need if conf.get(k) in (None, "")}
-    if "name" not in wrong and not isinstance(conf["name"], str):
-        wrong["name"] = "isn't text"
+    wrong.update({k: "isn't text" for k in ("name", "trunk") if k not in wrong and not isinstance(conf[k], str)})
     if "flavor" not in wrong and conf["flavor"] != flavor:
         wrong["flavor"] = "isn't this folder's"
     return {k: f"`{k}` {wrong[k]}: set it to {v}, by hand, in a commit on its trunk"
@@ -2005,10 +2010,10 @@ def repo_trunk(loc: Path) -> str:
 def trunk_configs(loc: Path) -> list[dict]:
     """Every config the trunk of the repo checked out at LOC may hold. A checkout can be on a branch
     with another flavor's config, which names another trunk, so what it has out only adds a place to
-    look: jig's own config is always read where the checkout's `.jig` says, else on `main`. A config
-    missed here is a family name the privacy search lets through."""
+    look: jig's own config is always read where the checkout's `.jig` says, else on `main`, else on
+    the origin's trunk or `master`. A config missed here is a family name the privacy search lets through."""
     paths = {f: f".{f}/process/config.json" for f in FLAVORS}
-    here = {f: config_of(read_text(loc / p, errors="replace")).get("trunk", "main")
+    here = {f: trunk_of(config_of(read_text(loc / p, errors="replace")))
             for f, p in paths.items() if (loc / p).is_file()}
     found: list[tuple[str, str]] = []
     def read(rev: str, flavors: list) -> None:
@@ -2018,7 +2023,10 @@ def trunk_configs(loc: Path) -> list[dict]:
         read(rev, [f for f in FLAVORS if here.get(f, rev) == rev])
     if "jig" not in here:
         # A flavor found on the trunk it names may have an old copy on main.
-        read("main", [f for f in FLAVORS if f == "jig" or f not in {g for g, _ in found}])
+        had, n = {f for f, _ in found} - {"jig"}, len(found)
+        for rev in ("main", "refs/remotes/origin/HEAD", "refs/remotes/origin/main", "master"):
+            read(rev, [f for f in FLAVORS if f not in had])
+            had |= {f for f, _ in found[n:]}
     if not found:
         read(repo_trunk(loc), list(FLAVORS))
     return [config_of(t) for _, t in found]
@@ -2027,9 +2035,12 @@ def trunk_configs(loc: Path) -> list[dict]:
 def trunk_config(loc: Path) -> dict:
     """What the repo checked out at LOC says of itself on its trunk, whichever flavor it runs; {} for
     one with no config there, or with more than one, which is then in no family. Beside a `.jig` in the
-    checkout, another flavor's config never speaks for the repo, even where jig's own can't be read."""
+    checkout, only a config on the trunk that `.jig` names speaks for the repo."""
     found = trunk_configs(loc)
-    return found[0] if len(found) == 1 and (not (loc / CONFIG).is_file() or trunk_show(loc, CONFIG)) else {}
+    if len(found) != 1 or not (loc / CONFIG).is_file():
+        return found[0] if len(found) == 1 else {}
+    there = texts_at(Board.trunk_name(loc), [f".{f}/process/config.json" for f in FLAVORS], loc)
+    return found[0] if found[0] in map(config_of, there.values()) else {}
 
 
 @functools.cache
