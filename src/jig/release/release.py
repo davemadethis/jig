@@ -222,13 +222,15 @@ def cmd_release(root: Path, args) -> int:
         # A batch's jobs merged on a check owed by one complete run on the trunk they made.
         owed = batch_merges(trunk) if (root / CHECK).is_file() else []
         if owed:
+            # Any commit since the last of them: a retro or a page may have landed after the run.
+            since = git("rev-list", "--first-parent", f"{owed[-1][0]}~..{trunk}", "--").splitlines()
+            left_out = next(filter(None, map(steps_not_run, since)), "")
             problems.append(
                 f"{len(owed)} merge{'s' if len(owed) > 1 else ''} since the last complete check on "
                 f"{trunk} owe{'' if len(owed) > 1 else 's'} the batch's check ("
                 + ", ".join(f"{c[:12]} {s}" for c, s in owed)
                 + f"): run `jig queue --full -- ./{CHECK} --full` on {trunk}, then `jig checked`"
-                + (f". The one recorded at its tip isn't complete (not run: {left_out})"
-                   if (left_out := steps_not_run(git("rev-parse", trunk))) else ""))
+                + (f". The one recorded isn't complete (not run: {left_out}): install the tool first" if left_out else ""))
     # Released, a D-?<slug> would be frozen under its version and never get its number.
     problems += [f"{e['file']}:{e['line']} {e['id']} isn't numbered: a merge numbers it (`jig merge "
                  f"--number` while one is in progress); number it on a branch before releasing"
