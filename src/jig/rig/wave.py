@@ -6,7 +6,7 @@ import re
 from datetime import date
 from pathlib import Path
 
-from jig.base.paths import DIR, SPECS
+from jig.base.paths import CHECK, DIR, SPECS
 from jig.base.git import die, git_common, main_root, matches, tracked
 from jig.base.files import python, read_text, shell_word, write_text
 from jig.board.board import Board, append_globs
@@ -31,6 +31,12 @@ from jig.rig.rig import built_after, rig_state, wave_line
 # a worker starts its own reviewers and first investigator.
 WAVE_PER_JOB = {"workers": 1, "reviewers": 2}
 WAVE_SHARED = {"checker": 1, "investigator": 1, "spare reviewers": 2}
+
+
+def wave_shared() -> dict[str, int]:
+    """WAVE_SHARED, but the checker in a repo with no check to run."""
+    return {k: v for k, v in WAVE_SHARED.items() if k != "checker" or (main_root() / CHECK).is_file()}
+
 
 # The files a build rewrites whole when any dependency changes, by name: two jobs' versions of one
 # never merge by hand.
@@ -145,7 +151,7 @@ def wave_plan(root: Path, board: "Board", wave: dict, tiers: dict) -> dict:
     shared = [{"path": x, "order": by,
                "append_only": matches(x, append_globs(board)) or all(only_gains(specs[p], x) for p in by)}
               for x, by in shared_touches(specs, files).items()]
-    sessions = {"workers": len(specs), "checker": 1}
+    sessions = {"workers": len(specs), "checker": wave_shared().get("checker", 0)}
     return {"findings": preflight(board, specs, behind, files), "jobs": jobs, "shared": shared,
             "machine_slots": queue_settings()["width"],
             "sessions": {"subagents": dict(sessions, total=sum(sessions.values())), "pool": wave["sessions"]}}
@@ -173,8 +179,8 @@ def plan_text(wave: dict) -> str:
             for x in plan["shared"]] or ["  none"]
     s, p = plan["sessions"]["subagents"], plan["sessions"]["pool"]
     out += ["\nSessions:",
-            f"  with subagents: {s['total']} ({s['workers']} workers, each starting its own reviews and checks, "
-            "1 checker)",
+            f"  with subagents: {s['total']} ({s['workers']} workers, each starting its own reviews and checks"
+            + (", 1 checker)" if s["checker"] else ")"),
             f"  with none: {p['total']}, the pool above"]
     return "\n".join(out)
 

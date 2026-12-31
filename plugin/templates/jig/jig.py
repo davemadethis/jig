@@ -14558,8 +14558,8 @@ def cmd_checkout(root: Path, args) -> int:
     commit = git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
     if not commit:
         die(f"{ref} names no commit here" + (": fetch it first" if args.kind != "publish" else ""))
-    if args.kind == "check" and not exists_at(trunk, CHECK):
-        print(f"{NO_CHECK}, so there is no checkout to run it in")
+    if args.kind == "check" and not exists_at(commit, CHECK):
+        print(f"no check: {ref} has none, so there is no checkout to run it in")
         return 0
     # Before the checkout: a setting the tiers map lacks is refused with nothing made.
     packet = (review_packet(root, board, args.name, commit, where, args.tiers)
@@ -14682,6 +14682,11 @@ def checked_records() -> list[dict]:
 def complete_records() -> list[dict]:
     """The recorded runs that ran every step, oldest first: what a gate or a release takes."""
     return [r for r in checked_records() if not r["not_run"]]
+
+
+def check_due(board: Board, name: str) -> bool:
+    """Whether job NAME's gate has a check to run: trunk's, or the first one, which the job adds."""
+    return any(exists_at(rev, CHECK) for rev in (board.trunk, board.branch(name)))
 
 
 def check_removed(trunk: str, name: str, rev: str) -> str:
@@ -15077,7 +15082,7 @@ def next_step(root: Path, board: "Board", name: str) -> tuple[str, str, str, str
         # `jig merge`'s own test: a branch moved past the commit its newest note names is refused.
         if not (m and changed_since(m.group(1), branch, board)):
             why = f"Job; on {MERGE_WORD}"
-            if board.jobs[name].get("check") == "batch" and (root / CHECK).is_file():
+            if board.jobs[name].get("check") == "batch" and check_due(board, name):
                 why = f"Batch; on {MERGE_WORD}, then one check on {trunk} for the batch"
             return "merge", "hubnode", hub, why
         # The board still says gated, so the gate's check would read as covering the new commits.
@@ -15242,7 +15247,7 @@ def cmd_next(root: Path, args) -> int:
         files = git("diff", "--name-only", "--no-renames", f"{board.trunk}...{branch}").splitlines()
         if branch == here:
             files += changed_paths(board.trunk, staged=False, removed=True)
-        for line in test_lines(board.data, files, (root / CHECK).is_file()):
+        for line in test_lines(board.data, files, check_due(board, name)):
             print(f"  {line}")
     if line := tests_unrun(root, board.data):
         print(line)
@@ -16350,6 +16355,12 @@ def check_json(root: Path, board: "Board", entries: list[Target], tag: str | Non
 WAVE_PER_JOB = {"workers": 1, "reviewers": 2}
 WAVE_SHARED = {"checker": 1, "investigator": 1, "spare reviewers": 2}
 
+
+def wave_shared() -> dict[str, int]:
+    """WAVE_SHARED, but the checker in a repo with no check to run."""
+    return {k: v for k, v in WAVE_SHARED.items() if k != "checker" or (main_root() / CHECK).is_file()}
+
+
 # The files a build rewrites whole when any dependency changes, by name: two jobs' versions of one
 # never merge by hand.
 LOCKFILES = {"package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb",
@@ -16463,7 +16474,7 @@ def wave_plan(root: Path, board: "Board", wave: dict, tiers: dict) -> dict:
     shared = [{"path": x, "order": by,
                "append_only": matches(x, append_globs(board)) or all(only_gains(specs[p], x) for p in by)}
               for x, by in shared_touches(specs, files).items()]
-    sessions = {"workers": len(specs), "checker": 1}
+    sessions = {"workers": len(specs), "checker": wave_shared().get("checker", 0)}
     return {"findings": preflight(board, specs, behind, files), "jobs": jobs, "shared": shared,
             "machine_slots": queue_settings()["width"],
             "sessions": {"subagents": dict(sessions, total=sum(sessions.values())), "pool": wave["sessions"]}}
@@ -16491,8 +16502,8 @@ def plan_text(wave: dict) -> str:
             for x in plan["shared"]] or ["  none"]
     s, p = plan["sessions"]["subagents"], plan["sessions"]["pool"]
     out += ["\nSessions:",
-            f"  with subagents: {s['total']} ({s['workers']} workers, each starting its own reviews and checks, "
-            "1 checker)",
+            f"  with subagents: {s['total']} ({s['workers']} workers, each starting its own reviews and checks"
+            + (", 1 checker)" if s["checker"] else ")"),
             f"  with none: {p['total']}, the pool above"]
     return "\n".join(out)
 
@@ -17075,7 +17086,7 @@ def rig_waves(items: list[dict]) -> list[dict]:
             reading.append(pick["path"])
         if not now or len(held) < 2:
             continue
-        sessions = {k: v * len(held) for k, v in WAVE_PER_JOB.items()} | WAVE_SHARED
+        sessions = {k: v * len(held) for k, v in WAVE_PER_JOB.items()} | wave_shared()
         out.append({"scope": scope, "specs": now + reading, "reading": reading,
                     "sessions": dict(sessions, total=sum(sessions.values()))})
     return out
@@ -17837,7 +17848,7 @@ def cmd_merge(root: Path, args) -> int:
         die(f"job {name} is {board.jobs[name].get('state') or 'in no state'}, not gated: gate it first. "
             + (f"`jig gate {name}`, the check it prints, then `jig mark {name} gated` "
                f"(or `jig mark {name} gated --batch`, and one check on {trunk} after the batch)"
-               if (root / CHECK).is_file() else f"`jig gate {name}`, then `jig mark {name} gated`"))
+               if check_due(board, name) else f"`jig gate {name}`, then `jig mark {name} gated`"))
     if git("status", "--porcelain", "--untracked-files=no"):
         die("commit or stash first: the merge commit carries the job and its entry, nothing else")
     # The merge stages whatever derived_files matches, so an untracked file there (a draft, a
@@ -18425,7 +18436,7 @@ def cmd_mark(root: Path, args) -> int:
         where = main_root() / scratch
         git("worktree", "prune")
         # What comes after `jig gate`: with no check in the repo, only the mark.
-        run = "run the complete check it prints there, `jig checked` there, " if (root / CHECK).is_file() else ""
+        run = "run the complete check it prints there, `jig checked` there, " if check_due(board, args.name) else ""
         if not where.exists():
             die(f"no gate checkout for {args.name}: `jig gate {args.name}`, {run}then `jig mark {args.name} gated`")
         problem = checkout_problem(where, scratch)

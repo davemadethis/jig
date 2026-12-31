@@ -23,7 +23,7 @@ from jig.reviews.handoff import handoff_notes
 from jig.reviews.checkouts import (
     checkout_problem, end_scratch, findings_file, gate_holds, gate_scratch, here_scratch,
     remove_checkout, scratch_path)
-from jig.reviews.checks import complete_records, steps_not_run
+from jig.reviews.checks import check_due, complete_records, steps_not_run
 
 
 def review_marker(root: Path, branch: str = "") -> Path:
@@ -302,7 +302,7 @@ def next_step(root: Path, board: "Board", name: str) -> tuple[str, str, str, str
         # `jig merge`'s own test: a branch moved past the commit its newest note names is refused.
         if not (m and changed_since(m.group(1), branch, board)):
             why = f"Job; on {MERGE_WORD}"
-            if board.jobs[name].get("check") == "batch" and (root / CHECK).is_file():
+            if board.jobs[name].get("check") == "batch" and check_due(board, name):
                 why = f"Batch; on {MERGE_WORD}, then one check on {trunk} for the batch"
             return "merge", "hubnode", hub, why
         # The board still says gated, so the gate's check would read as covering the new commits.
@@ -467,7 +467,7 @@ def cmd_next(root: Path, args) -> int:
         files = git("diff", "--name-only", "--no-renames", f"{board.trunk}...{branch}").splitlines()
         if branch == here:
             files += changed_paths(board.trunk, staged=False, removed=True)
-        for line in test_lines(board.data, files, (root / CHECK).is_file()):
+        for line in test_lines(board.data, files, check_due(board, name)):
             print(f"  {line}")
     if line := tests_unrun(root, board.data):
         print(line)

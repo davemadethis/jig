@@ -83,7 +83,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    up a **detached scratch checkout of the commit the note names**, with trunk merged in the
    way `jig sync` merges it, and prints the complete check to run there
    (`jig queue --full -- ./.jig/process/scripts/check.sh --full`), the checker's tier and effort, and the `jig checked`
-   that records it. Where trunk has no `check.sh` it says so, and asks for no check; a job that removes the one
+   that records it. Where the checkout has no `check.sh` it says so, and asks for no check; a job that removes the one
    trunk has is refused, and `jig mark <job> gated` refuses it too, `--batch` or not. It never runs the check: whoever runs it runs the same command. Never the
    job's live worktree, which the subnode may still be building in.
    The scratch checkout lives until the job is marked gated or merged: `jig mark <job> gated`

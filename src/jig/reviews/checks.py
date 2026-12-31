@@ -41,6 +41,11 @@ def complete_records() -> list[dict]:
     return [r for r in checked_records() if not r["not_run"]]
 
 
+def check_due(board: Board, name: str) -> bool:
+    """Whether job NAME's gate has a check to run: trunk's, or the first one, which the job adds."""
+    return any(exists_at(rev, CHECK) for rev in (board.trunk, board.branch(name)))
+
+
 def check_removed(trunk: str, name: str, rev: str) -> str:
     """Why REV, job NAME's, can't be gated: it deletes the check TRUNK has, which would skip it.
     A repo with nothing to check has none on trunk, so the owner's removal is made there."""

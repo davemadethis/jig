@@ -261,8 +261,9 @@ it refuses and writes nothing.
 `.jig/process/scripts/check.sh` is the repo's own, written from `.jig/process/templates/check.sh`
 once there is a command to run. A repo with nothing to check has none: jig starts no check there,
 asks for none, refuses nothing for the lack of one and records nothing as passed, and the gate,
-`jig status` and the release say `no check: this repo has none`. Whether it has one is read on
-trunk: the gate refuses a job that removes it, since the owner decides that a repo has no check.
+`jig status` and the release say `no check: this repo has none`. The gate reads the
+checkout it makes, so a job that adds the first `check.sh` runs it. It refuses a job that removes the
+one trunk has: the owner decides that a repo has no check.
 
 It has two levels. With no argument it runs the quick part: what runs
 on every stop and while working (lint, type-check, unit tests). With `--full` it runs the
@@ -330,8 +331,8 @@ and takes no lock of its own, so two complete checks queue like any two runs.
 
 A single job keeps its own gate check: `jig queue --full -- ./.jig/process/scripts/check.sh --full`
 once in the gate's checkout, `jig
-checked` there, then `jig mark <job> gated`, which refuses without that record. In a repo with no
-`check.sh` it needs none.
+checked` there, then `jig mark <job> gated`, which refuses without that record. With no `check.sh`
+in the checkout it needs none.
 
 A batch of jobs gated together owes one complete check instead: each is marked `jig mark <job>
 gated --batch`, they merge in sequence with `jig sync` between them, and `jig merge` writes

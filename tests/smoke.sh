@@ -8364,7 +8364,7 @@ msg="no check: once its checkout is made, next is marking it gated, with no chec
 out=$($J next K 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^K: gate — hubnode.*no check: this repo has none: .jig mark K gated'" "$out"
 msg="no check: jig checkout check makes no checkout and says why"
 out=$($J checkout check 2>&1); rc=$?
-expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q '^no check: this repo has none' && test ! -e .git/jig/worktrees/check-main" "$out"
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx 'no check: main has none, so there is no checkout to run it in' && test ! -e .git/jig/worktrees/check-main" "$out"
 msg="no check: jig checked records nothing"
 out=$(cd .git/jig/worktrees/gate-K && $J checked --tier 3 --effort 4 --seconds 1 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q 'no check: this repo has none' && test ! -e .git/jig/checked.log" "$out"
@@ -8492,6 +8492,16 @@ msg="checked: with no check.sh here while trunk has one, nothing is recorded"
 n=$(wc -l < .git/jig/checked.log)
 expect_refuse sh -c "cd .git/jig/worktrees/Z && $J checked --tier 3 --effort 4 --seconds 1"
 expect_pass test "$(wc -l < .git/jig/checked.log)" = "$n"
+git rm -q $C && git commit -qm "no check, on the owner's word"
+$J open F >/dev/null && git add -A && git commit -qm "open F"
+( cd .git/jig/worktrees/F && withcheck && git add -A && git commit -qm f && $J reviewed >/dev/null \
+  && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note F" )
+msg="no check: a job that adds the first check.sh is gated on it: the gate prints the run, next names the checker, and mark waits for the record"
+out=$($J gate F 2>&1); out2=$($J next F 2>&1); out3=$($J mark F gated 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'queue --full -- .*check.sh --full' && echo \"\$1\" | grep -q '^F: check . checker' && echo \"\$2\" | grep -q 'no complete check is recorded'" "$out" "$out2" "$out3"
+$J mark F gated --batch >/dev/null 2>&1
+msg="no check: gated in a batch, that job's next still promises the one check on trunk"
+out=$($J next F 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^F: merge .*then one check on main for the batch'" "$out"
 # Lines that go on when a tool is absent.
 usecheck <<'SH'
 if command -v node >/dev/null 2>&1; then
@@ -9351,7 +9361,7 @@ out=$($J roadmap unhold one/panel $OFF 2>&1); git commit -qm "let offline go" >/
 msg="rig placement: unhold takes the wait on the entry with it, naming it, as staging drop does, and the commit passes"
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q \"dropped one/w's wait on one/panel/$OFF\" && python3 -c \"import json, re; d = json.load(open('.jig/project/roadmap.json')); s = {x['id']: x for x in d['phases'][0]['scopes']}; assert 'after' not in s['w'], s\"" "$out"; [ $rc = 0 ] || echo "$out"
 # Waves: each scope with two or more specs that can start now is one wave, never across scopes.
-WV="$T/rgw"; pcnew "$WV" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+WV="$T/rgw"; pcnew "$WV" && withcheck && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 mkdir -p .jig/project/specs && for s in a1 a2 a3 b1 c1 c2 loose; do rspec $s "src/$s.txt"; done
 rspec a4 src/a4.txt 'Build after `a1` merges.'
 printf '# Roadmap\n\n## one\nScopes:\n- `a`: a\n- `b`: b\n\n## two\nScopes:\n- `c`: c\n' > .jig/roadmap.md && rj
@@ -9407,7 +9417,7 @@ expect_pass rstate "c = i['.jig/project/specs/c2.md']; assert c['waits_on'] == [
 
 # ---------------------------------------------------------------- a wave's plan, worked out before its jobs open
 sec_wave() {
-WP="$T/wp"; pcnew "$WP" && mkdir -p src lib docs && for f in src/a.txt src/b.txt lib/l.txt package-lock.json; do printf 'x\n' > $f; done && printf '# I\n' > docs/index.md
+WP="$T/wp"; pcnew "$WP" && mkdir -p src lib docs && for f in src/a.txt src/b.txt lib/l.txt package-lock.json; do printf 'x\n' > $f; done && printf '# I\n' > docs/index.md && withcheck
 git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
 board "b['systems'] = {'src': {'page': 'docs/index.md', 'code': ['src/**', 'package-lock.json'], 'tests': ['smoke'], 'depends': []}}"
 wspec() {  # wspec <name> <Touches lines> [extra line]
@@ -9425,6 +9435,9 @@ all() { { git rev-parse HEAD; git status --porcelain; find . -path ./.git -prune
 msg="wave plan: a clean wave reports nothing, a slot per job, each role's settings, the append-only shared file and both session counts"
 was=$(all); out=$($J wave plan one/a 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx '  nothing would collide' && echo \"\$0\" | grep -qx '  a1: slot 0' && echo \"\$0\" | grep -qx '  a2: slot 1' && echo \"\$0\" | grep -qx '    worker: tier 2, effort 3' && echo \"\$0\" | grep -qx '    checker: tier 3, effort 4' && echo \"\$0\" | grep -qx '  docs/index.md: a1, a2 (append-only)' && echo \"\$0\" | grep -q '^  with subagents: 3 (2 workers, .* 1 checker)' && ! echo \"\$0\" | grep '^  with subagents' | grep -q investigator && echo \"\$0\" | grep -q '^  with none: 10,' && ! echo \"\$0\" | grep -q 'model family'" "$out"
+msg="wave plan: with no check.sh it counts no checker, with subagents or with none"
+mv .jig/process/scripts/check.sh "$T/wp-check"; out=$($J wave plan one/a 2>&1); mv "$T/wp-check" .jig/process/scripts/check.sh
+expect_pass sh -c "echo \"\$0\" | grep -qx '  with subagents: 2 (2 workers, each starting its own reviews and checks)' && echo \"\$0\" | grep -q '^  with none: 9,' && ! echo \"\$0\" | grep -q '1 checker'" "$out"
 [ $rc = 0 ] || echo "$out"
 msg="wave plan: an unclaimed Touches glob, a lockfile two specs change and an after between specs that don't meet are each reported once"
 out=$($J wave plan one/b 2>&1)

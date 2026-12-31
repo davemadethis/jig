@@ -6,7 +6,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from jig.base.paths import CHECK, DIR, NO_CHECK
+from jig.base.paths import CHECK, DIR
 from jig.base.git import die, exists_at, git, git_common, git_raw, main_root, worktrees_dir
 from jig.base.files import file_safe, python, read_text, shell_word
 from jig.board.board import Board
@@ -141,8 +141,8 @@ def cmd_checkout(root: Path, args) -> int:
     commit = git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
     if not commit:
         die(f"{ref} names no commit here" + (": fetch it first" if args.kind != "publish" else ""))
-    if args.kind == "check" and not exists_at(trunk, CHECK):
-        print(f"{NO_CHECK}, so there is no checkout to run it in")
+    if args.kind == "check" and not exists_at(commit, CHECK):
+        print(f"no check: {ref} has none, so there is no checkout to run it in")
         return 0
     # Before the checkout: a setting the tiers map lacks is refused with nothing made.
     packet = (review_packet(root, board, args.name, commit, where, args.tiers)

@@ -18,7 +18,7 @@ from jig.reviews.sync import open_changes
 from jig.reviews.checkouts import (
     SCRATCH_MAKERS, SCRATCH_PREFIXES, checkout_problem, gate_holds, gate_scratch,
     remove_gate_scratch)
-from jig.reviews.checks import check_removed, complete_records, steps_not_run
+from jig.reviews.checks import check_due, check_removed, complete_records, steps_not_run
 from jig.reviews.steps import bug_specs_at
 from jig.rig.wave import enter_wave, open_dry_run, save_wave_workers, wave_workers
 from jig.jobs.numbers import held_numbers, next_number
@@ -284,7 +284,7 @@ def cmd_mark(root: Path, args) -> int:
         where = main_root() / scratch
         git("worktree", "prune")
         # What comes after `jig gate`: with no check in the repo, only the mark.
-        run = "run the complete check it prints there, `jig checked` there, " if (root / CHECK).is_file() else ""
+        run = "run the complete check it prints there, `jig checked` there, " if check_due(board, args.name) else ""
         if not where.exists():
             die(f"no gate checkout for {args.name}: `jig gate {args.name}`, {run}then `jig mark {args.name} gated`")
         problem = checkout_problem(where, scratch)
