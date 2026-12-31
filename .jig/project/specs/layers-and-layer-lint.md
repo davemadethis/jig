@@ -49,7 +49,7 @@ A repo that wants its systems arranged in layers declares them once in `.jig/pro
 - [ ] A page under `docs/<layer>/` is at home, adds no level, and a page under another layer's folder is a survey finding (smoke).
 - [ ] `rules-layers.md` is at most 100 lines, is installed only where `layers` exists, and holds each rule at the tier its holder supports; the edited rulesets end as stated above.
 - [ ] A layer listing itself is accepted and surveyed; a ring of two layers is refused; a `depends` crossing outside `allow_depends` is refused with no import present; `layers` in a docs-only repo is refused (smoke, one fixture each).
-- [ ] `jig check --system` runs the layer's `default_check` for a system with no `check`, its text counts in that part's hash, and a system's own `check` wins (smoke).
+- [ ] `jig check --system` runs the layer's `default_check` for a system with no `check`, a change to it runs that system's check again, and a system's own `check` wins (smoke).
 - [ ] No layer name appears in `jig.py` (smoke greps the fixture names out of its output).
 - [ ] `marketing/FEATURES.md` has a row for it, before the code.
 - [ ] `python3 .jig/jig.py queue -- .jig/process/scripts/check.sh` and the `systems`, `lint`, `survey` and `docs` smoke sections pass while building.
