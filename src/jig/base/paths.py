@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from jig.base.git import git_common
+from jig.base.git import git, git_common
 
 DIR = ".jig"
 # jig.py alone sits at DIR's root; every other file is in one of three folders, by what it is
@@ -41,7 +41,7 @@ PAGE_TEMPLATE = f"{TEMPLATES}/page.md"
 # Copied from this copy's templates/ folder into every repo.
 TEMPLATE_FILES = ("page.md", "spec.md", "process.md", "hardware.md", "deferred.md",
                   "decision.md", "idea.md", "workaround.md", "retro.md", "glossary-term.md",
-                  "glossary-product.md", "cites.json")
+                  "glossary-product.md", "cites.json", "check.sh")
 # A template an older jig copied that none replaces by name: update takes it out of the tree.
 GONE_TEMPLATE_FILES = ("skill.md", "buffer.md")
 # The rulebook, one ruleset a file, copied from this copy's rules/ folder. Every repo gets each
@@ -71,6 +71,10 @@ HOOK_MARKERS = ("# jig hook",)
 
 DERIVE = f"{DIR}/process/scripts/derive.sh"
 CHECK = f"{DIR}/process/scripts/check.sh"
+CHECK_TEMPLATE = f"{TEMPLATES}/check.sh"
+# A repo with nothing to check has no CHECK: jig starts none, asks for none and refuses nothing.
+NO_CHECK = "no check: this repo has none"
+ADD_CHECK = f"copy {CHECK_TEMPLATE} to {CHECK} and put its command there"
 
 # Every kind of document a session writes has one home (rules-docs.md, Homes). A note is what a
 # session leaves for the owner, kept until the owner deletes it. A document is a report the owner
@@ -160,3 +164,9 @@ INBOX = f"{DIR}/project/inbox"
 
 def node_dir() -> Path:
     return git_common() / "jig"
+
+
+def skipped_file() -> Path:
+    """Where the newest finished `jig queue --full` run in this checkout left the steps its check
+    skipped, a line each: the checkout's own, so one checkout's run never speaks for another's."""
+    return Path(git("rev-parse", "--absolute-git-dir")) / "jig" / "skipped"

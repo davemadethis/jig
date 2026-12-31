@@ -4,7 +4,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from jig.base.paths import CONFIG, DIR, IDEAS, JOBS, RULES_DIR, SPECS, STAGING
+from jig.base.paths import CHECK, CONFIG, DIR, IDEAS, JOBS, RULES_DIR, SPECS, STAGING
 from jig.base.git import die, git, git_raw, main_root, matches, show_at, worktrees_dir
 from jig.base.files import file_safe, python, read_text, shell_word
 from jig.board.board import Board, STATES
@@ -18,7 +18,7 @@ from jig.reviews.sync import open_changes
 from jig.reviews.checkouts import (
     SCRATCH_MAKERS, SCRATCH_PREFIXES, checkout_problem, gate_holds, gate_scratch,
     remove_gate_scratch)
-from jig.reviews.checks import checked_records
+from jig.reviews.checks import complete_records, steps_not_run
 from jig.reviews.steps import bug_specs_at
 from jig.rig.wave import enter_wave, open_dry_run, save_wave_workers, wave_workers
 from jig.jobs.numbers import held_numbers, next_number
@@ -292,7 +292,11 @@ def cmd_mark(root: Path, args) -> int:
             die(f"{stale}, run the complete check there, `jig checked` there, then "
                 f"`jig mark {args.name} gated`")
         head = git("rev-parse", "HEAD", cwd=str(where))
-        if not any(r["commit"] == head for r in checked_records()):
+        asked = (where / CHECK).is_file()
+        if asked and (left := steps_not_run(head)):
+            die(f"the check recorded for {head[:12]} isn't complete (not run: {left}): install the tool and run it again, "
+                f"or `jig mark {args.name} gated --batch`, which leaves a complete one owed on {board.trunk}")
+        if asked and not any(r["commit"] == head for r in complete_records()):
             die(f"no complete check is recorded for {head[:12]} in {scratch}: run the check "
                 f"`jig gate {args.name}` printed there, then `jig checked` there")
         remove_gate_scratch(args.name, f"`jig mark {args.name} gated`")

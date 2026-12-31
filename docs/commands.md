@@ -147,7 +147,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `share` | 0.13.0 | hubnode | Add paths to an open job's shares |
 | `reserve` | 0.4.0 | hubnode | Give an open job another number of a counter |
 | `mark` | 0.3.0 | hubnode | Set a job's state |
-| `checked` | 0.13.0 | checker | Record that the complete check passed on HEAD |
+| `checked` | 0.13.0 | checker | Record that the complete check passed on HEAD, with each optional step it didn't run |
 | `queue` | 0.15.0 | anyone | Run a command holding one of the machine's slots and its tokens; with none, the settings and every run |
 | `merge` | 0.3.0 | hubnode | Merge a job and delete its entry in that commit |
 | `rules` | 0.13.0 | anyone, the hooks | Run the rules here |
@@ -220,7 +220,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `checked` | `--effort` | 0.13.0 | The effort it ran at |
 | `checked` | `--seconds` | 0.13.0 | How long it took |
 | `checked` | `--trace` | 0.13.0 | On trunk: the merges since the last complete check, and the bisect that finds the one breaking COMMAND |
-| `queue` | `--full` | 0.15.0 | The complete check: marked so in the listing and the record |
+| `queue` | `--full` | 0.15.0 | The complete check: marked so in the listing and the record. It names in `JIG_SKIPPED` the file a skipped optional step is written to |
 | `queue` | `--token` | 0.19.0 | Inside a run: hold one token while the command runs (one section) |
 | `merge` | `--number` | 0.10.0 | In a merge in progress, its conflicts resolved: number the D-?<slug> ids it brings in |
 | `merge` | `--done` | next | After the `git commit` of a merge finished by hand: remove the job's worktree and branch |

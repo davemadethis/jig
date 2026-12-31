@@ -78,7 +78,7 @@ PAGE_TEMPLATE = f"{TEMPLATES}/page.md"
 # Copied from this copy's templates/ folder into every repo.
 TEMPLATE_FILES = ("page.md", "spec.md", "process.md", "hardware.md", "deferred.md",
                   "decision.md", "idea.md", "workaround.md", "retro.md", "glossary-term.md",
-                  "glossary-product.md", "cites.json")
+                  "glossary-product.md", "cites.json", "check.sh")
 # A template an older jig copied that none replaces by name: update takes it out of the tree.
 GONE_TEMPLATE_FILES = ("skill.md", "buffer.md")
 # The rulebook, one ruleset a file, copied from this copy's rules/ folder. Every repo gets each
@@ -108,6 +108,10 @@ HOOK_MARKERS = ("# jig hook",)
 
 DERIVE = f"{DIR}/process/scripts/derive.sh"
 CHECK = f"{DIR}/process/scripts/check.sh"
+CHECK_TEMPLATE = f"{TEMPLATES}/check.sh"
+# A repo with nothing to check has no CHECK: jig starts none, asks for none and refuses nothing.
+NO_CHECK = "no check: this repo has none"
+ADD_CHECK = f"copy {CHECK_TEMPLATE} to {CHECK} and put its command there"
 
 # Every kind of document a session writes has one home (rules-docs.md, Homes). A note is what a
 # session leaves for the owner, kept until the owner deletes it. A document is a report the owner
@@ -197,6 +201,12 @@ INBOX = f"{DIR}/project/inbox"
 
 def node_dir() -> Path:
     return git_common() / "jig"
+
+
+def skipped_file() -> Path:
+    """Where the newest finished `jig queue --full` run in this checkout left the steps its check
+    skipped, a line each: the checkout's own, so one checkout's run never speaks for another's."""
+    return Path(git("rev-parse", "--absolute-git-dir")) / "jig" / "skipped"
 
 
 # ---------------------------------------------------------------- base/git
@@ -3344,7 +3354,7 @@ def cmd_queue(root: Path, args) -> int:
             "since": int(time.time()), "full": args.full, "run": me}
     wait = try_lock(qdir / f"wait-{me}.lock")
     stamp(wait, info)
-    slot = None
+    slot = skipped = None
     said = False
     try:
         # Strictly in arrival order: only the earliest waiter looks for a free slot, so a later
@@ -3379,12 +3389,20 @@ def cmd_queue(root: Path, args) -> int:
                          daemon=True).start()
         env = dict(os.environ, JIG_QUEUE_RUN=me, JIG_QUEUE_WIDTH=str(want),
                    JIG_QUEUE_SLOT=str(number))
+        if args.full:
+            skipped = skipped_file().with_name(f"skipped-{me}")
+            skipped.parent.mkdir(parents=True, exist_ok=True)
+            write_text(skipped, "")
+            env["JIG_SKIPPED"] = str(skipped)
         return run_command(cmd, env)
     finally:
         with PoolLock(qdir):
             for f in (f"block-{me}", f"taking-{me}"):
                 remove_file(qdir / f)
         slot.close()
+        # Last, and only once the run has ended, so what is read there is always a whole run's.
+        if skipped:
+            os.replace(skipped, skipped_file())
 
 
 # ---------------------------------------------------------------- systems/owners
@@ -3512,9 +3530,9 @@ def doc_owners(board: "Board", path: str) -> list[str]:
             if matches(path, globs)]
 
 
-def test_lines(data: dict, files: list[str]) -> list[str]:
+def test_lines(data: dict, files: list[str], gated: bool = True) -> list[str]:
     """The tests a change to FILES runs while it is built: its systems' tests, then those of the
-    systems that depend on them. The complete suite stays the gate's."""
+    systems that depend on them. The complete suite stays the gate's, where the repo has one (GATED)."""
     # A subsystem is part of its system: a change to it changes the system too, so the system's
     # tests run and the systems depending on it are reached.
     hit = {"/".join(n.split("/")[:i]) for f in files for n in systems_of(data, f)
@@ -3535,8 +3553,17 @@ def test_lines(data: dict, files: list[str]) -> list[str]:
     bare = [n for n in changed + users if not system_tests(data, [n])]
     if bare:
         out.append(f"no tests listed for {', '.join(bare)}: list them in {SYSTEMS}")
-    out.append("the complete suite is the gate's")
+    if gated:
+        out.append("the complete suite is the gate's")
     return out
+
+
+def tests_unrun(root: Path, data: dict) -> str:
+    """In a repo with no check.sh, the systems whose tests nothing runs, and how to run them; else ""."""
+    named = [n for n, e in walk_systems(data.get("systems")) if e.get("tests")]
+    if not named or (root / CHECK).is_file():
+        return ""
+    return f"nothing runs the tests of {', '.join(named)}, since this repo has no check: {ADD_CHECK}"
 
 
 def system_index(data: dict) -> dict[str, dict]:
@@ -14635,21 +14662,34 @@ def checked_log() -> Path:
 
 
 def checked_records() -> list[dict]:
-    """Every recorded complete check, oldest first."""
+    """Every recorded run of the complete check, oldest first, with the optional steps it skipped."""
     log = checked_log()
     out = []
     for line in (read_text(log).splitlines() if log.exists() else []):
         f = line.split("\t")
         # A sixth field is a CI run's URL, from when a complete check could run on GitHub Actions.
-        if len(f) in (5, 6) and all(x.isdigit() for x in f[1:4]):
+        # A seventh is the optional steps that didn't run: that run isn't complete.
+        if len(f) in (5, 6, 7) and all(x.isdigit() for x in f[1:4]):
             out.append({"commit": f[0], "tier": int(f[1]), "effort": int(f[2]),
-                        "seconds": int(f[3]), "date": f[4], "url": f[5] if len(f) == 6 else ""})
+                        "seconds": int(f[3]), "date": f[4], "url": f[5] if len(f) > 5 else "",
+                        "not_run": f[6] if len(f) > 6 else ""})
     return out
+
+
+def complete_records() -> list[dict]:
+    """The recorded runs that ran every step, oldest first: what a gate or a release takes."""
+    return [r for r in checked_records() if not r["not_run"]]
+
+
+def steps_not_run(commit: str) -> str:
+    """The steps COMMIT's newest recorded run skipped, when no run of it is complete."""
+    runs = [r["not_run"] for r in checked_records() if r["commit"] == commit]
+    return runs[-1] if runs and all(runs) else ""
 
 
 def last_checked_on(rev: str) -> str | None:
     """The newest commit on REV's first-parent line that has a complete check recorded."""
-    have = {r["commit"] for r in checked_records()}
+    have = {r["commit"] for r in complete_records()}
     # `--` on every call naming trunk: a branch named like a folder (firmware's main/) is
     # otherwise ambiguous to git, which fails, and git() reads that as nothing found.
     for c in git("rev-list", "--first-parent", rev, "--").splitlines():
@@ -14685,7 +14725,7 @@ def gate_job(root: Path) -> None:
 
 
 def cmd_checked(root: Path, args) -> int:
-    """Record that the complete check passed on HEAD; with --trace, how to find the merge that
+    """Record that the complete check passed on HEAD, and the steps it skipped; with --trace, how to find the merge that
     broke trunk since its last recorded one. jig records and prints; it never runs a check."""
     if args.trace is not None:
         trunk = Board.load(root).trunk
@@ -14719,12 +14759,20 @@ def cmd_checked(root: Path, args) -> int:
     head = git("rev-parse", "HEAD")
     if not head:
         die("no commit to record")
+    if not (root / CHECK).is_file():
+        print(f"{NO_CHECK}, so nothing is recorded")
+        return 0
     gate_job(root)
+    left = skipped_file()
+    not_run = "; ".join(" ".join(l.split()) for l in read_text(left, errors="replace").splitlines() if l.strip()) \
+        if left.is_file() else ""
     log = checked_log()
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a", encoding="utf-8", newline="\n") as f:
-        f.write(f"{head}\t{args.tier}\t{args.effort}\t{args.seconds}\t{date.today().isoformat()}\n")
-    print(f"checked {head[:12]}: tier {args.tier}, effort {args.effort}, {args.seconds}s")
+        f.write(f"{head}\t{args.tier}\t{args.effort}\t{args.seconds}\t{date.today().isoformat()}"
+                + (f"\t\t{not_run}" if not_run else "") + "\n")
+    print(f"checked {head[:12]}: tier {args.tier}, effort {args.effort}, {args.seconds}s"
+          + (f", not complete. Not run: {not_run}" if not_run else ""))
     step = role_settings(Board.load(root).data)[0]["checker"]
     if (args.tier, args.effort) != (step["tier"], step["effort"]):
         print(f"warning: recorded tier {args.tier}, effort {args.effort}; the check step is "
@@ -15014,7 +15062,7 @@ def next_step(root: Path, board: "Board", name: str) -> tuple[str, str, str, str
         # `jig merge`'s own test: a branch moved past the commit its newest note names is refused.
         if not (m and changed_since(m.group(1), branch, board)):
             why = f"Job; on {MERGE_WORD}"
-            if board.jobs[name].get("check") == "batch":
+            if board.jobs[name].get("check") == "batch" and (root / CHECK).is_file():
                 why = f"Batch; on {MERGE_WORD}, then one check on {trunk} for the batch"
             return "merge", "hubnode", hub, why
         # The board still says gated, so the gate's check would read as covering the new commits.
@@ -15091,7 +15139,12 @@ def chain_step(board: "Board", name: str) -> tuple[str, str, str, str]:
         if stale:
             return "gate", "hubnode", hub, f"Job; {stale}"
         head = git("rev-parse", "HEAD", cwd=str(where))
-        if not any(r["commit"] == head for r in checked_records()):
+        if not (where / CHECK).is_file():
+            return "gate", "hubnode", hub, f"Job; {NO_CHECK}: `jig mark {name} gated`"
+        if left := steps_not_run(head):
+            return "gate", "hubnode", hub, (f"Job; its check isn't complete (not run: {left}): install the tool and run it "
+                                            f"again, or `jig mark {name} gated --batch`")
+        if not any(r["commit"] == head for r in complete_records()):
             return "check", "checker", "new session", f"Job; the complete check in {scratch}"
         return "gate", "hubnode", hub, f"Job; checked: `jig mark {name} gated`"
     return review_step(board, name, branch, chain)
@@ -15174,8 +15227,10 @@ def cmd_next(root: Path, args) -> int:
         files = git("diff", "--name-only", "--no-renames", f"{board.trunk}...{branch}").splitlines()
         if branch == here:
             files += changed_paths(board.trunk, staged=False, removed=True)
-        for line in test_lines(board.data, files):
+        for line in test_lines(board.data, files, (root / CHECK).is_file()):
             print(f"  {line}")
+    if line := tests_unrun(root, board.data):
+        print(line)
     return 0
 
 
@@ -15373,21 +15428,11 @@ def cmd_gate(root: Path, args) -> int:
                 for l in lines:
                     print(f"  {l}", file=sys.stderr)
         return 1
-    print(f"{scratch} holds {commit[:12]} with {trunk} merged in. Run the project checks there; "
-          "jig never runs them:\n")
-    # As the hooks run it: itself when executable (any language), through bash when not.
-    check = f"./{CHECK}"
-    # A subshell: a shell left inside the checkout would sit in a deleted folder once it's removed.
-    # The complete level: the gate is the check step's, the one place it runs per job.
-    # Through the queue: two complete checks at once each run slower than both in turn.
-    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py queue --full -- "
-          f"{'' if runs_itself(where / check) or os.name == 'nt' else 'bash '}{check} --full)")
-    step = role_settings(board.data)[0]["checker"]
-    print(f"\nThe check step runs it: tier {step['tier']}, effort {step['effort']}. When it passes, "
-          f"record it there, with the seconds it took:")
-    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py checked --tier {step['tier']} "
-          f"--effort {step['effort']} --seconds <s>)")
-    print()
+    holds = f"{scratch} holds {commit[:12]} with {trunk} merged in."
+    if (where / CHECK).is_file():
+        say_check(board, where, scratch, holds)
+    else:
+        print(f"{holds} {NO_CHECK}\n")
     # The merge closes the job's spec and its `Bug-for:` specs alike (close_specs).
     closing = []
     if job is not None:
@@ -15411,6 +15456,24 @@ def cmd_gate(root: Path, args) -> int:
         print("Then merge it, and remove the checkout (no job: solo work, so there is no board "
               f"state to mark):\n  git worktree remove --force {shell_word(scratch)}")
     return 0
+
+
+def say_check(board: Board, where: Path, scratch: str, holds: str) -> None:
+    """Print the complete check to run in the gate's checkout WHERE, and the command that records it."""
+    print(f"{holds} Run the project checks there; jig never runs them:\n")
+    # As the hooks run it: itself when executable (any language), through bash when not.
+    check = f"./{CHECK}"
+    # A subshell: a shell left inside the checkout would sit in a deleted folder once it's removed.
+    # The complete level: the gate is the check step's, the one place it runs per job.
+    # Through the queue: two complete checks at once each run slower than both in turn.
+    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py queue --full -- "
+          f"{'' if runs_itself(where / check) or os.name == 'nt' else 'bash '}{check} --full)")
+    step = role_settings(board.data)[0]["checker"]
+    print(f"\nThe check step runs it: tier {step['tier']}, effort {step['effort']}. When it passes, "
+          f"record it there, with the seconds it took:")
+    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py checked --tier {step['tier']} "
+          f"--effort {step['effort']} --seconds <s>)")
+    print()
 
 
 def closes_with(spec: str) -> list[str]:
@@ -18351,7 +18414,11 @@ def cmd_mark(root: Path, args) -> int:
             die(f"{stale}, run the complete check there, `jig checked` there, then "
                 f"`jig mark {args.name} gated`")
         head = git("rev-parse", "HEAD", cwd=str(where))
-        if not any(r["commit"] == head for r in checked_records()):
+        asked = (where / CHECK).is_file()
+        if asked and (left := steps_not_run(head)):
+            die(f"the check recorded for {head[:12]} isn't complete (not run: {left}): install the tool and run it again, "
+                f"or `jig mark {args.name} gated --batch`, which leaves a complete one owed on {board.trunk}")
+        if asked and not any(r["commit"] == head for r in complete_records()):
             die(f"no complete check is recorded for {head[:12]} in {scratch}: run the check "
                 f"`jig gate {args.name}` printed there, then `jig checked` there")
         remove_gate_scratch(args.name, f"`jig mark {args.name} gated`")
@@ -18636,13 +18703,15 @@ def cmd_release(root: Path, args) -> int:
     if not args.force:
         problems += staged_refusal("the release")
         # A batch's jobs merged on a check owed by one complete run on the trunk they made.
-        owed = batch_merges(trunk)
+        owed = batch_merges(trunk) if (root / CHECK).is_file() else []
         if owed:
             problems.append(
                 f"{len(owed)} merge{'s' if len(owed) > 1 else ''} since the last complete check on "
                 f"{trunk} owe{'' if len(owed) > 1 else 's'} the batch's check ("
                 + ", ".join(f"{c[:12]} {s}" for c, s in owed)
-                + f"): run `jig queue --full -- ./{CHECK} --full` on {trunk}, then `jig checked`")
+                + f"): run `jig queue --full -- ./{CHECK} --full` on {trunk}, then `jig checked`"
+                + (f". The one recorded at its tip isn't complete (not run: {left_out})"
+                   if (left_out := steps_not_run(git("rev-parse", trunk))) else ""))
     # Released, a D-?<slug> would be frozen under its version and never get its number.
     problems += [f"{e['file']}:{e['line']} {e['id']} isn't numbered: a merge numbers it (`jig merge "
                  f"--number` while one is in progress); number it on a branch before releasing"
@@ -18699,6 +18768,8 @@ def cmd_release(root: Path, args) -> int:
         cmd = script_cmd(script) + argv
         return subprocess.run(cmd, cwd=root, env=env).returncode
 
+    if not (root / CHECK).is_file():
+        print(NO_CHECK)
     for script, argv in ((root / CHECK, []), (root / RELEASE, [version])):
         if not script.exists():
             continue
@@ -19553,6 +19624,62 @@ def gone_paths(trunk: str, pages: dict[str, str]) -> list[dict]:
     return [{"path": f, "line": n, "names": span} for f, n, span, path in named if path in gone]
 
 
+# A shell test for whether a tool is installed, and what ends a check when it isn't.
+TOOL_PROBE = re.compile(r"(?:\bcommand\s+-[vV]|\bwhich|\bhash|\btype(?:\s+-\w+)?)\s+[\"']?[\w$./-]")
+STOPS = re.compile(r"\bfail\b|\bdie\b|\b(?:exit|return)\s+(?:[1-9]|\"?\$)|\bfalse\b")
+
+
+def silent_skips(text: str) -> list[dict]:
+    """Each line of the check script TEXT that asks whether a tool is installed and goes on when it
+    isn't, as {line, text}. A pattern: jig's own helper, `need`, is what tells for sure."""
+    # Comments blanked, so a word in one is never read as a command.
+    lines = ["" if l.lstrip().startswith("#") else l for l in text.splitlines()]
+    out, helper = [], False
+    for i, line in enumerate(lines):
+        # Inside `need` the probe is the helper's own.
+        helper = bool(re.match(r"need\s*\(\)", line)) or helper and not line.startswith("}")
+        m = TOOL_PROBE.search(line)
+        if helper or not m or line[:m.start()].rstrip().endswith("$("):
+            continue
+        if re.match(r"\s*(?:el)?if\b", line):
+            then, other = if_branches(lines, i)
+            absent = then if re.search(r"!\s*$", line[:m.start()]) else other
+        elif "||" in line[m.end():]:
+            rest = line[m.end():].partition("||")[2]
+            absent = rest
+            if rest.rstrip().endswith("{"):
+                end = next((j for j in range(i + 1, len(lines)) if lines[j].strip().startswith("}")), i)
+                absent = "\n".join(lines[i + 1:end])
+        elif "&&" in line[m.end():]:
+            absent = ""
+        else:
+            continue          # its result is read elsewhere, which no pattern follows
+        if not STOPS.search(absent):
+            out.append({"line": i + 1, "text": line.strip()})
+    return out
+
+
+def if_branches(lines: list[str], i: int) -> tuple[str, str]:
+    """What the `if` or `elif` at line I runs when true, and when not, up to its own `fi`."""
+    head = lines[i].partition("then")[2]
+    parts, depth, side = [[head], []], 0, 0
+    if re.search(r"\bfi\b", head):
+        yes, _, no = head.partition("else")
+        return yes, no
+    for l in lines[i + 1:]:
+        word = l.split()[0].rstrip(";") if l.split() else ""
+        if word == "if" and not re.search(r"\bfi\s*(?:;|$)", l):
+            depth += 1
+        elif word == "fi":
+            if not depth:
+                break
+            depth -= 1
+        elif word in ("else", "elif") and not depth:
+            side = 1
+        parts[side].append(l)
+    return "\n".join(parts[0]), "\n".join(parts[1])
+
+
 def cmd_survey(root: Path, args) -> int:
     files = tracked(root)
     md = [f for f in files if f.endswith(".md")]
@@ -19597,7 +19724,7 @@ def cmd_survey(root: Path, args) -> int:
 
     # rules-data.md: a repo with a database runs `jig schema check` in its quick check, or no stop
     # holds the rules it checks (D1 to D8, D10, D13 to D15, D18). The template carries the step commented, as it carries the build lines.
-    chk = root / DIR / "process" / "scripts" / "check.sh"
+    chk = root / CHECK
     report["schema_check_missing"] = has_database(board) and not (
         chk.is_file() and any(re.search(r"\bschema check\b", l) and not l.lstrip().startswith("#")
                               for l in read_text(chk, errors="replace").splitlines()))
@@ -19605,8 +19732,10 @@ def cmd_survey(root: Path, args) -> int:
     report["firmware_check_missing"] = firmware_repo(root) and not (
         chk.is_file() and any(Path(FIRMWARE_CHECK).name in l and not l.lstrip().startswith("#")
                               for l in read_text(chk, errors="replace").splitlines()))
-    # The spec template and the ledgers are made on first use, so their absence is no gap.
-    for name in ("AGENTS.md", "CLAUDE.md", PRODUCT_DIR, PROJECT_DIR, PROCESS_DIR, f"{DIR}/process/scripts/check.sh", f"{DIR}/process/scripts/setup.sh",
+    report["silent_skips"] = silent_skips(read_text(chk, errors="replace")) if chk.is_file() else []
+    report["tests_unrun"] = tests_unrun(root, board)
+    # A repo with nothing to check has no check.sh. The spec template and the ledgers are made on first use, so their absence is no gap.
+    for name in ("AGENTS.md", "CLAUDE.md", PRODUCT_DIR, PROJECT_DIR, PROCESS_DIR, f"{DIR}/process/scripts/setup.sh",
                  f"{DIR}/jig.py", RULES_DIR, CONFIG, SYSTEMS, JOBS):
         report["present"][name] = (root / name).exists()
     report["config_missing"] = missing_keys(config_here(root)) if (root / CONFIG).is_file() else {}
@@ -19724,12 +19853,21 @@ def cmd_survey(root: Path, args) -> int:
               "to a page:")
         for e in report["oversized"]:
             print(f"  {e['path']:<40} {e['lines']} lines")
+    if report["tests_unrun"]:
+        print("\n" + report["tests_unrun"])
+    if report["silent_skips"]:
+        print(f"\nLines of {CHECK} that go on when a tool isn't installed, so the check passes without its step: "
+              f"name the tool with `need` ({CHECK_TEMPLATE}), or `need --optional` with the reason it may be skipped:")
+        for e in report["silent_skips"]:
+            print(f"  {e['line']}: {e['text']}")
+    # With no check.sh there is no step to uncomment yet.
+    add = "" if (root / CHECK).is_file() else f"{ADD_CHECK}; "
     if report["schema_check_missing"]:
-        print(f"\nThe config sets `data`, and {DIR}/process/scripts/check.sh doesn't run `jig schema check`: "
+        print(f"\nThe config sets `data`, and {CHECK} doesn't run `jig schema check`: {add}"
               f"uncomment its step, so each stop holds the data rules ({RULES_DIR}/{DATA_RULES})")
     if report["firmware_check_missing"]:
-        print(f"\nThis repo follows the firmware rules, and {DIR}/process/scripts/check.sh doesn't run "
-              f"{Path(FIRMWARE_CHECK).name}: add its step ({RULES_DIR}/{FIRMWARE_RULES}, How a rule is held)")
+        print(f"\nThis repo follows the firmware rules, and {CHECK} doesn't run "
+              f"{Path(FIRMWARE_CHECK).name}: {add}add its step ({RULES_DIR}/{FIRMWARE_RULES}, How a rule is held)")
     if report["export_unmoved"]:
         print(f"\n{OLD_EXPORT}: {report['export_unmoved']}")
     if report["long_rules"]:
@@ -20191,6 +20329,27 @@ def write_templates(root: Path) -> None:
             (root / dest).write_bytes(blob_of(src))
 
 
+# Every line but comments that the templates jig shipped as a repo's check.sh held, none of which
+# checks anything. The template here now adds its own; a line in neither is the repo's.
+SHIPPED_CHECK = frozenset(("#!/usr/bin/env bash", "set -u", 'fail() { echo "check: $1" >&2; exit 2; }', "exit 0",
+    'full=0; [ "${1:-}" = "--full" ] && full=1', 'echo "check: quick"', 'echo "check: full"',
+    'if [ "$full" = 1 ]; then', ":", "fi",
+    "jobs=${JIG_QUEUE_WIDTH:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}"))
+
+
+def script_lines(text: str) -> set[str]:
+    """TEXT's lines but blank ones and comments. A `#!` line isn't a comment: it can name a command."""
+    return {l.strip() for l in text.splitlines() if l.strip() and (l.startswith("#!") or not l.lstrip().startswith("#"))}
+
+
+def unfilled_check(root: Path, here: Path) -> bool:
+    """Whether the repo's check.sh is a template nobody filled in: no line of its own, so it
+    checks nothing. A link is the repo's doing, whatever it points at."""
+    f, template = root / CHECK, here / "process" / "templates" / "check.sh"
+    return f.is_file() and not f.is_symlink() and script_lines(read_text(f, errors="replace")) <= (
+        SHIPPED_CHECK | (script_lines(read_text(template)) if template.is_file() else set()))
+
+
 def cmd_update(root: Path, args) -> int:
     """Refresh jig's own files from this copy (the checker, the rulesets, the templates, the
     hooks) and list what the repo's own files need by hand. A dry run unless --apply; it stages
@@ -20265,6 +20424,8 @@ def cmd_update(root: Path, args) -> int:
     # A template or ruleset jig no longer has, or this repo no longer follows, leaves.
     gone = [f for f in files if f.startswith((TEMPLATES + "/", RULES_DIR + "/", FIRMWARE_CHECK))
             and f in TOOL_FILES and f not in sources]
+    if CHECK in files and unfilled_check(root, here):
+        gone.append(CHECK)
     hooks_dir = git_common() / "hooks"
     stale_hooks = [n for n in HOOKS if not (hooks_dir / n).exists()
                    or (h := read_text(hooks_dir / n, errors="replace")) != hook_text(trunk, n, live_python(h))]
@@ -20283,7 +20444,11 @@ def cmd_update(root: Path, args) -> int:
                 f"it touches, a term as `{GLOSSARY} § <term>`, or {NONE_FORM} ({RULES_DIR}/rules-decisions.md, Decision records)")
                for f, e in untouched_entries(root, trunk)]
     review += superseded_kept(root)
-    review += check_levels_review(root)
+    if CHECK in gone:
+        review += [("AGENTS.md", f"names {CHECK}, which update removes: take out `{l.strip()}`")
+                   for l in read("AGENTS.md").splitlines() if CHECK in l]
+    else:
+        review += check_levels_review(root)
     # Items convert by hand: the dry run's list is the migration's check.
     by_hand = items_by_hand(root, load_para(trunk, root) is not None) + family_by_hand(root, trunk)
     by_hand += [(CONFIG, step) for step in missing_keys(data).values()]
@@ -20407,7 +20572,8 @@ def cmd_update(root: Path, args) -> int:
         # Named before anything is applied: nobody should learn of a removal from the diff.
         print("\nRemoved:")
         for g in gone:
-            print(f"  {g} (nothing of jig's replaces it)")
+            print(f"  {g} " + (f"(it runs nothing. To add a check: {ADD_CHECK})" if g == CHECK
+                               else "(nothing of jig's replaces it)"))
     if open_jobs:
         print("\nOpen jobs, each meeting this jig from its next commit, since the hooks run "
               f"{trunk}'s copy; `jig sync` in its worktree brings its files up to date:")
@@ -20452,7 +20618,8 @@ def cmd_update(root: Path, args) -> int:
         rc = subprocess.run(script_cmd(root / CHECK), cwd=root).returncode
         passed = rc == 0
         print(f"\n{CHECK} {'passed' if passed else f'FAILED (exit {rc})'}")
-    print("\nApplied and staged; nothing is committed. Fix what the check shows, then commit on trunk.")
+    print("\nApplied and staged; nothing is committed. "
+          + ("Fix what the check shows, then commit" if (root / CHECK).exists() else f"{NO_CHECK}. Commit") + " on trunk.")
     return 0 if passed else 1
 
 
@@ -21222,7 +21389,11 @@ def cmd_status(root: Path, args) -> int:
         if isinstance(v, dict) and v.get("pattern"):
             print(f"reserve {k}: next free {next_number(board, k, v)}")
     # What a complete check costs here, so a plan for parallel jobs knows its price.
-    recs = checked_records()
+    recs, runs = complete_records(), checked_records()
+    if not (root / CHECK).is_file():
+        print(NO_CHECK)
+    elif runs and runs[-1]["not_run"]:
+        print(f"last check: not complete, on {runs[-1]['date']} ({runs[-1]['commit'][:12]}); not run: {runs[-1]['not_run']}")
     if recs:
         print(f"last complete check: {recs[-1]['seconds']}s on {recs[-1]['date']} "
               f"({recs[-1]['commit'][:12]})" + (f" on CI: {recs[-1]['url']}" if recs[-1]["url"] else ""))

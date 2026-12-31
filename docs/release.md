@@ -19,7 +19,8 @@ change under `## Unreleased`, which the release turns into the version's heading
 ## What it waits for
 
 A release runs in the trunk checkout with nothing uncommitted. A release is refused while anything
-is still [staged](staging.md), while a batch owes its complete check, and while a
+is still [staged](staging.md), while a batch owes its complete check (a run that skipped an optional step isn't one, and a repo
+with no `check.sh` owes none), and while a
 `.jig/product/cites.json` row is changed, missing, behind or not reached, or the file has the wrong shape. The
 [privacy search](privacy.md) runs before the build, so a push it would refuse is known before the tag is made.
 

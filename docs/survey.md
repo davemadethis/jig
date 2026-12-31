@@ -14,6 +14,8 @@ what bringing a repo onto jig would take, and later how you catch what has drift
 - A missing one of the [three folders](interoperability.md#three-folders), and a required key the config
   lacks.
 - Checks the repo's config asks for and its `check.sh` doesn't run, such as `jig schema check`.
+- Each line of `check.sh` that goes on when its tool is missing, so a check that ran less would pass.
+- With no `check.sh`, the systems whose tests nothing runs.
 - How parallel work is coordinated today, and what each part of that becomes in jig.
 
 It reads a page's place from the repo itself: the files it covers, a structure map, CODEOWNERS, the

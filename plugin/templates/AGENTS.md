@@ -15,14 +15,13 @@ Risk: R0 — personal prototype, single user, nothing shipped. Optimize for spee
 - test:   `TODO`
 - lint:   `TODO`
 - run:    `TODO`
-- check:  `.jig/process/scripts/check.sh` (the quick part: runs on every stop; must pass before you're done). `check.sh --full` adds the complete suite: the check step's, once per gate or batch
 - setup:  `.jig/process/scripts/setup.sh` (runs itself in new worktrees and after merges; run it after changing dependencies)
 - derive: `.jig/process/scripts/derive.sh` (writes the files built from several sources that separate jobs change; `jig merge` runs it and commits what `derived_files` in `.jig/process/config.json` lists; branches don't commit them)
 - roadmap: `python3 .jig/jig.py roadmap show` (the roadmap as a chart; run it when asked to show the roadmap)
 
 ## Workflow
 - Task bigger than a one-sentence diff → write `.jig/project/specs/<task>.md` first (see /jig:drafter). Plan before editing.
-- While working, run `check` and the tests your change touched, and show the output; never `--full`. Don't claim done on a green build alone.
+- While working, run the tests your change touched, and `check` where Commands has one, and show the output; never `--full`. Don't claim done on a green build alone.
 - Commit often; the git hook runs the rules. Never `--no-verify`.
 - A mergeable chunk is a handoff: checks pass → adversarial review (/jig:reviewer) → `jig reviewed` → `jig handoff --spec .jig/project/specs/<task>.md`. Review happens once per handoff, not per commit. A chunk that doesn't finish its spec hands off with `--partial`.
 - Same fix twice → write it down where the next session reads it: a section of `.jig/process/process.md`, a line on a page, or a decision record (see /jig:retro).

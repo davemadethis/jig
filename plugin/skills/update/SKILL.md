@@ -156,7 +156,11 @@ the folders go last.
 
 ## After `--apply`
 
-`update` stages its changes, commits nothing, and runs `.jig/process/scripts/check.sh`. Then:
+`update` stages its changes, commits nothing, and runs `.jig/process/scripts/check.sh` where the
+repo has one. A `check.sh` holding nothing but jig's template was listed under Removed and is
+gone: with nothing to check, a repo has none. Take out the `AGENTS.md` line update names. Where
+the code shows a command to check it with, offer to write `check.sh` from
+`.jig/process/templates/check.sh` and keep the line instead (`/jig:init`, step 3, says how). Then:
 
 1. Fix what the check shows with the owner, in the same uncommitted change, until it passes.
    Those are the repo's files: you edit them with the owner; `jig.py` never does.
@@ -175,7 +179,7 @@ the folders go last.
    a yes. If no file passes, say so in one line, leave the template, and ask nothing. A
    generator in `setup.sh` moves to `derive.sh`: `setup.sh` must leave tracked files alone.
    If the config sets `data` (`.jig/process/rules/rules-data.md`) and `jig survey` says
-   `check.sh` doesn't run `jig schema check`, offer to uncomment its step, and to list each table the database already
+   `check.sh` doesn't run `jig schema check`, offer to uncomment its step (to write `check.sh` first, where there is none), and to list each table the database already
    holds under its system's `tables` with `"spec": "adopted"`, on the owner's word.
 3. Commit on trunk. The hooks read trunk's `.jig/jig.py`, so the next commit is checked by the
    new copy.

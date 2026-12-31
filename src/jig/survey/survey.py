@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from jig.base.paths import (
-    CHANGELOG, CONFIG, DATA_RULES, DECISIONS, DIR, FIRMWARE_CHECK, FIRMWARE_RULES, GLOSSARY,
+    ADD_CHECK, CHANGELOG, CHECK, CHECK_TEMPLATE, CONFIG, DATA_RULES, DECISIONS, DIR, FIRMWARE_CHECK, FIRMWARE_RULES, GLOSSARY,
     HANDOFFS, JOBS, LOG, OLD_EXPORT, PROCESS_DIR, PRODUCT_DIR, PROJECT_DIR, ROADMAP, RULES_CAP, RULES_DIR, is_record)
 from jig.base.git import at_rev, git, matches, tracked
 from jig.base.files import read_text
@@ -19,7 +19,7 @@ from jig.board.map import SYSTEMS
 from jig.items.specs import path_spans
 from jig.systems.owners import (
     board_pages, code_endings, ending_findings, frozen_systems, is_code, listing_ending,
-    system_code, systems_findings)
+    system_code, systems_findings, tests_unrun)
 from jig.systems.forms import DATASHEETS, GENRES, folder_page, reference_file, same_page
 from jig.pages.homes import guide_paths, homes_findings, product_pages, record_folders
 from jig.pages.checks import (
@@ -194,6 +194,62 @@ def gone_paths(trunk: str, pages: dict[str, str]) -> list[dict]:
     return [{"path": f, "line": n, "names": span} for f, n, span, path in named if path in gone]
 
 
+# A shell test for whether a tool is installed, and what ends a check when it isn't.
+TOOL_PROBE = re.compile(r"(?:\bcommand\s+-[vV]|\bwhich|\bhash|\btype(?:\s+-\w+)?)\s+[\"']?[\w$./-]")
+STOPS = re.compile(r"\bfail\b|\bdie\b|\b(?:exit|return)\s+(?:[1-9]|\"?\$)|\bfalse\b")
+
+
+def silent_skips(text: str) -> list[dict]:
+    """Each line of the check script TEXT that asks whether a tool is installed and goes on when it
+    isn't, as {line, text}. A pattern: jig's own helper, `need`, is what tells for sure."""
+    # Comments blanked, so a word in one is never read as a command.
+    lines = ["" if l.lstrip().startswith("#") else l for l in text.splitlines()]
+    out, helper = [], False
+    for i, line in enumerate(lines):
+        # Inside `need` the probe is the helper's own.
+        helper = bool(re.match(r"need\s*\(\)", line)) or helper and not line.startswith("}")
+        m = TOOL_PROBE.search(line)
+        if helper or not m or line[:m.start()].rstrip().endswith("$("):
+            continue
+        if re.match(r"\s*(?:el)?if\b", line):
+            then, other = if_branches(lines, i)
+            absent = then if re.search(r"!\s*$", line[:m.start()]) else other
+        elif "||" in line[m.end():]:
+            rest = line[m.end():].partition("||")[2]
+            absent = rest
+            if rest.rstrip().endswith("{"):
+                end = next((j for j in range(i + 1, len(lines)) if lines[j].strip().startswith("}")), i)
+                absent = "\n".join(lines[i + 1:end])
+        elif "&&" in line[m.end():]:
+            absent = ""
+        else:
+            continue          # its result is read elsewhere, which no pattern follows
+        if not STOPS.search(absent):
+            out.append({"line": i + 1, "text": line.strip()})
+    return out
+
+
+def if_branches(lines: list[str], i: int) -> tuple[str, str]:
+    """What the `if` or `elif` at line I runs when true, and when not, up to its own `fi`."""
+    head = lines[i].partition("then")[2]
+    parts, depth, side = [[head], []], 0, 0
+    if re.search(r"\bfi\b", head):
+        yes, _, no = head.partition("else")
+        return yes, no
+    for l in lines[i + 1:]:
+        word = l.split()[0].rstrip(";") if l.split() else ""
+        if word == "if" and not re.search(r"\bfi\s*(?:;|$)", l):
+            depth += 1
+        elif word == "fi":
+            if not depth:
+                break
+            depth -= 1
+        elif word in ("else", "elif") and not depth:
+            side = 1
+        parts[side].append(l)
+    return "\n".join(parts[0]), "\n".join(parts[1])
+
+
 def cmd_survey(root: Path, args) -> int:
     files = tracked(root)
     md = [f for f in files if f.endswith(".md")]
@@ -238,7 +294,7 @@ def cmd_survey(root: Path, args) -> int:
 
     # rules-data.md: a repo with a database runs `jig schema check` in its quick check, or no stop
     # holds the rules it checks (D1 to D8, D10, D13 to D15, D18). The template carries the step commented, as it carries the build lines.
-    chk = root / DIR / "process" / "scripts" / "check.sh"
+    chk = root / CHECK
     report["schema_check_missing"] = has_database(board) and not (
         chk.is_file() and any(re.search(r"\bschema check\b", l) and not l.lstrip().startswith("#")
                               for l in read_text(chk, errors="replace").splitlines()))
@@ -246,8 +302,10 @@ def cmd_survey(root: Path, args) -> int:
     report["firmware_check_missing"] = firmware_repo(root) and not (
         chk.is_file() and any(Path(FIRMWARE_CHECK).name in l and not l.lstrip().startswith("#")
                               for l in read_text(chk, errors="replace").splitlines()))
-    # The spec template and the ledgers are made on first use, so their absence is no gap.
-    for name in ("AGENTS.md", "CLAUDE.md", PRODUCT_DIR, PROJECT_DIR, PROCESS_DIR, f"{DIR}/process/scripts/check.sh", f"{DIR}/process/scripts/setup.sh",
+    report["silent_skips"] = silent_skips(read_text(chk, errors="replace")) if chk.is_file() else []
+    report["tests_unrun"] = tests_unrun(root, board)
+    # A repo with nothing to check has no check.sh. The spec template and the ledgers are made on first use, so their absence is no gap.
+    for name in ("AGENTS.md", "CLAUDE.md", PRODUCT_DIR, PROJECT_DIR, PROCESS_DIR, f"{DIR}/process/scripts/setup.sh",
                  f"{DIR}/jig.py", RULES_DIR, CONFIG, SYSTEMS, JOBS):
         report["present"][name] = (root / name).exists()
     report["config_missing"] = missing_keys(config_here(root)) if (root / CONFIG).is_file() else {}
@@ -365,12 +423,21 @@ def cmd_survey(root: Path, args) -> int:
               "to a page:")
         for e in report["oversized"]:
             print(f"  {e['path']:<40} {e['lines']} lines")
+    if report["tests_unrun"]:
+        print("\n" + report["tests_unrun"])
+    if report["silent_skips"]:
+        print(f"\nLines of {CHECK} that go on when a tool isn't installed, so the check passes without its step: "
+              f"name the tool with `need` ({CHECK_TEMPLATE}), or `need --optional` with the reason it may be skipped:")
+        for e in report["silent_skips"]:
+            print(f"  {e['line']}: {e['text']}")
+    # With no check.sh there is no step to uncomment yet.
+    add = "" if (root / CHECK).is_file() else f"{ADD_CHECK}; "
     if report["schema_check_missing"]:
-        print(f"\nThe config sets `data`, and {DIR}/process/scripts/check.sh doesn't run `jig schema check`: "
+        print(f"\nThe config sets `data`, and {CHECK} doesn't run `jig schema check`: {add}"
               f"uncomment its step, so each stop holds the data rules ({RULES_DIR}/{DATA_RULES})")
     if report["firmware_check_missing"]:
-        print(f"\nThis repo follows the firmware rules, and {DIR}/process/scripts/check.sh doesn't run "
-              f"{Path(FIRMWARE_CHECK).name}: add its step ({RULES_DIR}/{FIRMWARE_RULES}, How a rule is held)")
+        print(f"\nThis repo follows the firmware rules, and {CHECK} doesn't run "
+              f"{Path(FIRMWARE_CHECK).name}: {add}add its step ({RULES_DIR}/{FIRMWARE_RULES}, How a rule is held)")
     if report["export_unmoved"]:
         print(f"\n{OLD_EXPORT}: {report['export_unmoved']}")
     if report["long_rules"]:

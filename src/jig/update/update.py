@@ -9,8 +9,8 @@ import sys
 from pathlib import Path
 
 from jig.base.paths import (
-    CHANGELOG, CHECK, CONFIG, DATA_RULES, DEFERRED_DIR, DIR, FIRMWARE_CHECK, FIRMWARE_RULES,
-    GLOSSARY, JOBS, JSON_TEMPLATES, OLD_EXPORT, PROCESS_DIR, PRODUCT_DIR, PROJECT_DIR, PROMISES, RULES_DIR,
+    ADD_CHECK, CHANGELOG, CHECK, CONFIG, DATA_RULES, DEFERRED_DIR, DIR, FIRMWARE_CHECK, FIRMWARE_RULES,
+    GLOSSARY, JOBS, JSON_TEMPLATES, NO_CHECK, OLD_EXPORT, PROCESS_DIR, PRODUCT_DIR, PROJECT_DIR, PROMISES, RULES_DIR,
     RULE_FILES, TEMPLATES, TEMPLATE_FILES, TOOL_FILES)
 from jig.base.git import die, git, git_common, main_root, tracked
 from jig.base.files import copy_text, lf_bytes, read_text, script_cmd, shell_word, write_text
@@ -189,6 +189,27 @@ def write_templates(root: Path) -> None:
             (root / dest).write_bytes(blob_of(src))
 
 
+# Every line but comments that the templates jig shipped as a repo's check.sh held, none of which
+# checks anything. The template here now adds its own; a line in neither is the repo's.
+SHIPPED_CHECK = frozenset(("#!/usr/bin/env bash", "set -u", 'fail() { echo "check: $1" >&2; exit 2; }', "exit 0",
+    'full=0; [ "${1:-}" = "--full" ] && full=1', 'echo "check: quick"', 'echo "check: full"',
+    'if [ "$full" = 1 ]; then', ":", "fi",
+    "jobs=${JIG_QUEUE_WIDTH:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}"))
+
+
+def script_lines(text: str) -> set[str]:
+    """TEXT's lines but blank ones and comments. A `#!` line isn't a comment: it can name a command."""
+    return {l.strip() for l in text.splitlines() if l.strip() and (l.startswith("#!") or not l.lstrip().startswith("#"))}
+
+
+def unfilled_check(root: Path, here: Path) -> bool:
+    """Whether the repo's check.sh is a template nobody filled in: no line of its own, so it
+    checks nothing. A link is the repo's doing, whatever it points at."""
+    f, template = root / CHECK, here / "process" / "templates" / "check.sh"
+    return f.is_file() and not f.is_symlink() and script_lines(read_text(f, errors="replace")) <= (
+        SHIPPED_CHECK | (script_lines(read_text(template)) if template.is_file() else set()))
+
+
 def cmd_update(root: Path, args) -> int:
     """Refresh jig's own files from this copy (the checker, the rulesets, the templates, the
     hooks) and list what the repo's own files need by hand. A dry run unless --apply; it stages
@@ -263,6 +284,8 @@ def cmd_update(root: Path, args) -> int:
     # A template or ruleset jig no longer has, or this repo no longer follows, leaves.
     gone = [f for f in files if f.startswith((TEMPLATES + "/", RULES_DIR + "/", FIRMWARE_CHECK))
             and f in TOOL_FILES and f not in sources]
+    if CHECK in files and unfilled_check(root, here):
+        gone.append(CHECK)
     hooks_dir = git_common() / "hooks"
     stale_hooks = [n for n in HOOKS if not (hooks_dir / n).exists()
                    or (h := read_text(hooks_dir / n, errors="replace")) != hook_text(trunk, n, live_python(h))]
@@ -281,7 +304,11 @@ def cmd_update(root: Path, args) -> int:
                 f"it touches, a term as `{GLOSSARY} § <term>`, or {NONE_FORM} ({RULES_DIR}/rules-decisions.md, Decision records)")
                for f, e in untouched_entries(root, trunk)]
     review += superseded_kept(root)
-    review += check_levels_review(root)
+    if CHECK in gone:
+        review += [("AGENTS.md", f"names {CHECK}, which update removes: take out `{l.strip()}`")
+                   for l in read("AGENTS.md").splitlines() if CHECK in l]
+    else:
+        review += check_levels_review(root)
     # Items convert by hand: the dry run's list is the migration's check.
     by_hand = items_by_hand(root, load_para(trunk, root) is not None) + family_by_hand(root, trunk)
     by_hand += [(CONFIG, step) for step in missing_keys(data).values()]
@@ -405,7 +432,8 @@ def cmd_update(root: Path, args) -> int:
         # Named before anything is applied: nobody should learn of a removal from the diff.
         print("\nRemoved:")
         for g in gone:
-            print(f"  {g} (nothing of jig's replaces it)")
+            print(f"  {g} " + (f"(it runs nothing. To add a check: {ADD_CHECK})" if g == CHECK
+                               else "(nothing of jig's replaces it)"))
     if open_jobs:
         print("\nOpen jobs, each meeting this jig from its next commit, since the hooks run "
               f"{trunk}'s copy; `jig sync` in its worktree brings its files up to date:")
@@ -450,7 +478,8 @@ def cmd_update(root: Path, args) -> int:
         rc = subprocess.run(script_cmd(root / CHECK), cwd=root).returncode
         passed = rc == 0
         print(f"\n{CHECK} {'passed' if passed else f'FAILED (exit {rc})'}")
-    print("\nApplied and staged; nothing is committed. Fix what the check shows, then commit on trunk.")
+    print("\nApplied and staged; nothing is committed. "
+          + ("Fix what the check shows, then commit" if (root / CHECK).exists() else f"{NO_CHECK}. Commit") + " on trunk.")
     return 0 if passed else 1
 
 

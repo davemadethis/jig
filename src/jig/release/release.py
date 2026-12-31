@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 from jig.base.paths import (
-    CHANGELOG, CHECK, CONFIG, DATA_RULES, DEFERRED_DIR, DIR, EXPORT, PUBLISH, RELEASE, RETROS,
+    CHANGELOG, CHECK, CONFIG, DATA_RULES, DEFERRED_DIR, DIR, EXPORT, NO_CHECK, PUBLISH, RELEASE, RETROS,
     RULES_DIR, VERSION, WORKAROUNDS)
 from jig.base.git import TAG_PATTERN, die, git, latest_tag, show_at, version_key
 from jig.base.files import python, read_text, script_cmd, shell_word, write_text
@@ -27,7 +27,7 @@ from jig.staging.staging import release_waits_for, staged_refusal
 from jig.privacy.search import (
     default_push, find_places, identity_file, privacy_finds, privacy_scan, refuse_push,
     release_notes)
-from jig.reviews.checks import batch_merges
+from jig.reviews.checks import batch_merges, steps_not_run
 from jig.jobs.docs_only import meta_problems
 
 RELEASE_TODO = "# TODO: release protocol."
@@ -220,13 +220,15 @@ def cmd_release(root: Path, args) -> int:
     if not args.force:
         problems += staged_refusal("the release")
         # A batch's jobs merged on a check owed by one complete run on the trunk they made.
-        owed = batch_merges(trunk)
+        owed = batch_merges(trunk) if (root / CHECK).is_file() else []
         if owed:
             problems.append(
                 f"{len(owed)} merge{'s' if len(owed) > 1 else ''} since the last complete check on "
                 f"{trunk} owe{'' if len(owed) > 1 else 's'} the batch's check ("
                 + ", ".join(f"{c[:12]} {s}" for c, s in owed)
-                + f"): run `jig queue --full -- ./{CHECK} --full` on {trunk}, then `jig checked`")
+                + f"): run `jig queue --full -- ./{CHECK} --full` on {trunk}, then `jig checked`"
+                + (f". The one recorded at its tip isn't complete (not run: {left_out})"
+                   if (left_out := steps_not_run(git("rev-parse", trunk))) else ""))
     # Released, a D-?<slug> would be frozen under its version and never get its number.
     problems += [f"{e['file']}:{e['line']} {e['id']} isn't numbered: a merge numbers it (`jig merge "
                  f"--number` while one is in progress); number it on a branch before releasing"
@@ -283,6 +285,8 @@ def cmd_release(root: Path, args) -> int:
         cmd = script_cmd(script) + argv
         return subprocess.run(cmd, cwd=root, env=env).returncode
 
+    if not (root / CHECK).is_file():
+        print(NO_CHECK)
     for script, argv in ((root / CHECK, []), (root / RELEASE, [version])):
         if not script.exists():
             continue

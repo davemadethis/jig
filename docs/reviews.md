@@ -38,7 +38,8 @@ there, but it never runs it. A session in the checker [role](glossary.md#role) r
 there and records the pass with `python3 .jig/jig.py checked`.
 
 Then the hubnode runs `python3 .jig/jig.py mark <job> gated`, which removes the scratch
-checkout, and commits `.jig/project/jobs.json` on trunk. The mark refuses until the check is recorded.
+checkout, and commits `.jig/project/jobs.json` on trunk. The mark refuses until a complete check is recorded: a run that skipped an optional step isn't one.
+A repo with no `.jig/process/scripts/check.sh` has nothing to run or record, and the gate says so.
 
 ## Checkouts
 

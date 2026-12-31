@@ -68,6 +68,7 @@ jig starts a check only in a repo that has one to run. A repo with nothing to ch
 - Interpreted: an optional step is one that uses the helper's optional form, not one with a comment beside it: a comment tells jig nothing when the step is skipped.
 - Interpreted: a pattern plus the helper is good enough to find a silent skip, as the stager read; a skip no pattern sees is still caught when the step's tool is used through the helper.
 - Interpreted: a repo with nothing to check is one with no `check.sh`.
+- Interpreted: `jig mark gated` refuses a run that skipped an optional step, since such a run is never shown as a complete check. The refusal names the step and its reason, and says to install the tool and run it again. `--batch` works as before: it claims no complete check.
 - Interpreted: a script a person writes that runs nothing is theirs. jig only stops putting one there and removes the ones it put.
 - Interpreted: the "serious edit" the owner suggested on 2026-12-05 is `trim`; this lands before `check-records` and adds to the record `jig checked` writes today.
 - Interpreted: the two staged specs are one job: both change the template check, survey and the check record, and the owner placed them together.

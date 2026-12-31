@@ -6,7 +6,7 @@ import os
 import re
 from pathlib import Path
 
-from jig.base.paths import DIR, RULES_DIR
+from jig.base.paths import ADD_CHECK, CHECK, DIR, RULES_DIR
 from jig.base.git import at_rev, base, git, git_raw, in_index, matches, show_at
 from jig.base.markdown import unfenced
 from jig.board.board import Board
@@ -137,9 +137,9 @@ def doc_owners(board: "Board", path: str) -> list[str]:
             if matches(path, globs)]
 
 
-def test_lines(data: dict, files: list[str]) -> list[str]:
+def test_lines(data: dict, files: list[str], gated: bool = True) -> list[str]:
     """The tests a change to FILES runs while it is built: its systems' tests, then those of the
-    systems that depend on them. The complete suite stays the gate's."""
+    systems that depend on them. The complete suite stays the gate's, where the repo has one (GATED)."""
     # A subsystem is part of its system: a change to it changes the system too, so the system's
     # tests run and the systems depending on it are reached.
     hit = {"/".join(n.split("/")[:i]) for f in files for n in systems_of(data, f)
@@ -160,8 +160,17 @@ def test_lines(data: dict, files: list[str]) -> list[str]:
     bare = [n for n in changed + users if not system_tests(data, [n])]
     if bare:
         out.append(f"no tests listed for {', '.join(bare)}: list them in {SYSTEMS}")
-    out.append("the complete suite is the gate's")
+    if gated:
+        out.append("the complete suite is the gate's")
     return out
+
+
+def tests_unrun(root: Path, data: dict) -> str:
+    """In a repo with no check.sh, the systems whose tests nothing runs, and how to run them; else ""."""
+    named = [n for n, e in walk_systems(data.get("systems")) if e.get("tests")]
+    if not named or (root / CHECK).is_file():
+        return ""
+    return f"nothing runs the tests of {', '.join(named)}, since this repo has no check: {ADD_CHECK}"
 
 
 def system_index(data: dict) -> dict[str, dict]:
