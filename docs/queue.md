@@ -38,7 +38,7 @@ Two forms save what happened:
   in the checkout `jig checkout check` makes. After a check that failed it starts from what still counts;
   `--again` runs everything.
 - `queue --part <name>… -- <command>` runs the tests of the systems or test files you name, with your
-  command.
+  command. A name that is both a test's and a system's means the test.
 
 Each adds a line to `.git/jig/checks.log` when it starts and one when it ends: the command, the exit code,
 the seconds, the tests, those that passed, the cores, and the exact files it ran on. A run with no second

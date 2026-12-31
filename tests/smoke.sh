@@ -8648,7 +8648,7 @@ case("touched: a moved pin whose row guards nothing: nothing", touch({".jig/prod
 c = jig.Ties(data).change(B, tree({"package-lock.json": "[]\n", "docs/schema.json": "[]\n", "src/bare/b.py": "a=2\n", "README.md": "r\n", "CHANGELOG.md": "c\n",
                                    "docs/web.md": "w\n", ".jig/project/specs/s.md": "s\n", ".jig/product/decisions/0001-x.md": "d\n"}))
 case("touched: a page, a fixture or a test file the map names that is gone is no test, and a suite's own names are",
-     jig.tests_of(data, ["docs/gone.md", "tests/gone.json", "tests/gone.py", "suite", "web/unit", "pkg.TestX"], ["tests/test_app.py"]), ["suite", "web/unit", "pkg.TestX"])
+     jig.tests_of(data, ["docs/gone.md", "gone.json", "tests/gone.json", "tests/gone.py", "suite", "web/login.spec", "net/tcp.basic"], ["tests/test_app.py"]), ["suite", "web/login.spec", "net/tcp.basic"])
 both = {"systems": {"suite": {"tests": ["one", "two"]}, "app": {"tests": ["suite"]}}}
 case("queue --part: a name that is a test and a system is the test, as a gate prints it, and any other system all its tests",
      (jig.named_tests(Path("."), both, ["suite"]), jig.named_tests(Path("."), {"systems": {"suite": {"tests": ["one", "two"]}}}, ["suite"])), (["suite"], ["one", "two"]))

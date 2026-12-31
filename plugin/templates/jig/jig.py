@@ -14718,6 +14718,9 @@ def remove_gate_scratch(name: str, why: str) -> None:
 # this is a list and never "whatever the map leaves out".
 RECORD_DIRS = tuple(f"{d.rstrip('/')}/" for d in (PROJECT_DIR, HANDOFFS, DEFERRED_DIR, DECISIONS, IDEAS, RETROS))
 PAGE_EXT = (".md", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif")
+# A fixture's endings, so one that is gone isn't taken for a test's name. A short list on purpose:
+# an ending it lacks shows at the gate as a test with no pass, where a wide guess would hide a test.
+DATA_EXT = (".json", ".yaml", ".yml", ".toml", ".txt", ".csv", ".xml", ".html")
 
 
 class Change(NamedTuple):
@@ -14748,7 +14751,7 @@ def tests_of(data: dict, entries: list[str], files: Iterable[str]) -> list[str]:
         hit = [e] if e in files else [f for f in files if matches(f, [e])]
         if hit or any(c in e for c in "*?"):
             out += [f for f in hit if f.endswith(code)]
-        elif not (e.endswith((*code, *PAGE_EXT)) or re.search(r"/[^/]*\.[a-z0-9]{1,5}$", e)):
+        elif not e.lower().endswith((*code, *PAGE_EXT, *DATA_EXT)):
             out.append(e)
     return list(dict.fromkeys(out))
 
