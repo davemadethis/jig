@@ -66,7 +66,7 @@
         },
         {
           "id": "speed",
-          "text": "Shorter checks, ahead of the rest of the build work: an empty check never starts, each job tests only what it touched with one complete check for a batch of merges, and a repo says where its tests are so what already passed is left out.",
+          "text": "Shorter checks, ahead of the rest of the build work: an empty check never starts, each job tests only what it touched, one complete check covers a batch of merges and goes on from what passed if it fails, and only a release runs everything.",
           "entries": [
             "01MA26XHVRKZYND2SDBNN6HXTY",
             "01MA26XHVKCRXGWP2V3DKH2164",
