@@ -16,7 +16,7 @@ Build after `code-and-test-holders`
 
 ## Intent
 
-Catch high-frequency test flakes and repo-pollution bugs mechanically by adding Tier 2 flake-pattern checks (`sleep`, `pgrep -f`, silent test retries) into `jig lint` and verifying that `check.sh --full` leaves the git working tree clean (hermetic) during `jig gate`.
+Catch high-frequency test flakes and repo-pollution bugs mechanically by adding Tier 2 flake-pattern checks (`sleep`, `pgrep -f`, silent test retries) into `jig lint` and verifying that a complete check, and what a gate runs, leaves the git working tree clean (hermetic).
 
 ## Givens
 
@@ -28,7 +28,7 @@ Catch high-frequency test flakes and repo-pollution bugs mechanically by adding 
 
 - `Interpreted:` Sequence after `code-and-test-holders.md` (`after: code-and-test-holders.md`, which runs after `jig-modules` and `standards-rulesets`) so flake checks share the single `jig lint` command and `jig <ID>: <reason>` waiver mechanism instead of introducing a second test-scanning CLI.
 - `Interpreted:` Add three lightweight, stdlib-only mechanical guards:
-  1. **Post-check hermeticity & temp-dir isolation guard in `jig gate`:** Before and after running `check.sh --full` inside the scratch gate worktree, compare `git status --porcelain`. Provide an isolated per-run `mkdtemp` `$TMPDIR` to the child process and fail `jig gate` naming any leaked tracked/untracked paths if the test run wrote into the worktree instead of `$TMPDIR`.
+  1. **Post-check hermeticity & temp-dir isolation guard in `jig gate`:** Before and after each run in the scratch gate worktree or the trunk check's (the gate's own list, never a complete check for this), compare `git status --porcelain`. Provide an isolated per-run `mkdtemp` `$TMPDIR` to the child process and fail the run, naming any leaked tracked/untracked paths if the test run wrote into the worktree instead of `$TMPDIR`.
   2. **Subprocess temp-file capture & process-group timeout cleanup:** Run gate/hook check subprocesses with `start_new_session=True`, redirect stdout/stderr to temporary files rather than blocking OS pipes, and terminate the entire process group (`os.killpg` on POSIX / process-tree kill on Windows) on timeout so hung child test runners never orphan background processes or stall pipes. This is the one bounded-run helper that `system-check.md` and `jig gate` also use: whichever of these specs builds first writes it, and the others call it rather than copy it.
   3. **Flake-pattern checks in `jig lint` (Tier 2 with `jig <ID>: <reason>` waiver):**
      - Scan test files claimed in `systems.json` for bare `time.sleep(` / `sleep ` synchronization calls and process-name polling (`pgrep -f`), failing unless waived with a reason (e.g. a genuine hardware/debounce timing window).
@@ -37,7 +37,7 @@ Catch high-frequency test flakes and repo-pollution bugs mechanically by adding 
 
 ## Done when
 
-- [ ] `jig gate` isolates `TMPDIR` via `mkdtemp` and fails cleanly when `check.sh --full` leaves newly modified or untracked files in the gate worktree, listing the leaked paths.
+- [ ] `jig gate` isolates `TMPDIR` via `mkdtemp` and fails cleanly when what it ran leaves newly modified or untracked files in the gate worktree, listing the leaked paths. A complete check in the trunk check's worktree does the same. Neither adds a run (smoke, both).
 - [ ] (`Interpreted:`) Gate/hook check subprocesses capture stdout/stderr via temp files and clean up timed-out child trees via `start_new_session` + `killpg` (or Windows equivalent) with zero orphaned processes.
 - [ ] (`Interpreted:`) `jig lint` flags unwaived `sleep` / `pgrep -f` in test files and silent test-retry configs (`retries:`, `--reruns`) in test runner configs/scripts, while passing when waived with `jig <ID>: <reason>`.
 - [ ] `plugin/templates/jig/process/rules/rules-tests.md` records both rules at Tier 2 with `jig gate` / `jig lint` as holder.

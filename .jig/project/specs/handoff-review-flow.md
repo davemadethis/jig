@@ -70,7 +70,7 @@ A handoff commit files its note, and the job's deferred file, and nothing else. 
 - [ ] A review is recorded against the job's own changed hunks, by content, not only the commit. A later commit whose job hunks are unchanged keeps the review: a clean sync, a re-handoff, a note-only fix. An added line moved to another function counts as changed. A review-change reads only the hunks whose content changed. The rules for a clean sync and for deferred-file rows (`rules-handoff.md`, `rules-workflow.md`) become this one rule, with the retro's items on deferred rows below as its exceptions, and neither file ends longer than it began. The gate's reading of the note is kept the same way when the note and the hunks are unchanged (smoke).
 - [ ] What keeping a review doesn't do, from `code-hunk-hash-validity` (smoke, each):
   - trunk adding lines above and below an unchanged hunk leaves the review standing; one changed line of the job's own asks for a new one;
-  - keeping a review never says a check isn't owed: `check-records` decides that for the merged tree, and a case where trunk changes what an unchanged hunk calls fails its check;
+  - keeping a review never says a check isn't owed: `check-records` decides that for the merged tree, and a case where trunk changes what an unchanged hunk calls runs the tests that change touches, and what no list shows is the trunk check's;
   - a conflict that stops a catch-up today is still the worker's to resolve, and is reviewed as a hand-resolved one is today. Append files still settle themselves;
   - a review recorded before this lands is judged as it is today.
 - [ ] Page checks are kept the same way: a page answered in fold-in isn't asked again while the page and the code it covers are unchanged (smoke).
