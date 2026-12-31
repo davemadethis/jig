@@ -87,13 +87,11 @@ the reviewed commit. The subnode fills in every heading of the note and commits 
 [handoff](docs/glossary.md#handoff).
 
 **7. [Gate](docs/glossary.md#gate).** The hubnode runs `python3 .jig/jig.py gate greeting`. It
-sets up a scratch checkout of that commit with trunk merged in, and prints the complete check
-to run there.
+sets up a scratch checkout of that commit with trunk merged in, and prints what to run
+there: the quick check, and the tests this job touches.
 
-**8. Check.** The hubnode starts a checker, which runs that printed check in the scratch
-checkout. When it passes, the subnode records it there, with the checker's tier and
-effort:
-`python3 .jig/jig.py checked --tier 3 --effort 4 --seconds <s>`. Then the hubnode runs
+**8. Check.** The hubnode starts a checker, which runs what was printed in the scratch
+checkout. jig records how it went. When it all passed, the hubnode runs
 `python3 .jig/jig.py mark greeting gated`, which commits `.jig/project/jobs.json` on trunk.
 
 **9. Merge.** On your word, the hubnode runs `python3 .jig/jig.py merge greeting`. The job's

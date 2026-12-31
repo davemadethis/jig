@@ -173,10 +173,10 @@ merge: each job's merge waits for the owner's word, or a live grant's.
 
 Every subnode runs outside the trunk checkout, in a worktree a jig command made, named in its
 brief; the command that records its work removes it (`.jig/process/rules/rules-jobs.md`, Nodes).
-A job's worker runs in its worktree, a gate's check in the gate's checkout. A review runs in the
+A job's worker runs in its worktree, a gate's checker in the gate's checkout. A review runs in the
 checkout `jig checkout review <job>` makes, at the job's tip: it can't move while the worker goes
-on, and `jig reviewed`, run there by the reviewer, records what it holds and removes it. A check
-for a batch or a release runs in `jig checkout check`'s, a publish in `jig checkout publish
+on, and `jig reviewed`, run there by the reviewer, records what it holds and removes it. The
+complete check, always trunk's, runs in `jig checkout check`'s, a publish in `jig checkout publish
 <tag>`'s. A spec from files, a merge of specs, and a feedback group's grouping and investigation are draft
 jobs: `jig open <name> --draft --owns <inputs>`, their session commits on the job's branch, and
 `jig merge` lands them once their read is recorded (A draft's read, below). A merge of specs
@@ -301,9 +301,11 @@ this machine through `jig queue`, with the last complete check's time from `jig 
 
 1. `jig mark <name> ready`, then `jig gate <name>`. It refuses on R8 and on a missing note.
 2. `jig gate` sets up a detached scratch checkout of the commit the note names, with trunk
-   merged in as `jig sync` would, and prints the complete check to run there and the
-   `jig checked` that records it. Start the checker there from `/jig:checker`'s brief; you
-   read its report. Where it prints `no check: this repo has none`, start no checker. `jig gate` warns when the review ran weaker than the spec's `## Roles`:
+   merged in as `jig sync` would, and prints what to run there: the quick check, and the job's
+   own tests that have no pass yet, never the complete suite. Start the checker there from
+   `/jig:checker`'s brief; you read its report. Where it prints `no check: this repo has none`, or that
+   nothing is left to run, start no checker. After a failure, the fix or a sync, the next gate asks only for what
+   failed and what the new code touches: never ask for more. `jig gate` warns when the review ran weaker than the spec's `## Roles`:
    say so to the owner before the merge.
    A refusal naming pairs the note doesn't answer goes back to the worker's session as: add each
    line to the note's fold-in, ticked and answered, and commit the note alone. No sync, no new
@@ -315,9 +317,10 @@ this machine through `jig queue`, with the last complete check's time from `jig 
    miss goes back to the worker's session as a note, never as your own fix.
 4. **Do not re-review the diff.** The reviewer's review is the review. You are checking
    that it happened and that the result matches the spec.
-5. `jig mark <name> gated` (where the checkout has a `check.sh` it refuses until `jig checked` recorded its commit,
-   then removes the checkout and commits the board). A checkout built from an older note than
-   the job's newest is stale: `jig next` says gate, and checked and mark refuse it; run `jig
+5. `jig mark <name> gated` (where the checkout has a `check.sh` it refuses until each of those has a pass on record,
+   then says any step a run skipped, removes the checkout and commits the board). On the owner's
+   word to go without a test, `jig checked --owner "<their words>"` in that checkout first. A checkout built from an older note than
+   the job's newest is stale: `jig next` says gate, and mark refuses it; run `jig
    gate <name>` again. A gated job can't hand off again until you `jig mark <name> ready`.
 
 ## Merging (merge)
@@ -347,7 +350,7 @@ didn't, `jig staging resolve <file>`; if only some, judge with the owner. Any ot
 resolve or drop it by hand, saying why. A merge then prints `close the sessions that worked on <job>`; a conflicted
 merge prints it at `jig merge --done`, after its commit: archive every session you started for that job (work, review,
 check, investigate), with the host's tool where it has one, unless one is still working; that one stays,
-and you say why. A session that served no job (a batch check, a merge of specs, a feedback
+and you say why. A session that served no job (trunk's check, a merge of specs, a feedback
 group's investigation or spec) is archived once its report is read and acted on. Name each archived
 session in the report to the owner.
 
@@ -365,16 +368,15 @@ change (`.jig/process/rules/rules-jobs.md`, Keeping merges mechanical), with `.j
 merge commit. A step the repo repeats after every merge that writes files goes in
 `derive.sh`, its outputs in `derived_files` in `.jig/process/config.json`: propose it to the owner.
 
-## A batch
+## Trunk's check
 
-Several handoffs waiting at once can share one complete check (`jig flows`, Batch). Gate each
-(`jig gate`, read the note) but start no checker's session; `jig mark <name> gated --batch`. Merge
-them in sequence, `jig sync` in the next one's worktree between merges. Then, unless the repo has no
-`check.sh`, one checker's session,
-from `/jig:checker`'s brief, in the checkout of trunk's tip `jig checkout check` makes, before a
-push or a release: `jig release` refuses until it has run. `jig checked` there records it and
-removes the checkout. A failure is traced to its merge by the checker there (`--trace` removes
-nothing), and that job gets Fix.
+Merged jobs share one complete check (`jig flows`, Batch). Merge the gated jobs in sequence, on the
+owner's word for each, `jig sync` in the next one's worktree between merges. `jig next` then names one
+check on trunk and how many merges it covers. Start one checker's session for it, from `/jig:checker`'s
+brief, in the checkout of trunk's tip `jig checkout check` makes. One session covers them all, so let
+merges that are due go in first, and start it before a push. `jig checked` there records it and, when it
+passed, removes the checkout. A failure is traced to its merge by the checker there (`--trace` removes
+nothing), and a job fixes it; the check after the fix reruns only what failed and what the fix touches.
 
 ## Release, push, publish
 

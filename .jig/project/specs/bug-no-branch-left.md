@@ -65,6 +65,7 @@ Where the rules leave no branch, every branch's config is judged, the origin's c
 
 ## Decisions
 - `Interpreted:` **Disagreeing branches still put the repo in no family** (N3). Nothing there says which is the trunk, so this is the case the first Bug's spec already refuses with a reason (D7).
+- `Interpreted:` **Unanswered: a trunk that is known and holds no config.** Such a repo is in this family when every config on its other branches names it, so its name passes, where main's `jig.py` refuses it. That takes in a repo that left the family by removing its config from its trunk. The owner decides whether it stays so.
 
 ## Roles
 drafter: tier 2, effort 2

@@ -4,7 +4,7 @@ description: Release this repo with jig release - its own build and version bump
 disable-model-invocation: true
 ---
 
-An entry point: it starts the Release workflow (`jig flows`). The complete check before it, where the repo has a `check.sh`, is
+An entry point: it starts the Release workflow (`jig flows`). The complete check before it, a run of everything where the repo has a `check.sh`, is
 the checker's (`/jig:checker`), in the checkout of trunk's tip `jig checkout check` makes; `jig release` itself
 (the tag, then `publish.sh`'s push and publish) is the hubnode's, on the owner's word.
 
@@ -60,12 +60,12 @@ is "nothing", delete the line and leave no steps. Commit it before the release.
   `.jig/process/config.json` says where it is when it isn't `dist/notes-{version}.md`.
 - **no v\* tag yet**: ask for the first version and pass `--version X.Y.Z` (or `--feature`
   for 0.1.0).
-- **merges owe the batch's check** (`Check: batch`): jobs merged on one complete check of the
-  trunk they made, and it hasn't run. The checker runs `jig queue --full -- ./.jig/process/scripts/check.sh --full` in the
-  checkout of trunk's tip `jig checkout check` makes, then `jig checked --tier N --effort N
-  --seconds S` there, which removes it (`/jig:checker`); then run the release again. When it fails, `jig checked --trace "<failing
-  command>"` there prints the bisect that names the merge.
-  `--force` releases anyway; use it only when the owner says so.
+- **no complete check that ran everything**: none is recorded on the files of trunk's tip, or the last
+  one failed, carried a test over or skipped a step; the refusal says which. The checker runs `jig queue
+  --full`, with `--again` where it says so, in the checkout of trunk's tip `jig checkout check` makes,
+  then `jig checked` there, which removes it when the check passed (`/jig:checker`); then run the release
+  again. When it fails, `jig checked --trace "<failing command>"` there prints the bisect that names the
+  merge. `--force` releases anyway, and the release commit says so; use it only when the owner says so.
 - **a step failed**: tracked files are back as they were, and nothing is tagged. Show the
   output, fix the cause with the owner, run it again.
 

@@ -16,12 +16,13 @@ Source:
 - The owner, 2026-12-30, told that a shorter complete check needs jig to know every test: "I do not want to give up on shorter complete checks. It doesn't seem that hard for a repo to know where it's tests are and for jig to track what has run... surely it's doable."
 - The owner, 2026-12-30, asked "Shorten complete checks by running tests in parallel instead of skipping them?": "Yes, in parallel".
 - The owner, 2026-12-30, on how much runs again after a failure, a fix or a sync: "Full run for a release, everything else should be minimized thats the whole point of this work. DO NOT try to add that back in again."
+- The owner, 2026-12-31, on how much a job tests before it can merge, shown that counting what depends on the change averages 68 of this repo's 92 test groups and the changed parts alone 28: "test only the parts a job changed before it merges".
 
 Build after `check-records`
 
 ## Intent
 
-A repo says once where its test files are and the command that runs them. `jig check --changed` hands that command the files on a change's list, in one start, with the cores to use, so a gate runs exactly those and jig knows which ran. A system whose check isn't a test file (a firmware build, a simulator) names a command of its own. The complete check stays the repo's own `check.sh --full`.
+A repo says once where its test files are and the command that runs them. `jig check --changed` hands that command the files on a change's list, in one start, with the cores to use, so a gate runs exactly those and jig knows which ran. That list becomes the parts the job changed; what depends on them is left to the complete check on trunk. A system whose check isn't a test file (a firmware build, a simulator) names a command of its own. The complete check stays the repo's own `check.sh --full`.
 
 ## Givens
 
@@ -34,10 +35,13 @@ A repo says once where its test files are and the command that runs them. `jig c
 
 ## Decisions
 
+- `Interpreted:` **A gate's list is the parts the job changed.** It holds the tests of each system whose code, tests, or files its `tests` list the job changes (a subsystem's parent included), each test file it changes, and each test file that imports a changed file directly. It no longer holds the tests of a system only because its `depends` names a changed one. `check-records` put those on the list; this takes them off. `jig gate` names those systems in one line, as left to the complete check on trunk. Built first, as a commit of its own.
+- `Interpreted:` **What still counts `depends`:** whether an earlier pass can be trusted, and what a complete check on trunk carries after one that failed. So after a sync, a gate reruns those of the job's own tests the incoming code reaches, never more than its list.
+- `Interpreted:` **The cost:** a break in a system that depends on the change shows on trunk, after the merge, where `jig checked --trace` finds the merge that caused it. A release still runs everything.
 - `Interpreted:` **Where the tests are.** `.jig/product/systems.json` may carry `test_files` beside `systems`: a list, one entry per runner, each `{"files": ["<glob>", …], "run": "<command with {files}>"}`, with an optional `timeout` in seconds. jig puts the paths due, quoted, where `{files}` stands and runs the command from the repository root. It knows no runner and guesses no name: the globs are the repo's, and match the files git would commit from this checkout, untracked ones included. A runner that can't be handed files isn't declared.
 - `Interpreted:` **A system's own command.** A system may carry `"check": "<command>"` or `"check": {"cmd": "<command>", "timeout": <seconds>}`, for what isn't a test file. It runs beside the system's test files, never in place of them.
 - `Interpreted:` **What the hook refuses:** a value of another shape, an empty command, a `run` without `{files}`, a timeout that is not a positive whole number, and either key in a repo with no `check.sh`, saying to add one from the template with a command in its quick part.
-- `Interpreted:` **The command.** `jig check --changed` runs the list `jig next` and `jig gate` name (`check-records`): its test files, and the `check` of each system the change touches (below). A test file `test_files` matches that no system names is on that list too, where the job changed it or it imports a changed file directly. `jig check --system <name>…` runs the named systems' test files and `check`s, less what has passed and isn't touched, unless `--again`. A runner is started once with all its files due. jig runs everything due, then exits non-zero if any runner or command failed, timed out, was killed or couldn't start. What has passed and isn't touched since is left out (`check-records`). Inside `jig queue --full` it leaves out only what that run's `JIG_PASSED` file holds, and adds to that file each test file and `check` that passes, a `check` by the name `<system> check`. So a complete check that calls it runs everything the first time, and goes on from what passed after a failure. With nothing left to run it says so, starts nothing and exits 0. `jig check` alone runs the repo's `check.sh`, the quick part, through `jig queue`; `jig check --full` is `jig queue --full` under the contract's name.
+- `Interpreted:` **The command.** `jig check --changed` runs the list `jig next` and `jig gate` name (`check-records`): its test files, and the `check` of each system whose tests are on that list by its own change. A test file `test_files` matches that no system names is on that list too, where the job changed it or it imports a changed file directly. `jig check --system <name>…` runs the named systems' test files and `check`s, less what has passed and isn't touched, unless `--again`. A runner is started once with all its files due. jig runs everything due, then exits non-zero if any runner or command failed, timed out, was killed or couldn't start. What has passed and isn't touched since is left out (`check-records`). Inside `jig queue --full` it leaves out only what that run's `JIG_PASSED` file holds, and adds to that file each test file and `check` that passes, a `check` by the name `<system> check`. So a complete check that calls it runs everything the first time, and goes on from what passed after a failure. With nothing left to run it says so, starts nothing and exits 0. `jig check` alone runs the repo's `check.sh`, the quick part, through `jig queue`; `jig check --full` is `jig queue --full` under the contract's name.
 - `Interpreted:` **Cores.** `jig check` takes its slot through `jig queue`, so each runner has `$JIG_QUEUE_WIDTH` for its own option (`pytest -n "$JIG_QUEUE_WIDTH" {files}`). Inside a queued run it takes no second slot. jig splits no files over cores itself.
 - `Interpreted:` **What is recorded:** the files handed over, the commands, the result, and the tree at the start and the end. The runner has `check-records`' `JIG_PASSED` file here too, and names each test file in it as it passes. It starts empty, since jig hands over only what is due. When a runner fails, the files it named passed and the rest did not; a runner that names none fails every file it was handed. When one passes, a file it was handed and didn't name, having named others, has no result. A file touched by a change made while it ran isn't recorded as passed.
 - `Interpreted:` **What isn't run again:** a test file or `check` whose newest run that counts is a pass, by `check-records`' rule: nothing since touches it. jig prints `passed at <commit>, not run`. A system's `check` is touched by a change to the system's code, to a system its `depends` names, or to the command itself. `--again` runs it all the same. A hand run (`jig queue --part`) counts the same, and a newer failure of either kind ends the pass.
@@ -55,9 +59,13 @@ A repo says once where its test files are and the command that runs them. `jig c
 
 ## Done when
 
+- [ ] `jig next` and `jig gate <job>` leave off a test tied to the change only by a system's `depends`, and `jig gate` names each such system in one line as left to the check on trunk. `jig mark <job> gated` accepts the job without them (smoke).
+- [ ] A pass still ends when a system its system's `depends` names changes: after a sync that brings such a change, the gate reruns that test where it is on the job's list, and a complete check after a failed one doesn't carry it (smoke, one case each).
+- [ ] The handoff note gives the count over the same recent merges, this repo's average before (68 of 92) and after, by the built code.
+- [ ] `rules-workflow.md`, `rules-systems.md`, `docs/reviews.md`, the worker skill and `CHANGELOG.md` say what a gate's list holds in the new form, and none still says a gate runs what depends on the change.
 - [ ] `systems.json` accepts `test_files`, and `check` (string or object) on a system or a subsystem. The hook refuses each bad form naming the key, and either key in a repo with no `check.sh` (smoke).
 - [ ] `jig check --system <name>` hands the runner that system's test files and no others, runs its `check`, records both, and fails when either does. A path with a space arrives whole, and the runner is given `JIG_QUEUE_WIDTH` (smoke, with a stub runner that writes down its arguments and its width).
-- [ ] `jig check --changed` hands over exactly the test files on the list `jig next` names, one start per runner, and says which entries it can't run (smoke, with one test on the list by its system, one by `depends`, one by an import).
+- [ ] `jig check --changed` hands over exactly the test files on the list `jig next` names, one start per runner, and says which entries it can't run (smoke, with one test on the list by its system and one by an import, and one tied to the change only by `depends`, which it does not run).
 - [ ] A test file no system names is run at the gate of a job that changes it, or that changes a file it imports, and one that fails there is refused at the gate (smoke, one case each).
 - [ ] A second `jig check` starts nothing for a test nothing has touched, and names the commit it passed at. A change that touches it, a moved `hold` in `cites.json` on a row that guards its code, a failed or timed-out run and `--again` each run it again (smoke, one case each). When a runner fails one file of three and names the other two, the next `jig check` hands it only the one (smoke, with the stub runner).
 - [ ] A newer failure ends a pass, whichever kind of run it came from. A test file touched by an edit made while `jig check` runs isn't recorded as passed, and the others are (smoke, one case each).
@@ -83,13 +91,15 @@ A repo says once where its test files are and the command that runs them. `jig c
 
 - `plugin/templates/jig/jig.py` (the systems-map validator, `cmd_gate`, survey) and the new `check` command as its own module, with the bounded-run helper
 - `plugin/templates/jig/process/rules/rules-systems.md`, `rules-workflow.md`
-- `plugin/skills/update/SKILL.md`, `init/SKILL.md`
-- `marketing/FEATURES.md`, `docs/commands.md`, `docs/interoperability.md`, `docs/systems.md`
+- `src/jig/reviews/touched.py`, `runs.py`, `checks.py` (the list)
+- `plugin/skills/update/SKILL.md`, `init/SKILL.md`, `worker/SKILL.md`
+- `marketing/FEATURES.md`, `docs/commands.md`, `docs/interoperability.md`, `docs/systems.md`, `docs/reviews.md`, `CHANGELOG.md`
 - `tests/smoke.sh` (`systems`, `queue`, `gate`)
 - Shared with `check-records.md` and `layers-and-layer-lint.md`.
 
 ## Alternatives considered
 
+- **Keep what depends on the change on a gate's list.** Rejected by the owner, 2026-12-31: "test only the parts a job changed before it merges". It finds more before the merge, and here runs over twice the tests. [seen: 14 recent merges]
 - `Interpreted:` **`jig` only names the command.** Rejected (stager's reasoning; the coordinator's 2026-12-22 brief locked that `jig` runs it, and no typed owner words were relayed): the list and the record then exist in one place.
 - `Interpreted:` **Hash the diff.** Rejected: a diff hash cannot see another job's change to a dependency; the trees each run saw can.
 - **`jig check --all`: a complete check that leaves out each system whose inputs haven't changed.** Rejected by the owner, 2026-12-30, "Yes, in parallel". `check-records` gives the replay's numbers. [seen]

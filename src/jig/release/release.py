@@ -27,7 +27,7 @@ from jig.staging.staging import release_waits_for, staged_refusal
 from jig.privacy.search import (
     default_push, find_places, identity_file, privacy_finds, privacy_scan, refuse_push,
     release_notes)
-from jig.reviews.checks import batch_merges, steps_not_run
+from jig.reviews.checks import release_waits
 from jig.jobs.docs_only import meta_problems
 
 RELEASE_TODO = "# TODO: release protocol."
@@ -219,18 +219,10 @@ def cmd_release(root: Path, args) -> int:
     left = release_waits_for()
     if not args.force:
         problems += staged_refusal("the release")
-        # A batch's jobs merged on a check owed by one complete run on the trunk they made.
-        owed = batch_merges(trunk) if (root / CHECK).is_file() else []
-        if owed:
-            # Any commit since the last of them: a retro or a page may have landed after the run.
-            since = git("rev-list", "--first-parent", f"{owed[-1][0]}~..{trunk}", "--").splitlines()
-            left_out = next(filter(None, map(steps_not_run, since)), "")
-            problems.append(
-                f"{len(owed)} merge{'s' if len(owed) > 1 else ''} since the last complete check on "
-                f"{trunk} owe{'' if len(owed) > 1 else 's'} the batch's check ("
-                + ", ".join(f"{c[:12]} {s}" for c, s in owed)
-                + f"): run `jig queue --full -- ./{CHECK} --full` on {trunk}, then `jig checked`"
-                + (f". The one recorded isn't complete (not run: {left_out}): install the tool first" if left_out else ""))
+    # A gate runs what a job touches, so only a release asks for a run of everything.
+    unrun = release_waits(board) if (root / CHECK).is_file() else ""
+    if unrun and not args.force:
+        problems.append(unrun)
     # Released, a D-?<slug> would be frozen under its version and never get its number.
     problems += [f"{e['file']}:{e['line']} {e['id']} isn't numbered: a merge numbers it (`jig merge "
                  f"--number` while one is in progress); number it on a branch before releasing"
@@ -251,10 +243,10 @@ def cmd_release(root: Path, args) -> int:
         for p in problems:
             print(f"refused: {p}", file=sys.stderr)
         if gates and not args.force:
-            print(f"Of these, `--force` covers only the hazard refusals ({hazards}), staged files and a batch's "
-                  "owed check, on the owner's word; the release commit names each hazard skipped.", file=sys.stderr)
+            print(f"Of these, `--force` covers only the hazard refusals ({hazards}), staged files and the "
+                  "complete check, on the owner's word; the release commit names each hazard skipped.", file=sys.stderr)
         return 2
-    for _, why in gates:
+    for why in [*(why for _, why in gates), *([unrun] if unrun else [])]:
         print(f"skipped by --force: {why}", file=sys.stderr)
     # Before the build: once the tag is made and the push refused, the release is half done.
     refs, remote, url = default_push(root)
@@ -311,9 +303,11 @@ def cmd_release(root: Path, args) -> int:
                 "unresolved.")
     if gates:
         msg += f"\n\nReleased with --force past the hazard gates: {hazards}."
+    if unrun:
+        msg += f"\n\nReleased with --force past the complete check: {unrun.partition(': ')[0]}."
     tree = git("write-tree", check=True)
     commit = git("rev-parse", "HEAD")
-    if tree != git("rev-parse", "HEAD^{tree}") or left:
+    if tree != git("rev-parse", "HEAD^{tree}") or left or unrun:
         # Written with plumbing, so no hook sees it: in a metarepo this is the one commit on
         # trunk that isn't a merge, and the tag beside it is what marks it.
         commit = git("commit-tree", tree, "-p", "HEAD", "-m", msg, check=True)

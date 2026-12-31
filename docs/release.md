@@ -19,9 +19,10 @@ change under `## Unreleased`, which the release turns into the version's heading
 ## What it waits for
 
 A release runs in the trunk checkout with nothing uncommitted. A release is refused while anything
-is still [staged](staging.md), while a batch owes its complete check (a run that skipped an optional step isn't one, and a repo
-with no `check.sh` owes none), and while a
-`.jig/product/cites.json` row is changed, missing, behind or not reached, or the file has the wrong shape. The
+is still [staged](staging.md), until a complete check that ran everything has passed on trunk's tip, and while a
+`.jig/product/cites.json` row is changed, missing, behind or not reached, or the file has the wrong shape.
+A check that [carried a test over](reviews.md#trunks-check) or skipped an optional step didn't run everything:
+`jig queue --full --again` does. Pages changed since don't matter, and a repo with no `check.sh` owes none. The
 [privacy search](privacy.md) runs before the build, so a push it would refuse is known before the tag is made.
 
 ## The retro
@@ -37,4 +38,4 @@ release would reach more people than the last one did, each listed hazard has to
 privacy search has to find nothing in trunk's history, a database has to have been
 [restored](data.md#releases-and-restores) since the last release, and you sign off each of the others.
 On your word `--force` releases past a hazard, a staged file or an owed check, and the release commit
-names each hazard passed.
+names each hazard and check passed over.

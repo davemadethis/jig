@@ -82,7 +82,7 @@ Then:
    the owner says may be skipped. Then add this line to `AGENTS.md` Commands, after `run`:
 
    ```
-   - check:  `.jig/process/scripts/check.sh` (the quick part: runs on every stop; must pass before you're done). `check.sh --full` adds the complete suite: the check step's, once per gate or batch
+   - check:  `.jig/process/scripts/check.sh` (the quick part: runs on every stop; must pass before you're done). `check.sh --full` adds the complete suite: the check step's, on trunk, once for the merges since the last
    ```
 
    Where the code shows no command, write no `check.sh` and ask nothing: jig then starts no check.

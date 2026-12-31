@@ -7,9 +7,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from jig.base.paths import CHECK, CITES, DECISIONS, DIR, IDEAS, NO_CHECK, SPECS
+from jig.base.paths import CHECK, CITES, DECISIONS, IDEAS, NO_CHECK, SPECS
 from jig.base.git import die, differing, git, main_root, matches, show_at
-from jig.base.files import python, runs_itself, shell_word
+from jig.base.files import shell_word
 from jig.board.board import Board
 from jig.items.specs import bug_for, spec_section
 from jig.items.items import is_spec
@@ -25,7 +25,8 @@ from jig.reviews.sync import changed_since, merge_trunk
 from jig.reviews.handoff import handoff_notes
 from jig.reviews.checkouts import (
     abandon_gate_merge, gate_scratch, remove_checkout, remove_gate_scratch)
-from jig.reviews.checks import check_removed
+from jig.reviews.checks import check_removed, gate_commands, gate_owed, left_line, owed_lines, tree_of
+from jig.reviews.runs import quick_result
 from jig.reviews.steps import last_review, read_blocking
 
 
@@ -254,21 +255,19 @@ def cmd_gate(root: Path, args) -> int:
 
 
 def say_check(board: Board, where: Path, scratch: str, holds: str) -> None:
-    """Print the complete check to run in the gate's checkout WHERE, and the command that records it."""
-    print(f"{holds} Run the project checks there; jig never runs them:\n")
-    # As the hooks run it: itself when executable (any language), through bash when not.
-    check = f"./{CHECK}"
-    # A subshell: a shell left inside the checkout would sit in a deleted folder once it's removed.
-    # The complete level: the gate is the check step's, the one place it runs per job.
-    # Through the queue: two complete checks at once each run slower than both in turn.
-    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py queue --full -- "
-          f"{'' if runs_itself(where / check) or os.name == 'nt' else 'bash '}{check} --full)")
-    step = role_settings(board.data)[0]["checker"]
-    print(f"\nThe check step runs it: tier {step['tier']}, effort {step['effort']}. When it passes, "
-          f"record it there, with the seconds it took:")
-    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py checked --tier {step['tier']} "
-          f"--effort {step['effort']} --seconds <s>)")
-    print()
+    """Print what the gate's checkout at WHERE owes: the quick check, and the tests the job touches
+    that no kept pass answers for. `jig queue` records both, and `jig mark gated` reads the records."""
+    owed, quick = gate_owed(board, where), quick_result(tree_of(git("rev-parse", "HEAD", cwd=str(where))))
+    todo = gate_commands(scratch, not (quick and quick[0]), owed.run)
+    print(f"{holds} " + ("Run these there; jig never runs them:\n" if todo else "Nothing is left to run there.\n"))
+    for cmd in todo:
+        print(f"  {cmd}")
+    if todo:
+        step = role_settings(board.data)[0]["checker"]
+        print(f"\nA checker runs them, in the gate step: tier {step['tier']}, effort {step['effort']}.")
+    for line in filter(None, [*owed_lines(owed), left_line(owed.change)]):
+        print(line)
+    print("The list holds only what the systems map and the tests' own imports show.\n")
 
 
 def closes_with(spec: str) -> list[str]:

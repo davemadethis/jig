@@ -126,8 +126,7 @@
       "page": "docs/systems.md",
       "tests": [
         "systems",
-        "frozen",
-        "tests/systems_form.py"
+        "frozen"
       ]
     },
     "pages": {
@@ -187,9 +186,7 @@
         "entries",
         "repo_waits",
         "waiting",
-        "family_items",
-        "tests/roadmap.py",
-        "tests/roadmap_form.py"
+        "family_items"
       ]
     },
     "decisions": {
@@ -219,8 +216,7 @@
         "touches_terms",
         "claims",
         "ledger_rows",
-        "entry_globs",
-        "tests/records.py"
+        "entry_globs"
       ]
     },
     "cites": {
@@ -369,7 +365,8 @@
         "cheaper_rounds",
         "check_levels",
         "report_fixes",
-        "no_check"
+        "no_check",
+        "owed"
       ]
     },
     "export": {

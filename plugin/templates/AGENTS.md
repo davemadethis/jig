@@ -21,7 +21,7 @@ Risk: R0 — personal prototype, single user, nothing shipped. Optimize for spee
 
 ## Workflow
 - Task bigger than a one-sentence diff → write `.jig/project/specs/<task>.md` first (see /jig:drafter). Plan before editing.
-- While working, run the tests your change touched, and `check` where Commands has one, and show the output; never `--full`. Don't claim done on a green build alone.
+- While working, run the tests `jig next` names, through `jig queue --part <name>… -- <command>`, and `check` where Commands has one, and show the output; never `--full`. Don't claim done on a green build alone.
 - Commit often; the git hook runs the rules. Never `--no-verify`.
 - A mergeable chunk is a handoff: checks pass → adversarial review (/jig:reviewer) → `jig reviewed` → `jig handoff --spec .jig/project/specs/<task>.md`. Review happens once per handoff, not per commit. A chunk that doesn't finish its spec hands off with `--partial`.
 - Same fix twice → write it down where the next session reads it: a section of `.jig/process/process.md`, a line on a page, or a decision record (see /jig:retro).

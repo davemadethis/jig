@@ -81,10 +81,10 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    record has blocking findings: Fix first.
 2. **The hubnode gates.** `jig gate <job>` refuses on R8 and on a missing note. Then it sets
    up a **detached scratch checkout of the commit the note names**, with trunk merged in the
-   way `jig sync` merges it, and prints the complete check to run there
-   (`jig queue --full -- ./.jig/process/scripts/check.sh --full`), the checker's tier and effort, and the `jig checked`
-   that records it. Where the checkout has no `check.sh` it says so, and asks for no check; a job that removes the one
-   trunk has is refused, and `jig mark <job> gated` refuses it too, `--batch` or not. It never runs the check: whoever runs it runs the same command. Never the
+   way `jig sync` merges it, and prints what to run there: the quick check, and the tests the job touches
+   that have no pass that counts (`rules-workflow.md`, Two levels of check), with the checker's
+   tier and effort. Where the checkout has no `check.sh` it says so, and asks for no check; a job that removes the one
+   trunk has is refused, and `jig mark <job> gated` refuses it too. It never runs them: whoever does runs the same commands. Never the
    job's live worktree, which the subnode may still be building in.
    The scratch checkout lives until the job is marked gated or merged: `jig mark <job> gated`
    and `jig merge <job>` remove it, untracked files and all, and refuse while it holds a
@@ -93,9 +93,9 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    parent when trunk was merged in). One built from an older note is stale: `jig next` says
    gate, and `jig checked` there and `jig mark <job> gated` refuse it, naming `jig gate <job>`,
    which builds it again.
-   Where the checkout has a `check.sh`, `jig mark <job> gated` refuses until `jig checked` has recorded a complete check of its commit;
-   `jig mark <job> gated --batch` leaves the check to the batch (`rules-workflow.md`, Workflow).
-   After the check lines the gate prints `Closes with the spec at merge:`, every `## Out of
+   Where the checkout has a `check.sh`, `jig mark <job> gated` refuses until the quick check has passed on its files and each of those tests has a pass; a step
+   either skipped is said, and holds nothing up. The complete check is trunk's, after the merge.
+   After those lines the gate prints `Closes with the spec at merge:`, every `## Out of
    scope` line of the job's spec: the owner's last look at what the merge deletes with the
    spec. A spec with none prints no such block.
    The hooks set that checkout up with `.jig/process/scripts/setup.sh`, when it is added and again

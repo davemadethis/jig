@@ -38,6 +38,7 @@ from jig.pages.tuneup import AGENTS_CAP, rule_lines, tuneup_advisory, tuneup_lin
 from jig.roadmap.plan import ensure_roadmap
 from jig.decisions.records import released_lines
 from jig.decisions.touches import placement_hints
+from jig.reviews.checks import one_core
 from jig.hooks.install import foreign_hooks
 from jig.hooks.text import project_prose, project_sections, root_doc_mentions, scope_ids
 
@@ -304,6 +305,7 @@ def cmd_survey(root: Path, args) -> int:
                               for l in read_text(chk, errors="replace").splitlines()))
     report["silent_skips"] = silent_skips(read_text(chk, errors="replace")) if chk.is_file() else []
     report["tests_unrun"] = tests_unrun(root, board)
+    report["one_core"] = one_core()
     # A repo with nothing to check has no check.sh. The spec template and the ledgers are made on first use, so their absence is no gap.
     for name in ("AGENTS.md", "CLAUDE.md", PRODUCT_DIR, PROJECT_DIR, PROCESS_DIR, f"{DIR}/process/scripts/setup.sh",
                  f"{DIR}/jig.py", RULES_DIR, CONFIG, SYSTEMS, JOBS):
@@ -425,6 +427,9 @@ def cmd_survey(root: Path, args) -> int:
             print(f"  {e['path']:<40} {e['lines']} lines")
     if report["tests_unrun"]:
         print("\n" + report["tests_unrun"])
+    if report["one_core"]:
+        print("\njig saw about one core in use in the last two complete checks: if the test runner can run "
+              "side by side, pass it `$JIG_QUEUE_WIDTH`")
     if report["silent_skips"]:
         print(f"\nLines of {CHECK} that go on when a tool isn't installed, so the check passes without its step: "
               f"name the tool with `need` ({CHECK_TEMPLATE}), or `need --optional` with the reason it may be skipped:")

@@ -26,7 +26,7 @@ The rulebook is the files in `.jig/process/rules/`, one ruleset each; this is `r
   work removes it**, so a step can't end with its worktree left behind: a job's by `jig open`
   and `jig merge`; a gate's (`gate-<job>`) by `jig gate` and `jig mark gated`; a review's
   (`review-<job>`) by `jig checkout review <job> [--at <commit>]` and `jig reviewed` there; a check's
-  (`check-<name>`) by `jig checkout check [<name>] [--at <ref>]` and `jig checked` there; a publish's (`publisher-<tag>`) by `jig
+  (`check-<name>`) by `jig checkout check [<name>] [--at <ref>]` and `jig checked` there, once the check passed; a publish's (`publisher-<tag>`) by `jig
   checkout publish <tag>` and `jig export --check <public> <tag>` passing. Each but a job's is detached,
   under `.git/jig/worktrees/`. Every removal goes through one check: it refuses a checkout with a
   branch checked out, a merge in progress, a tracked change or an untracked file that isn't
@@ -98,8 +98,8 @@ it and no handoff note's `Spec:` line names it, by its path or its file name alo
 deleted. A note whose `Id:` lines name only other items is an earlier spec's of the same name and
 doesn't count. A spec never waits when it carries `Bug-for: <job>` on a line of its own, outside fenced
 code: a bug spec is built in the job it names and reaches trunk only when that job merges. Two waiting specs whose Touches meet open as two jobs, each with
-the shared files in its `shares`, and `jig sync` settles them; the batched complete check keeps
-their test runs few. Specs merge only by what they build: when two change the same thing,
+the shared files in its `shares`, and `jig sync` settles them; each gate runs only what its job
+touches. Specs merge only by what they build: when two change the same thing,
 several reports are one problem, or two conflict and one must win, the drafter's Merge writes
 one spec carrying every input's `Source:` lines, and the hubnode commits it with the inputs
 deleted.

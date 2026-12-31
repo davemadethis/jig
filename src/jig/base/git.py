@@ -4,8 +4,10 @@ from __future__ import annotations
 import functools
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -438,3 +440,25 @@ def cat_files(specs: list[str]) -> dict[str, str]:
         n = int(head[2])
         out[spec], at = data[at:at + n].decode(errors="replace"), at + n + 1
     return out
+
+
+def worktree_tree(root: Path) -> str:
+    """The git tree of what a commit of everything in ROOT would hold, untracked files included, or
+    "" where git can't say. Through a temporary index, so the real one and anything staged is left
+    alone. The stop hook (plugin/scripts/check.sh) reads it the same way."""
+    # A submodule enters the tree as its HEAD alone, so edits inside one would read as no change.
+    status = git("status", "--porcelain=v2", "--ignore-submodules=none", cwd=str(root))
+    if any(re.match(r"[12] .. S(.M.|..U)", l) for l in status.splitlines()):
+        return ""
+    with tempfile.TemporaryDirectory(prefix="jig-index-") as tmp:
+        index = Path(tmp) / "index"
+        # Seeded from the real index, so unchanged files are not hashed again.
+        real = Path(git("rev-parse", "--path-format=absolute", "--git-path", "index", cwd=str(root)))
+        if real.is_file():
+            shutil.copyfile(real, index)
+        env = {**(cwd_env(root) or os.environ), "GIT_INDEX_FILE": str(index)}
+        for cmd in (["add", "-A"], ["write-tree"]):
+            p = subprocess.run(["git", *cmd], cwd=str(root), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if p.returncode:
+                return ""
+        return p.stdout.strip()
