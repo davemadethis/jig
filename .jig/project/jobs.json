@@ -114,7 +114,8 @@
       ".jig/project/specs/layers-and-layer-lint.md",
       ".jig/project/specs/code-and-test-holders.md",
       ".jig/project/specs/tests-by-module.md",
-      ".jig/project/specs/handoff-review-flow.md"
+      ".jig/project/specs/handoff-review-flow.md",
+      ".jig/project/specs/flake-and-hermetic-guard.md"
     ],
     "reserved": {},
     "draft": true
