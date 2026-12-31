@@ -37,7 +37,7 @@ Catch high-frequency test flakes and repo-pollution bugs mechanically by adding 
 
 ## Done when
 
-- [ ] A run through `jig queue --part`, `jig queue --full` or `jig check` gets its own `TMPDIR` via `mkdtemp`, and fails when it leaves newly modified or untracked files in the worktree, listing the leaked paths. The tests that passed stay passed, so nothing runs again for a leak alone: it stays on the record, and the gate or the trunk check refused, until a commit since changes something or the owner accepts it. A release's own full run refuses it again if it is still there (smoke, one case each).
+- [ ] A run through `jig queue --part`, `jig queue --full` or `jig check` gets its own `TMPDIR` via `mkdtemp`, and fails when it leaves newly modified or untracked files in the worktree, listing the leaked paths. The tests that passed stay passed, except those the leaked file touches (`check-records`), so nothing runs again for a leak alone: it stays on the record, and the gate or the trunk check refused, until a commit since changes something or the owner accepts it. A release's own full run refuses it again if it is still there (smoke, one case each).
 - [ ] (`Interpreted:`) Gate/hook check subprocesses capture stdout/stderr via temp files and clean up timed-out child trees via `start_new_session` + `killpg` (or Windows equivalent) with zero orphaned processes.
 - [ ] (`Interpreted:`) `jig lint` flags unwaived `sleep` / `pgrep -f` in test files and silent test-retry configs (`retries:`, `--reruns`) in test runner configs/scripts, while passing when waived with `jig <ID>: <reason>`.
 - [ ] `plugin/templates/jig/process/rules/rules-tests.md` records both rules at Tier 2 with `jig queue` / `jig lint` as holder.
