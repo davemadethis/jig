@@ -15,10 +15,10 @@ from jig.base.paths import CITES, CONFIG, IDEAS
 from jig.base.git import die, git, main_root, repo_root
 from jig.board.board import Board, KIND_NAMES, STATES, VISIBILITIES
 from jig.board.map import SYSTEMS
-from jig.registry.names import name_in, repo_token, token_key
+from jig.registry.names import repo_token, token_key
 from jig.registry.registry import (
-    board_follows, checkout_of, declared, host_path, is_checkout, load_repos, path_map, print_path_map, refuse_own_names,
-    refuse_taken, repo_names, repo_path, repos_alias, repos_file, repos_which,
+    board_follows, checkout_of, declared, host_path, is_checkout, load_repos, path_map, print_path_map,
+    refuse_own_names, refuse_taken, repo_matches, repo_names, repo_path, repos_alias, repos_file, repos_which,
     save_repos, shown_path, stored_path, unknown_repo, warn_near_duplicates)
 from jig.family.family import (
     family_heads, family_line, family_record, kind_of, links_of, listed_config)
@@ -181,15 +181,16 @@ def cmd_repos(root: Path, args) -> int:
         repos[new] = repos.pop(old)
         save_repos(repos)
         print(f"{old} is now {new} → {repos[new]['path']}")
-        board_follows(repos, new)
+        board_follows(repos, new, old)
         warn_near_duplicates(repos, new)
         return 0
     if args.action == "remove":
         if not args.kind:
             die("usage: jig repos remove <name>", 2)
-        name = next((n for n, e in repos.items() if name_in(args.kind, {n} | repo_names(e))), None)
-        if name is None:
+        found = repo_matches(args.kind)
+        if len(found) != 1:
             die(unknown_repo(args.kind), 2)
+        name = found[0]
         e = repos.pop(name)
         save_repos(repos)
         print(f"removed {name} ({e['path']})")

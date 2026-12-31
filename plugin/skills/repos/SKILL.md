@@ -25,7 +25,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" repos <args>
 - **The board follows the list.** When `add` or `rename` leaves an entry's name different from
   its checkout's board `name`, jig writes the new name into `.jig/process/config.json` there
   and stages it, if that checkout is on its trunk: tell the owner to commit it on trunk. The old
-  name becomes an alias, unless it differs only in case, so text that cites it, a family member's
+  name becomes an alias, so text that cites it, a family member's
   config `head` included, keeps finding
   the repo. Off trunk, jig writes nothing and says to run the same command again
   on trunk.
@@ -33,10 +33,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" repos <args>
   changes. Use it for a stale entry, such as a moved folder's, that blocks a re-add.
 
 - **`alias <repo> <alias>`**: a shorthand for an entry, kept beside its name (a rename
-  replaces the name). `--remove` drops one. An alias equal to any other entry's name or alias is
+  replaces the name). `--remove` drops one. An alias equal to any other entry's name or alias, in any case, is
   refused. A typed repo name, anywhere jig takes one (a staged target, `/jig:relay`, an inbox
-  message's `to`), matches a name or alias with case ignored; one that matches only once its
-  punctuation is dropped is refused, naming the near one.
+  message's `to`), is a listed name, else an alias, spelled exactly. Any other is refused, listing the names.
 
 The list, `add`, `rename` and `alias` warn when two names are equal once case and punctuation are dropped
 (`NorthStar`, `north-star`), printing both paths. Show the warning: ask whether both are meant,

@@ -126,13 +126,10 @@ class Board:
 
     @staticmethod
     def trunk_name(root: Path) -> str:
-        p = (root / CONFIG)
-        if p.exists():
-            try:
-                return json.loads(read_text(p)).get("trunk", "main")
-            except Exception:
-                pass
-        return "main"
+        """The trunk the config of the repo checked out at ROOT names, whichever flavor's it is; the
+        first in FLAVORS where the checkout holds two."""
+        found = (root / f".{f}" / "process" / "config.json" for f in FLAVORS)
+        return next((config_of(read_text(p, errors="replace")).get("trunk", "main") for p in found if p.is_file()), "main")
 
     def save(self) -> None:
         """Only the jobs: nothing the hubnode does day to day changes the config."""
@@ -192,6 +189,19 @@ def config_of(raw: str) -> dict:
     except ValueError:
         return {}
     return conf if isinstance(conf, dict) else {}
+
+
+FLAVORS = ("jig", "cjig", "fjig")
+
+
+def dotfolder(loc: Path) -> tuple[str, str]:
+    """The dotfolder of the repo checked out at LOC, whichever flavor's: the one that holds
+    process/config.json. ("", "") when none does, and ("", why) when more than one does."""
+    found = [f".{f}" for f in FLAVORS if (loc / f".{f}" / "process" / "config.json").is_file()]
+    if len(found) > 1:
+        return "", (f"{' and '.join(found)} each hold process/config.json, and a repo runs one flavor: "
+                    "remove the folder of each it doesn't run")
+    return (found[0] if found else ""), ""
 
 
 def config_at(rev: str, cwd: "str | Path | None" = None) -> dict:

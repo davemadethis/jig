@@ -26,6 +26,8 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Changed
 
+- **Breaking:** a repo is found by its listed name, else by an alias, spelled exactly. Another case, other punctuation, or the name a repo's own config gives it finds nothing, and the refusal lists the names. Give a repo that other name as an alias (`jig repos alias <repo> <alias>`), which may now differ from its listed name only in case.
+- A repo that runs `cjig` or `fjig` counts in its family, so the commit hook and the push let its family's repos name it. The family lines of `jig repos` and `jig status` list it. A head on another flavor gives its family a name, makes its members paras when it is docs-only, and is the one a member's `data.schema` is compared with. A cited repo of another flavor is read on the trunk its config names.
 - `jig.py` is built from modules, a folder for each system, and calls between systems run one way. What ships is the same single file, with the same behaviour; only the order of its functions changed.
 - The database and ESP-IDF skills ship in the plugin, as `/jig:database` and `/jig:esp-idf`, and no command copies one into a repo. A repo keeps a copy in `.claude/skills/<name>/` only to customize it: sessions read that copy, and `/jig:update` shows how it differs from jig's and asks you what to take. It lists an identical copy as one you can delete.
 - The worker answers each Done when item, with the command and what it printed, before it starts any review, and builds what isn't met first. Its report to the reviewer gives the checks by item, and the reviewer holds an item the report doesn't show as not done. Instructions someone follows, a page's steps or a skill, are proved by following them in a throwaway copy.

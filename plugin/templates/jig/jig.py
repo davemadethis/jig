@@ -1239,13 +1239,10 @@ class Board:
 
     @staticmethod
     def trunk_name(root: Path) -> str:
-        p = (root / CONFIG)
-        if p.exists():
-            try:
-                return json.loads(read_text(p)).get("trunk", "main")
-            except Exception:
-                pass
-        return "main"
+        """The trunk the config of the repo checked out at ROOT names, whichever flavor's it is; the
+        first in FLAVORS where the checkout holds two."""
+        found = (root / f".{f}" / "process" / "config.json" for f in FLAVORS)
+        return next((config_of(read_text(p, errors="replace")).get("trunk", "main") for p in found if p.is_file()), "main")
 
     def save(self) -> None:
         """Only the jobs: nothing the hubnode does day to day changes the config."""
@@ -1305,6 +1302,19 @@ def config_of(raw: str) -> dict:
     except ValueError:
         return {}
     return conf if isinstance(conf, dict) else {}
+
+
+FLAVORS = ("jig", "cjig", "fjig")
+
+
+def dotfolder(loc: Path) -> tuple[str, str]:
+    """The dotfolder of the repo checked out at LOC, whichever flavor's: the one that holds
+    process/config.json. ("", "") when none does, and ("", why) when more than one does."""
+    found = [f".{f}" for f in FLAVORS if (loc / f".{f}" / "process" / "config.json").is_file()]
+    if len(found) > 1:
+        return "", (f"{' and '.join(found)} each hold process/config.json, and a repo runs one flavor: "
+                    "remove the folder of each it doesn't run")
+    return (found[0] if found else ""), ""
 
 
 def config_at(rev: str, cwd: "str | Path | None" = None) -> dict:
@@ -1757,33 +1767,13 @@ def name_key(n: str) -> str:
     return re.sub(r"[\W_]", "", n.casefold())
 
 
-def near_miss(name: str) -> str | None:
-    """The listed name or alias a typed name only matches once punctuation is dropped: never
-    taken for it, since two near-identical names have sent work to the wrong repo, but named
-    in the refusal."""
-    if not name or repo_matches(name):
-        return None
-    for n, e in sorted(load_repos().items()):
-        for label in sorted({n} | repo_names(e)):
-            if name_key(label) == name_key(name):
-                return label
-    return None
-
-
 def unknown_repo(name: str) -> str:
+    """Why a typed name finds no one repo: the entries that share the alias, or every listed name."""
     many = repo_matches(name) if name else []
     if len(many) > 1:
-        repos = load_repos()
-        # A checkout's own name is committed in it: renaming the entry can't change that.
-        own = [n for n in many if name_in(name, repo_identity(checkout_of(repos[n])))]
-        configs = ", ".join(f"{repos[n]['path']}/{CONFIG}" for n in own)
-        fix = (f"change `name` in one checkout's config ({configs}), or remove one entry "
-               f"(`jig repos remove <entry>`)" if own else
-               "rename one entry (`jig repos rename`) or drop its alias (`jig repos alias --remove`)")
-        return f"{name!r} names more than one repo ({', '.join(many)}): {fix}"
-    near = near_miss(name)
-    return (f"{name!r} isn't in {repos_file().as_posix()}" + (f": did you mean {near}? A name that matches "
-            "only without its punctuation is refused" if near else " (`jig repos` lists them)"))
+        return (f"{name!r} is an alias of more than one repo ({', '.join(many)}): drop it from all but one "
+                "(`jig repos alias --remove`)")
+    return f"{name!r} isn't in {repos_file().as_posix()}, which lists {', '.join(sorted(load_repos())) or 'no repo'}"
 
 
 def save_repos(repos: dict) -> None:
@@ -1792,26 +1782,10 @@ def save_repos(repos: dict) -> None:
 
 
 def repo_identity(path: Path) -> set[str]:
-    """The names a checkout answers to by itself: its board's name."""
-    names = set()
-    f = path / CONFIG
-    try:
-        return {json.loads(read_text(f)).get("name", "")} - {""} if f.exists() else set()
-    except ValueError:
-        return set()
-
-
-FLAVORS = ("jig", "cjig", "fjig")
-
-
-def dotfolder(loc: Path) -> tuple[str, str]:
-    """The dotfolder of the repo checked out at LOC, whichever flavor's: the one that holds
-    process/config.json. ("", "") when none does, and ("", why) when more than one does."""
-    found = [f".{f}" for f in FLAVORS if (loc / f".{f}" / "process" / "config.json").is_file()]
-    if len(found) > 1:
-        return "", (f"{' and '.join(found)} each hold process/config.json, and a repo runs one flavor: "
-                    "remove the folder of each it doesn't run")
-    return (found[0] if found else ""), ""
+    """The names a checkout gives itself, in whichever flavor's config it holds: both where it holds two."""
+    found = (path / f".{f}" / "process" / "config.json" for f in FLAVORS)
+    names = (config_of(read_text(f, errors="replace")).get("name") for f in found if f.is_file())
+    return {n for n in names if isinstance(n, str) and n}
 
 
 def declared(loc: Path) -> tuple[dict, list[str]]:
@@ -1832,25 +1806,21 @@ def repo_entry(name: str) -> dict | None:
 
 
 def repo_path(name: str) -> Path | None:
-    """Where this host keeps a repo, by the name you gave it or the name it gives itself, so an alias
-    never breaks a lookup that uses the real one (a pararepo naming its metarepo)."""
+    """Where this host keeps the repo a typed name finds, or None."""
     e = repo_entry(name)
     return checkout_of(e) if e else None
 
 
 def repo_matches(name: str) -> list[str]:
-    """The entries a typed name finds: by its listed name, an alias, or the name the checkout
-    gives itself. One rule for every place a repo is typed (a staged target, an inbox
-    message's `to`, a designer). A human types it, so case is ignored throughout: `App` finds
-    `app`, and a `Frontend` one entry calls itself and a `frontend` another lists are one name.
-    More than one entry is no answer: the lookup never picks by order or by case. A token
-    finds the repo it is made from."""
-    repos = load_repos()
-    if REPO_TOKEN.fullmatch((name or "").strip()):
+    """The entries a typed name finds: the one listed under exactly that name, else each with exactly
+    that alias (docs/interoperability.md, Registry). One rule for every place a repo is typed (a staged
+    target, an inbox message's `to`, a designer). More than one entry is no answer: the lookup never
+    picks by order. A token finds the repo it is made from."""
+    repos, name = load_repos(), name or ""
+    if REPO_TOKEN.fullmatch(name.strip()):
         found = token_names().get(name.strip())
         return [found] if found else []
-    return [n for n, e in repos.items()
-            if name_in(name, {n} | repo_names(e) | repo_identity(checkout_of(e)))]
+    return [name] if name in repos else [n for n, e in repos.items() if name in repo_names(e)]
 
 
 def labels(repos: dict) -> list[tuple[str, str]]:
@@ -1876,13 +1846,22 @@ def warn_near_duplicates(repos: dict, only: str | None = None) -> None:
               f"  rename one (`jig repos rename {shell_word(owner[b])} <new>`) if both are meant")
 
 
-def board_follows(repos: dict, name: str) -> None:
+def board_follows(repos: dict, name: str, was: str = "") -> None:
     """A repo's listed name is its name, so the name it gives itself follows: the board's `name`.
     It is edited on trunk only and its commit is the owner's, so this writes and stages it on
     trunk and leaves it alone elsewhere. A name given up becomes an alias, so text that still
-    cites it (a pararepo's config `head`, a staged target) keeps finding the repo; one that differs only in case needs none, since every
-    lookup ignores case."""
+    cites it (a pararepo's config `head`, a staged target) keeps finding the repo. Another flavor's
+    config is that flavor's to edit, so there the name it gives itself and the one it was listed by
+    (WAS) only become aliases."""
     path = checkout_of(repos[name])
+    if not (path / CONFIG).exists() and (own := repo_identity(path)):
+        new = own - repo_names(repos[name]) - {name}
+        if aliases := (repo_names(repos[name]) | own | {was}) - {"", name}:
+            repos[name]["aliases"] = sorted(aliases)
+            save_repos(repos)
+        if new:
+            print(f"{path}'s own config still says {', '.join(sorted(new))}, now an alias: change `name` there")
+        return
     if not (path / CONFIG).exists() or not git("rev-parse", "--git-dir", cwd=str(path)):
         return
     data = {}
@@ -1913,35 +1892,29 @@ def board_follows(repos: dict, name: str) -> None:
         git("add", "--", rel, check=True, cwd=str(path))
         print(f"{path / rel}: name {old[rel] or '(none)'} → {name}. Staged, nothing committed: "
               f"commit it on {trunk}.")
-    aliases = {a for a in repo_names(repos[name]) | set(old.values())
-               if a and a.casefold() != name.casefold()}
+    aliases = (repo_names(repos[name]) | set(old.values())) - {"", name}
     if aliases != repo_names(repos[name]):
         repos[name]["aliases"] = sorted(aliases)
         save_repos(repos)
 
 
 def refuse_taken(repos: dict, label: str, mine: str) -> None:
-    """One name names one repo: a name or alias any entry but `mine` answers to, case ignored,
-    is refused, or a lookup of it would find two."""
+    """One name names one repo: a name or alias any entry but `mine` answers to is refused, in any
+    case, since a token is made from the name with its case dropped and would find two."""
     for lb, n in labels(repos):
         if n != mine and lb.casefold() == label.casefold():
             die(f"{label} already names {n}" + (f" (its alias {lb})" if lb != n else "")
                 + f", {repos[n]['path']}", 2)
-    # A checkout answers to its own board or metarepo name too, so a label equal to one would
-    # route there as well.
-    for n, e in repos.items():
-        if n != mine and name_in(label, repo_identity(checkout_of(e))):
-            die(f"{label} is the name {n}'s checkout gives itself, {e['path']}", 2)
 
 
 def refuse_own_names(repos: dict, path: Path, mine: str) -> None:
-    """The names a checkout gives itself are committed in it, so no listed name, alias or
-    other checkout's own name may equal one: a lookup would then find two repos."""
+    """The name a checkout gives itself becomes its alias (board_follows), so one another entry
+    answers to is refused: a moved checkout's stale entry, say."""
     for own in sorted(repo_identity(path)):
-        for n, e in repos.items():
-            if n != mine and name_in(own, {n} | repo_names(e) | repo_identity(checkout_of(e))):
-                die(f"{path} calls itself {own}, which already names {n}, {e['path']}: change "
-                    f"`name` in one checkout's {CONFIG}, or `jig repos remove {shell_word(n)}`", 2)
+        for lb, n in labels(repos):
+            if n != mine and lb.casefold() == own.casefold():
+                die(f"{path} calls itself {own}, which already names {n}, {repos[n]['path']}: change "
+                    f"`name` in one checkout's config, or `jig repos remove {shell_word(n)}`", 2)
 
 
 def repos_which(name: str | None) -> int:
@@ -1963,9 +1936,10 @@ def repos_alias(repos: dict, args) -> int:
     target, alias = args.kind, args.path
     if not target or not alias:
         die("usage: jig repos alias <repo> <alias> [--remove]", 2)
-    name = next((n for n, e in repos.items() if name_in(target, {n} | repo_names(e))), None)
-    if name is None:
-        die(f"no repo named {unknown_repo(target)}", 2)
+    found = repo_matches(target)
+    if len(found) != 1:
+        die(unknown_repo(target), 2)
+    name = found[0]
     have = sorted(repo_names(repos[name]))
     if args.remove:
         if alias not in have:
@@ -1974,8 +1948,7 @@ def repos_alias(repos: dict, args) -> int:
         print(f"{name}: alias {alias} removed")
     else:
         refuse_taken(repos, alias, name)
-        refuse_own_names(repos, checkout_of(repos[name]), name)
-        if alias.casefold() in {lb.casefold() for lb in {name} | repo_names(repos[name])}:
+        if alias in {name, *have}:
             die(f"{alias} already names {name}", 2)
         have.append(alias)
         print(f"{name}: alias {alias}")
@@ -1999,15 +1972,15 @@ def family_loc(name: str) -> Path | None:
 
 @functools.cache
 def repo_trunk(loc: Path) -> str:
-    """Any registered repo's trunk as its checkout at LOC knows it. The branch is the one its jig
-    config names, else its origin's default branch, else a local `main`, else `master`, and only
+    """Any registered repo's trunk as its checkout at LOC knows it. The branch is the one its
+    config names, whichever flavor's, else its origin's default branch, else a local `main`, else `master`, and only
     when it has neither, the branch it has checked out: a feature branch checked out there is
     never read as its trunk. It is read at the origin's copy when the checkout has no local one,
     or when its local one is behind the origin's, which the last fetch brought."""
     def has(ref: str) -> bool:
         return bool(git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}", cwd=str(loc)))
     origin = git("symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD", cwd=str(loc))
-    t = (Board.trunk_name(loc) if (loc / CONFIG).is_file()
+    t = (Board.trunk_name(loc) if any(dotfolder(loc))
          else origin.removeprefix("origin/") if origin
          else next((b for b in ("main", "master") if has(f"refs/heads/{b}")), None)
          or git("symbolic-ref", "--short", "-q", "HEAD", cwd=str(loc)) or "main")
@@ -2019,10 +1992,41 @@ def repo_trunk(loc: Path) -> str:
 
 
 @functools.cache
+def trunk_configs(loc: Path) -> list[dict]:
+    """Every config the trunk of the repo checked out at LOC may hold. A checkout can be on a branch
+    with another flavor's config, which names another trunk, so what it has out only adds a place to
+    look: jig's own config is always read where the checkout's `.jig` says, else on `main`. A config
+    missed here is a family name the privacy search lets through."""
+    paths = {f: f".{f}/process/config.json" for f in FLAVORS}
+    here = {f: config_of(read_text(loc / p, errors="replace")).get("trunk", "main")
+            for f, p in paths.items() if (loc / p).is_file()}
+    found: list[tuple[str, str]] = []
+    def read(rev: str, flavors: list) -> None:
+        texts = texts_at(rev, [paths[f] for f in flavors], loc)
+        found.extend((f, t) for f in flavors if (t := texts[paths[f]]) and (f, t) not in found)
+    for rev in dict.fromkeys(here.values()):
+        read(rev, [f for f in FLAVORS if here.get(f, rev) == rev])
+    if "jig" not in here:
+        # A flavor found on the trunk it names may have an old copy on main.
+        read("main", [f for f in FLAVORS if f == "jig" or f not in {g for g, _ in found}])
+    if not found:
+        read(repo_trunk(loc), list(FLAVORS))
+    return [config_of(t) for _, t in found]
+
+
+def trunk_config(loc: Path) -> dict:
+    """What the repo checked out at LOC says of itself on its trunk, whichever flavor it runs; {} for
+    one with no config there, or with more than one, which is then in no family. Beside a `.jig` in the
+    checkout, another flavor's config never speaks for the repo, even where jig's own can't be read."""
+    found = trunk_configs(loc)
+    return found[0] if len(found) == 1 and (not (loc / CONFIG).is_file() or trunk_show(loc, CONFIG)) else {}
+
+
+@functools.cache
 def listed_config(name: str) -> dict | None:
     """The trunk config of the repo a family key names, None when it isn't on this machine."""
     loc = family_loc(name)
-    return None if loc is None else config_of(trunk_show(loc, CONFIG) or "")
+    return None if loc is None else trunk_config(loc)
 
 
 def kind_of(conf: dict) -> str:
@@ -2165,7 +2169,7 @@ def head_key(conf: dict, own: str) -> str:
     """What names a repo's family on this machine: its head's `jig repos` name, or the name its
     config gives a head not listed here; its OWN where it has no head."""
     head = links_of(conf).head
-    return own if not head else entry_of(head) or head.casefold()
+    return own if not head else entry_of(head) or head
 
 
 @functools.cache
@@ -2180,7 +2184,7 @@ def family_record(loc: Path | None = None, conf: dict | None = None) -> FamilyRe
     machine whose config names it. Every question about other repos filters it. CONF, where given,
     is this repo's config in place of its trunk's: a commit's, or one not yet committed."""
     loc = loc or main_root()
-    conf = config_of(trunk_show(loc, CONFIG) or "") if conf is None else conf
+    conf = trunk_config(loc) if conf is None else conf
     me = my_entry(loc) or conf.get("name") or loc.name
     links, key = links_of(conf), head_key(conf, me)
     others = [n for n, k in family_heads().items() if k == key and n not in (key, me)]
@@ -2211,9 +2215,10 @@ def load_meta(trunk: str, cwd: "str | Path | None" = None) -> dict | None:
     return meta_of(config_at(trunk, cwd))
 
 
-def family_names_here() -> dict[str, str]:
-    """{`jig repos` name of a family's head: the family's name}, as each head's trunk config says."""
-    return {n: f for n in load_repos() if (f := links_of(listed_config(n) or {}).family)}
+def family_names_here() -> set[str]:
+    """The name of every family a listed repo's trunk names, each config's where it holds two: a
+    name this leaves out is one the privacy search lets through."""
+    return {f for n in load_repos() if (loc := family_loc(n)) for c in trunk_configs(loc) if (f := links_of(c).family)}
 
 
 def same_family(a: str | None, b: str | None) -> bool:
@@ -2266,7 +2271,7 @@ def with_names(text: str) -> str:
     if not key or not REPO_TOKEN.search(text):
         return text
     names = token_names()
-    names.update({repo_token(f, key): f"family {f}" for f in family_names_here().values()})
+    names.update({repo_token(f, key): f"family {f}" for f in family_names_here()})
     return REPO_TOKEN.sub(lambda m: f"{m.group()} ({names[m.group()]})" if m.group() in names else m.group(), text)
 
 
@@ -2361,11 +2366,14 @@ def names_this_repo(name: str | None, root: Path) -> bool:
 
 def addressed_here(to: str, root: Path) -> bool:
     """A typed repo name (a message's `to`, a staged file's `target`) finds this repo by the
-    lookup `which`, `inbox check` and `staging check` use; a repo missing from the list
-    answers to its own names and `this`. A name more than one entry answers to finds none."""
+    lookup `which`, `inbox check` and `staging check` use, or is `this`; a repo missing from the
+    list answers to its own names. A name more than one entry answers to finds none."""
+    here = main_root().resolve()
     found = repo_matches(to) if to else []
     if found:
-        return len(found) == 1 and checkout_of(load_repos()[found[0]]).resolve() == main_root().resolve()
+        return len(found) == 1 and checkout_of(load_repos()[found[0]]).resolve() == here
+    if any(checkout_of(e).resolve() == here for e in load_repos().values()):
+        return to == "this"
     return names_this_repo(to, root)
 
 
@@ -10279,7 +10287,7 @@ def peer_logs(root: Path, trunk: str) -> tuple[list[tuple[str, str, str]], list[
         if loc and (text := entries_at(meta_trunk(loc), loc)):
             logs.append((META_KEY, f"{para['metarepo']}/{DECISIONS}", text))
         else:
-            unread.append(f"{para['metarepo']}, which " + ("has no log on its trunk" if loc else "can't be reached here (`jig repos`)"))
+            unread.append(f"{para['metarepo']}, which " + ("has no log in .jig on its trunk" if loc else "can't be reached here (`jig repos`)"))
     rec = family_record(main_root(), config_at(trunk)) if meta else FamilyRecord("")
     for p in rec.members:
         loc = rec.repos[p]
@@ -12401,13 +12409,15 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
     conf = config_of(trunk_show(me, CONFIG) or "") if conf is None else conf
     mine_entry = my_entry(me)
     head = head_key(conf, mine_entry or "")
-    my_family = (links_of(conf).family or fam.get(head, "")).casefold()
+    my_family = (links_of(conf).family or links_of(listed_config(head) or {}).family or "").casefold()
     # The publics it exports to are in no family, but anyone may read them, so their names give nothing away.
     publics = {entry_of(e.target) for e in export_targets(trunk_show(me, EXPORT) or "") if e.visibility == "public"}
-    mine, others = {me.name} | repo_identity(me), []
+    # Only jig's own config adds a name that passes: another flavor's folder in a checkout may name any repo.
+    own = lambda loc: {x for x in [config_here(loc).get("name")] if isinstance(x, str) and x}
+    mine, others = {me.name} | own(me), []
     for n, e in repos.items():
         if head in (n, family_heads()[n]) or n in publics:
-            mine |= entry_labels(n, e)
+            mine |= {n, Path(e["path"]).name} | repo_names(e) | own(checkout_of(e))
         else:
             others.append((n, e))
     allowed = mine | {TOOL_NAME} | ({my_family} if my_family else set())
@@ -12435,10 +12445,11 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
         # A path into its folder keeps the path inside it: repo-3f9a2c1b/docs/x.md.
         for at in sorted({Path(e["path"]).as_posix(), checkout_of(e).as_posix()}):
             out.append(("path", into, re.compile(re.escape(at) + rf"(?P<rest>/{rest})?(?![\w-])")))
-        for lb in sorted(entry_labels(n, e), key=len, reverse=True):
+        said = {c.get("name") for c in (trunk_configs(checkout_of(e)) if checkout_of(e).is_dir() else [])}
+        for lb in sorted(entry_labels(n, e) | {x for x in said if isinstance(x, str) and x}, key=len, reverse=True):
             if not name_in(lb, allowed) and re.search(r"\w", lb):
                 out.append(("repo", tok, re.compile(whole(lb), re.I)))
-    for f in sorted({f for f in fam.values() if f and f.casefold() != my_family}, key=len, reverse=True):
+    for f in sorted({f for f in fam if f.casefold() != my_family}, key=len, reverse=True):
         if not name_in(f, allowed) and re.search(r"\w", f):
             out.append(("family", repo_token(f, key) or "its token", re.compile(whole(f), re.I)))
     ok = sorted((a for a in allowed if re.search(r"\w", a)), key=len, reverse=True)
@@ -13640,7 +13651,7 @@ def designer_label(repo: str, product: str | None) -> str:
 
 
 def product_match(entry: dict, product: str) -> str | None:
-    """The product designer a typed name finds on an entry, by the repo name rule: case ignored,
+    """The product designer a typed name finds on an entry: case is ignored,
     and a name that matches only without its punctuation refused, naming the near one."""
     pd = entry.get("product_designers")
     names = sorted(pd) if isinstance(pd, dict) else []
@@ -21303,15 +21314,16 @@ def cmd_repos(root: Path, args) -> int:
         repos[new] = repos.pop(old)
         save_repos(repos)
         print(f"{old} is now {new} → {repos[new]['path']}")
-        board_follows(repos, new)
+        board_follows(repos, new, old)
         warn_near_duplicates(repos, new)
         return 0
     if args.action == "remove":
         if not args.kind:
             die("usage: jig repos remove <name>", 2)
-        name = next((n for n, e in repos.items() if name_in(args.kind, {n} | repo_names(e))), None)
-        if name is None:
+        found = repo_matches(args.kind)
+        if len(found) != 1:
             die(unknown_repo(args.kind), 2)
+        name = found[0]
         e = repos.pop(name)
         save_repos(repos)
         print(f"removed {name} ({e['path']})")

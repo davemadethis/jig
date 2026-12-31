@@ -22,11 +22,11 @@ from jig.base.paths import CONFIG, DIR, EXPORT, RULES_DIR
 from jig.base.git import (
     as_text, die, diff_path, git, git_bytes, git_common, in_index, main_root, read_raw)
 from jig.base.files import python, read_json, read_text, write_text
-from jig.board.board import Board, config_of, trunk_show
+from jig.board.board import Board, config_here, config_of, trunk_show
 from jig.registry.names import TOOL_NAME, name_in, repo_token, token_key, token_key_file
-from jig.registry.registry import checkout_of, load_repos, repo_identity, repos_file
+from jig.registry.registry import checkout_of, load_repos, repo_names, repos_file
 from jig.family.family import (
-    export_targets, family_heads, family_names_here, head_key, links_of)
+    export_targets, family_heads, family_names_here, head_key, links_of, listed_config, trunk_configs)
 from jig.family.names import entry_labels, entry_of, https_form, my_entry
 
 # What is pushed can't be taken back. Before a push, jig searches the commits the remote doesn't
@@ -83,13 +83,15 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
     conf = config_of(trunk_show(me, CONFIG) or "") if conf is None else conf
     mine_entry = my_entry(me)
     head = head_key(conf, mine_entry or "")
-    my_family = (links_of(conf).family or fam.get(head, "")).casefold()
+    my_family = (links_of(conf).family or links_of(listed_config(head) or {}).family or "").casefold()
     # The publics it exports to are in no family, but anyone may read them, so their names give nothing away.
     publics = {entry_of(e.target) for e in export_targets(trunk_show(me, EXPORT) or "") if e.visibility == "public"}
-    mine, others = {me.name} | repo_identity(me), []
+    # Only jig's own config adds a name that passes: another flavor's folder in a checkout may name any repo.
+    own = lambda loc: {x for x in [config_here(loc).get("name")] if isinstance(x, str) and x}
+    mine, others = {me.name} | own(me), []
     for n, e in repos.items():
         if head in (n, family_heads()[n]) or n in publics:
-            mine |= entry_labels(n, e)
+            mine |= {n, Path(e["path"]).name} | repo_names(e) | own(checkout_of(e))
         else:
             others.append((n, e))
     allowed = mine | {TOOL_NAME} | ({my_family} if my_family else set())
@@ -117,10 +119,11 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
         # A path into its folder keeps the path inside it: repo-3f9a2c1b/docs/x.md.
         for at in sorted({Path(e["path"]).as_posix(), checkout_of(e).as_posix()}):
             out.append(("path", into, re.compile(re.escape(at) + rf"(?P<rest>/{rest})?(?![\w-])")))
-        for lb in sorted(entry_labels(n, e), key=len, reverse=True):
+        said = {c.get("name") for c in (trunk_configs(checkout_of(e)) if checkout_of(e).is_dir() else [])}
+        for lb in sorted(entry_labels(n, e) | {x for x in said if isinstance(x, str) and x}, key=len, reverse=True):
             if not name_in(lb, allowed) and re.search(r"\w", lb):
                 out.append(("repo", tok, re.compile(whole(lb), re.I)))
-    for f in sorted({f for f in fam.values() if f and f.casefold() != my_family}, key=len, reverse=True):
+    for f in sorted({f for f in fam if f.casefold() != my_family}, key=len, reverse=True):
         if not name_in(f, allowed) and re.search(r"\w", f):
             out.append(("family", repo_token(f, key) or "its token", re.compile(whole(f), re.I)))
     ok = sorted((a for a in allowed if re.search(r"\w", a)), key=len, reverse=True)

@@ -8,11 +8,19 @@ jig shares them.
 ## Entries
 
 `save_repos` writes the list for every jig command, and keeps every key it doesn't know. Where no shell can run jig, a designer's session adds its pointer by hand. An entry may also hold where its
-[designer](designers.md)'s folder is. A name that matches only once its punctuation is dropped is
-refused, with the listed name it is near: two near-identical names have sent work to the wrong repo.
+[designer](designers.md)'s folder is.
+
+`repo_matches` is the one lookup of a typed name. The name a repo's config gives it finds nothing by
+itself: `add` and `rename` bring the two in line, and keep the old one as an alias; another flavor's config they
+leave as it is, and its name becomes the alias. Two entries may
+not have names that differ only in case, since a [token](#tokens) is made from the name with its case
+dropped.
 
 `jig repos` reads what each listed repo [declares](interoperability.md#declaration), and prints its
 flavor. `dotfolder` finds the folder that says it, whichever flavor's it is, and writes nothing there.
+What a repo says to its family and to the privacy search is read on its trunk. A checkout may be on a
+branch that holds another flavor's config, naming another trunk: jig then reads both trunks, puts the
+repo in no family where it finds two configs, and lets the search refuse every name they give.
 A repo whose config can't be read or lacks a required key, or that has two flavors' dotfolders, is marked in the list
 with what to do by hand. `jig repos add` refuses it. A repo with no config is listed and added all the
 same. One marked repo stops nothing in the others.

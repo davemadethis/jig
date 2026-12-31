@@ -46,8 +46,7 @@ Then:
    ```
 
 2. Find the target with `python3 .jig/jig.py repos` (it reads `~/.config/jig/`). It is
-   the entry with the target's name or alias, or the one whose own name (`name` in its
-   `process/config.json`) is the target's. Request access to each folder you
+   the entry with the target's name, else the one with it as an alias. Request access to each folder you
    need with the host's folder-access tool (in the Claude desktop app,
    `request_directory`), `~/.config/jig/` first if you can't read it; if the host has none, ask
    the owner to add the folder to the session. Never stop at "no access": the folder is the

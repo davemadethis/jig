@@ -57,7 +57,7 @@ def designer_label(repo: str, product: str | None) -> str:
 
 
 def product_match(entry: dict, product: str) -> str | None:
-    """The product designer a typed name finds on an entry, by the repo name rule: case ignored,
+    """The product designer a typed name finds on an entry: case is ignored,
     and a name that matches only without its punctuation refused, naming the near one."""
     pd = entry.get("product_designers")
     names = sorted(pd) if isinstance(pd, dict) else []
