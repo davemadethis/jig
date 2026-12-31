@@ -61,7 +61,7 @@
   },
   "run-records": {
     "spec": ".jig/project/specs/check-records.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -107,6 +107,7 @@
       "src/jig/reviews/steps.py",
       "src/jig/reviews/gate.py"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
