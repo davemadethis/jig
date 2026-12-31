@@ -93,7 +93,8 @@
       "src/jig/systems/owners.py",
       "plugin/templates/jig/process/rules/rules-handoff.md",
       "plugin/skills/adopt/SKILL.md",
-      "plugin/skills/usher/SKILL.md"
+      "plugin/skills/usher/SKILL.md",
+      "tests/fixtures/README.md"
     ],
     "reserved": {}
   },
