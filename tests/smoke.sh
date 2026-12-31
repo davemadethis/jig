@@ -8647,6 +8647,11 @@ case("touched: a moved pin: what a change to the files its row guards touches", 
 case("touched: a moved pin whose row guards nothing: nothing", touch({".jig/product/cites.json": pin.replace('"hash": "1"}]', '"hash": "2"}]')}), [])
 c = jig.Ties(data).change(B, tree({"package-lock.json": "[]\n", "docs/schema.json": "[]\n", "src/bare/b.py": "a=2\n", "README.md": "r\n", "CHANGELOG.md": "c\n",
                                    "docs/web.md": "w\n", ".jig/project/specs/s.md": "s\n", ".jig/product/decisions/0001-x.md": "d\n"}))
+case("touched: a page, a fixture or a test file the map names that is gone is no test, and a suite's own names are",
+     jig.tests_of(data, ["docs/gone.md", "tests/gone.json", "tests/gone.py", "suite", "web/unit", "pkg.TestX"], ["tests/test_app.py"]), ["suite", "web/unit", "pkg.TestX"])
+both = {"systems": {"suite": {"tests": ["one", "two"]}, "app": {"tests": ["suite"]}}}
+case("queue --part: a name that is a test and a system is the test, as a gate prints it, and any other system all its tests",
+     (jig.named_tests(Path("."), both, ["suite"]), jig.named_tests(Path("."), {"systems": {"suite": {"tests": ["one", "two"]}}}, ["suite"])), (["suite"], ["one", "two"]))
 case("touched: what has no test is named: a file in no system, a schema under docs/, and a system listing only pages", (c.tests, sorted(c.loose), c.bare), ([], ["docs/schema.json", "package-lock.json"], ["bare"]))
 case("no check: jig's records, pages, pictures, README.md and CHANGELOG.md spend none, unless a system's tests claim them",
      [f for f in (".jig/project/jobs.json", ".jig/process/handoffs/n.md", "docs/web.md", "docs/a.png", "README.md", "CHANGELOG.md", "docs/app.md", "docs/free.md", "docs/schema.json", "lib/README.md", ".jig/process/config.json")
@@ -8719,6 +8724,8 @@ carries("a pass in a job's worktree with its fix unmerged isn't carried", C0, re
 run("part", commit({"package-lock.json": "[]\n"}, C0), [WEB])
 carries("nor one in a worktree that lacks what broke it, in a file nothing ties to the test", C0, rest(WEB))
 fresh(); run("complete", C0, APP, end=False); carries("after one stopped half way, what it had passed", C0, APP)
+case("carry: a run of some tests starts with it too, while that check runs or once it is stopped",
+     jig.part_start(jig.Ties(data), g("rev-parse", f"{C0}^{{tree}}"), [*APP, WEB]), {t: C0 for t in APP})
 run("part", C0, [WEB], end=False); carries("a part stopped half way passed nothing", C0, APP)
 fresh(); run("complete", J, rest(WEB), [WEB]); carries("one on a commit trunk doesn't hold starts nothing", C0, [])
 
@@ -8904,7 +8911,9 @@ msg="status: prints the last complete check's seconds, the cores it held and use
 out=$($J status 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qE \"^last complete check: [0-9]+s(, held [0-9]+ cores, used [0-9.]+ on average)?, on $(date +%Y-%m-%d) \""  "$out"
 git add -A && git commit -qm "K gated" && $J merge K >/dev/null 2>&1
-trunkcheck >/dev/null 2>&1      # trunk, checked after K
+msg="checked: records the newest run on HEAD's files, for HEAD, with the seconds jig measured"
+h=$(git rev-parse HEAD); out=$(trunkcheck 2>&1)      # trunk, checked after K
+expect_pass sh -c "echo \"\$0\" | grep -qE '^checked $(echo $h | cut -c1-12): passed, [0-9]+s' && tail -1 .git/jig/checks.log | grep -q '\"checked\": \"$h\"'" "$out"
 # A release protocol, so jig release gets as far as its refusals.
 sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
 printf 'mkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh

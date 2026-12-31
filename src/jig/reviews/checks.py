@@ -192,7 +192,7 @@ def trunk_step(board: Board) -> tuple[str, str] | None:
         return None
     covers = f"{len(merges)} merge{'s' if len(merges) > 1 else ''}"
     runs, tip = runs_here(), tree_of(trunk)
-    last = newest_complete([r for r in runs if ties.same(r["tree"], tip)])
+    last = newest_complete(ties, runs, tip)
     if last and ended(last) and last["exit"]:
         return "trace", (f"Batch; the complete check of {last['commit'][:12]} failed: `jig checked --trace` finds which of "
                          f"{covers} broke it, then a job fixes it")
@@ -205,7 +205,7 @@ def release_waits(board: Board) -> str:
     trunk's tip, paths that spend no check aside, must have passed, carried no test and skipped no step."""
     trunk, runs, ties = board.trunk, runs_here(), Ties(board.data)
     tip = tree_of(trunk)
-    last = newest_complete([r for r in runs if ties.same(r["tree"], tip)])
+    last = newest_complete(ties, runs, tip)
     run = "`jig checkout check` makes the checkout to run it in, with `jig queue --full{}`, then `jig checked`"
     if not last or not ended(last) or not last.get("checked"):
         return f"no complete check is recorded on the files of {trunk}'s tip: {run.format('')}"
@@ -295,7 +295,7 @@ def cmd_checked(root: Path, args) -> int:
         return accept(root, head, args.owner)
     runs = [r for r in runs_here() if r["kind"] != "owner"]
     here = [r for r in runs if r["tree"] == tree_of(head)]
-    r = newest_complete(here) or (here[-1] if here else None)
+    r = next((r for r in reversed(here) if r["kind"] == "complete"), here[-1] if here else None)
     if not r:
         die(f"nothing recorded: no run of the tests is on record for the files of {head[:12]}. `jig queue --full` runs the "
             "complete check, in the checkout `jig checkout check` makes, and `jig queue --part` the tests it names")

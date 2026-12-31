@@ -80,7 +80,8 @@ def jig_vars() -> dict[str, str]:
 
 def read_runs() -> list[dict]:
     """Every recorded run, in the order they started, its end and its `jig checked` joined to it.
-    A line cut short, by a machine that lost power, is no record."""
+    A line cut short, by a machine that lost power, is no record. A run with no end says what its
+    kept files hold so far, so every run has the same fields but for how it ended."""
     runs: dict[str, dict] = {}
     log = runs_log()
     for line in (read_text(log, errors="replace").splitlines() if log.is_file() else []):
@@ -90,7 +91,11 @@ def read_runs() -> list[dict]:
             continue
         if isinstance(e, dict) and isinstance(e.get("run"), str):
             runs.setdefault(e["run"], {}).update(e)
-    return [r for r in runs.values() if "tests" in r]
+    out = [r for r in runs.values() if "tests" in r]
+    for r in out:
+        if not ended(r):
+            r["written"], r["skipped"] = (lines_of(kept_dir() / f"{r['run']}.{k}") for k in ("passed", "skipped"))
+    return out
 
 
 def ended(run: dict) -> bool:
@@ -137,24 +142,23 @@ def runs_here() -> list[dict]:
     return [r for r in read_runs() if r["vars"] == here]
 
 
-def newest_complete(runs: list[dict]) -> dict | None:
-    """The newest complete check among RUNS, however it went."""
-    return next((r for r in reversed(runs) if r["kind"] == "complete"), None)
-
-
-def failed_tests(ties: Ties, runs: list[dict]) -> list[str]:
-    """The tests whose newest result in RUNS, all on the same files, is a failure."""
-    last: dict[str, bool] = {}
-    for r in runs:
-        last.update(results(ties, r))
-    return [t for t, ok in last.items() if not ok]
+def newest_complete(ties: Ties, runs: list[dict], tree: str) -> dict | None:
+    """The newest complete check among RUNS on TREE's files, however it went."""
+    return next((r for r in reversed(runs) if r["kind"] == "complete" and ties.same(r["tree"], tree)), None)
 
 
 def failed_since(ties: Ties, run: dict, runs: list[dict]) -> list[str] | None:
     """The tests that failed on the complete check RUN's files and haven't passed there since, or None
     when a newer complete check on those files answers for them instead."""
-    later = [r for r in runs[runs.index(run) + 1:] if ties.same(run["tree"], r["tree"])]
-    return None if newest_complete(later) else failed_tests(ties, [run, *later])
+    last = results(ties, run)
+    for r in runs[runs.index(run) + 1:]:
+        # Comparing files costs a git call, and with no failure to clear, a passing part says nothing.
+        if r["kind"] != "complete" and r.get("exit") == 0 and all(last.values()) or not ties.same(run["tree"], r["tree"]):
+            continue
+        if r["kind"] == "complete":
+            return None
+        last.update(results(ties, r))
+    return [t for t, ok in last.items() if not ok]
 
 
 def check_counts(ties: Ties, run: dict, runs: list[dict]) -> bool:
@@ -221,15 +225,16 @@ def repo_files(root: Path) -> list[str]:
 
 
 def named_tests(root: Path, data: dict, names: list[str]) -> list[str]:
-    """The tests of NAMES, each a system, a test file, or an entry in a system's `tests`."""
+    """The tests of NAMES, each a test file, an entry in a system's `tests`, or a system. A name that is
+    both an entry and a system is the entry, so what a gate prints reads back as itself."""
     systems, files = system_index(data), repo_files(root)
     entries = {t for e in systems.values() for t in test_entries(e)}
     out: list[str] = []
     for n in names:
-        if n in systems:
-            out += tests_of(data, test_entries(systems[n]), files)
-        elif n in files or n in entries:
+        if n in files or n in entries:
             out += tests_of(data, [n], files)
+        elif n in systems:
+            out += tests_of(data, test_entries(systems[n]), files)
         else:
             die(f"{n} is no system, no file here and no entry in a system's `tests` ({SYSTEMS})", 2)
     return list(dict.fromkeys(out))

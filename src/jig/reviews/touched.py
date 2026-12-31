@@ -1,6 +1,7 @@
 """Which tests a change touches: the one answer a job's list, a kept pass and a complete check share."""
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 from typing import Iterable, NamedTuple
@@ -40,13 +41,14 @@ def code_globs(system: dict) -> list[str]:
 def tests_of(data: dict, entries: list[str], files: Iterable[str]) -> list[str]:
     """The tests ENTRIES of a system's `tests` name among FILES, each once. An entry that names files
     names those that are code: a page or a fixture is what a test reads, not a test, and a test file
-    that is gone is none. Any other entry is the test's own name, a section of a suite say."""
+    that is gone is none, as is a page or a fixture. Any other entry is the test's own name, a section
+    of a suite say."""
     out, code = [], (*code_endings(data), *TOOL_EXT)
     for e in entries:
         hit = [e] if e in files else [f for f in files if matches(f, [e])]
         if hit or any(c in e for c in "*?"):
             out += [f for f in hit if f.endswith(code)]
-        elif not e.endswith(code):
+        elif not (e.endswith((*code, *PAGE_EXT)) or re.search(r"/[^/]*\.[a-z0-9]{1,5}$", e)):
             out.append(e)
     return list(dict.fromkeys(out))
 

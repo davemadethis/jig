@@ -333,7 +333,7 @@ version. A complete check that starts empty catches the first, and a release alw
 command: it runs `check.sh --full`, only in the checkout `jig checkout check` makes, and refuses to
 start where a file is changed or untracked, naming it. `jig queue --part <name>… --
 <command>` runs the tests of the systems, or the test files, it names, by the repo's own command; one
-that names no test is never started. A line goes to `.git/jig/checks.log` when a run starts and one
+that names no test is never started, and a name that is both a test's and a system's is the test's. A line goes to `.git/jig/checks.log` when a run starts and one
 when it ends, so a run with no end was stopped, and didn't pass. They hold the command, the date, the
 seconds, the exit code, the tests, those that passed, those carried over and from which commit, each optional step not run, the cores held and
 used, the value of each `JIG_` variable that isn't jig's own, and the tree: every file git would
