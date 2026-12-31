@@ -60,7 +60,7 @@
   },
   "empty-check": {
     "spec": ".jig/project/specs/empty-check.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -104,6 +104,7 @@
       "src/jig/rig/wave.py",
       "src/jig/rig/rig.py"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
