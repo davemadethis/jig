@@ -829,7 +829,7 @@ expect_pass sh -c "! grep -q '\"log\"' .jig/process/config.json .jig/project/job
 # .jig/product/systems.json, which replaces docmap.json.
 sec_systems() {
 SY="$T/systems"; mkdir -p "$SY" && cd "$SY" && git init -q -b main && git config user.email t@t && git config user.name t
-tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/net docs/watch src/net main
+tjig && withcheck && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && mkdir -p docs/net docs/watch src/net main
 printf '# Net\n\nNet is.\n' > docs/net/net.md && printf '# Watch\n\nThe board.\n' > docs/watch/watch.md
 printf 'x=1\n' > src/net/a.py && printf 'int x;\n' > main/app.c
 git add -A && git commit -qm init && $J init --visibility private >/dev/null
