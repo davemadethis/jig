@@ -29,7 +29,7 @@ refuses a step taken out of order.
 | investigator | 2, 1 | investigate, then the spec for what it found | tier no worse than the drafter's; effort no lower |
 | worker | 2, 3 | work, handoff, fixes, hand-resolved syncs | tier no better than the drafter's; effort lower |
 | reviewer | 2, 2 | review-work (the job's whole diff), review-change (only what changed since the last review), read (a draft against its sources); always a fresh context | tier no worse than the worker's; any effort |
-| checker | 3, 4 | check (the complete suite, before a release too), trace a failed batch, survey | nothing: fixed commands |
+| checker | 3, 4 | what a gate asks for, check (the complete suite, on trunk), trace a failed check, survey | nothing: fixed commands |
 
 The hubnode's own steps, which are no role's: plan, assign, gate, merge, release, push, publish. jig itself
 (no model) refuses a step out of order, and removes a merged job's clean worktree and branch.
@@ -49,15 +49,15 @@ prints and only its own report under it; the hubnode starts a draft's reader, an
 
 | Workflow | Steps | Trigger | Controls |
 |---|---|---|---|
-| Job | spec ⇢ work ⇢ review-work → handoff → gate ⇢ check → merge | `jig open` | merge only on the owner's word or a live grant's |
+| Job | spec ⇢ work ⇢ review-work → handoff → gate → merge | `jig open` | merge only on the owner's word or a live grant's |
 | Fix | work ⇢ review-change → handoff | a review with blocking findings | three strikes: a worker's third blocking review starts Bug |
 | Sync | work ⇢ review-change → handoff | a sync with a hand-resolved conflict | a clean sync needs nothing |
 | Bug | investigate → spec ⇢ Job | a worker's third blocking review, a feedback group, or the owner's `/jig:investigator` | in a job, at a third strike the worker starts the first and builds its fix, one round; a second only on the owner's go, the investigator's one fix round, then a new worker; never on a session's own reading that something is broken |
 | Feedback | group + sort ⇢ investigate + spec ⇢ Job | staged feedback, in the jig repo (`/jig:rig` starts it, or asks first for a report No phase holds; `/jig:fix` by hand too) | one investigate + spec per root cause; an obvious flaw skips investigate, into an unopened spec or the round's fix spec |
 | Draft | spec \| group \| investigate ⇢ read → merge | `jig open --draft` | merge only on the owner's word or a live grant's, after `jig reviewed` records the read at the branch's tip |
-| Batch | gate → merge ⇢ check → trace | two or more gated jobs | one check on trunk; a failure is traced to its merge, then Fix on that job |
+| Batch | merge ⇢ check → trace | any merge since the last complete check | one check on trunk for every merge it owes; a failure is traced to its merge, then Fix on that job |
 | Wave | plan → assign ⇢ Jobs → Batch | the owner's yes on a rig wave, or a live grant's holder's | one scope at most; its sessions start on that word; one batch check |
-| Release | check → release → push → publish | the owner's word | refused while a batch check is owed; push and publish only on the owner's word, never a grant's |
+| Release | check → release → push → publish | the owner's word | refused until a complete check ran everything; push and publish only on the owner's word, never a grant's |
 | Survey | survey ⇢ spec ⇢ Jobs | `/jig:survey`, `/jig:adopt`, `/jig:update` | |
 | Redocument | spec ⇢ Jobs ⇢ Batch ⇢ Job | `/jig:adopt` | the spec is the remap; the last job is the cleanup |
 
@@ -274,37 +274,94 @@ reruns no check the builder's report shows for the same commit. Only the checker
 
 A step whose tool is missing fails the check, saying how to install it: the template's `need` does
 that. A step the repo marks optional, `if need --optional "<step>: <reason>" …`, may be skipped, and
-writes its step and reason to the file `jig queue --full` names in `JIG_SKIPPED`. The run's record
-says what was not run. Such a run is not a complete check: `jig mark <job> gated` refuses it, a
-release doesn't take it for the check a batch owes, and `jig status` says it is not complete.
-`jig survey` lists each line of `check.sh` that goes on without its tool and doesn't use `need`.
+writes its step and reason to the file jig names in `JIG_SKIPPED`. The run's record keeps it. Such a
+run holds up nothing but a release: the stop hook, the gate, the merge and trunk's check count it, and
+each says what was skipped and why. `jig survey` lists each line of `check.sh` that goes on without its
+tool and doesn't use `need`.
+
+**What each step owes.** A gate asks for what the job can have broken, trunk for one complete check of
+every merge since its last, and a release alone for a run of everything:
+
+- **A gate** owes the quick `check.sh`, passed on the files of the gate's checkout, and the tests the
+  job's change touches (below), less those with a pass that counts. `jig next` and `jig gate <job>`
+  name that one list, and `jig mark <job> gated` refuses until both have a pass on record. It never
+  owes the complete check. `jig gate` names what the list has no test for, as left to the next complete
+  check that starts empty, or to the release: a changed system with no tests, a changed file in no
+  system that no test imports, and the subsystems of a system changed only in its own code.
+- **Trunk** owes one complete check while any merge since its last is unchecked: `jig next` names it as
+  one step, with how many merges it covers. It runs in the checkout `jig checkout check` makes.
+- **A release** owes a complete check that ran everything: passed, no test carried over, no step
+  skipped, at trunk's tip. `--force`, on the owner's word, releases without it, and the commit says so.
+
+**What a change touches.** One rule answers for a gate's list, a kept pass and what a complete check
+carries. A change touches:
+
+- for a system's code: its tests, those of each system whose `depends` names it, and each test file
+  that imports the changed file. A subsystem's code is its system's too, never its siblings';
+- for a code file in no system: each test file that imports it;
+- for a test file or a test helper: itself where it is a test, and each test file that imports it;
+- for a page or a fixture a system's `tests` lists: that system's tests;
+- for a moved pin in `.jig/product/cites.json`: what a change to the files its `guards` name would.
+
+Imports are read in the test files alone, one step deep: what a helper or a `conftest.py` imports in
+turn is left to a later complete check. `rules-systems.md` says what they don't show.
+
+**What spends no check.** These can't break a test, unless a system's `code` or `tests` claims them:
+everything under `.jig/project/`, handoff notes, deferred files, decision records, ideas and retros;
+`.md` files and pictures under `docs/`, the root `README.md` and `CHANGELOG.md`. A tip that differs
+from a gated or checked commit only in those keeps the check: `jig merge` and `jig release` take it.
+Where a job's tip adds more than its note and deferred file, `jig merge` first asks for the quick check
+on the tip, since that is where a page is checked. In a docs-only repo the pages are the product, so
+any change after the reviewed commit is handed off and gated again.
+
+**Only what failed or was touched runs again.** A test's pass counts until a change touches the test.
+Its newest run that no change since touches decides, so a failure ends the pass before it, until the
+test passes again. So nothing reruns on the same files. After a sync, a gate asks for the job's tests
+that the incoming code touches; after a fix, for what failed and what the fix touches. A complete check
+starts empty and runs everything, but for the one after a check that failed, never finished, or had a
+test fail on its files since. That one carries what trunk's last check passed that still counts, and
+what has passed since on trunk's very files in a run that skipped nothing, a fix's own gate most
+often. `jig queue --full --again` starts it empty all the same, for a release. What `check.sh` does
+beside its tests runs every time; a slow step the repo lists in a system's `tests`, a firmware build
+say, is left out like a test.
+
+A kept pass can't see a tie that neither the map nor an import shows, a file git ignores, an
+environment variable but for the repo's own `JIG_` ones, or anything outside the repo, such as a tool's
+version. A complete check that starts empty catches the first, and a release always runs everything.
 
 **What a run records.** Two commands run tests and save what happened. `jig queue --full` takes no
-command: it runs `check.sh --full`, only in a gate's checkout or a check's (`jig checkout check`), and
-refuses to start where a file is changed or untracked, naming it. `jig queue --part <name>… --
+command: it runs `check.sh --full`, only in the checkout `jig checkout check` makes, and refuses to
+start where a file is changed or untracked, naming it. `jig queue --part <name>… --
 <command>` runs the tests of the systems, or the test files, it names, by the repo's own command; one
-that names no test is never started. A line goes to `.git/jig/checks.log` when a run starts and one
+that names no test is never started, and a name that is both a test's and a system's is the test's. A line goes to `.git/jig/checks.log` when a run starts and one
 when it ends, so a run with no end was stopped, and didn't pass. They hold the command, the date, the
-seconds, the exit code, the tests, those that passed, each optional step not run, the cores held and
+seconds, the exit code, the tests, those that passed, those carried over and from which commit, each optional step not run, the cores held and
 used, the value of each `JIG_` variable that isn't jig's own, and the tree: every file git would
 commit from the checkout, untracked ones too. Its output and its passed file stay in
 `.git/jig/checks/`. None of it is committed, and every worktree shares it.
 
-**Which tests passed.** The run names a file in `JIG_PASSED`. The test runner leaves out each test the
+**Which tests passed.** The run names a file in `JIG_PASSED`, which starts with the tests whose pass
+counts. The test runner leaves out each test the
 file holds and adds each as it passes, by its path or its entry in a system's `tests`. A test it never
 added didn't pass, so a run may stop at its first failure. A runner that never writes there passes all
 the run's tests when the command exits 0, and none when it doesn't. When the command exits 0 and the
-runner named some tests, one it didn't name has no result. `.jig/process/templates/check.sh` has a loop
+runner named some tests, one it didn't name has no result. Only passes a runner wrote there are
+carried, so a repo whose runner never does reruns everything. `.jig/process/templates/check.sh` has a loop
 that does this, `each_test`.
 
-`jig checked` reads the newest complete run on HEAD's files, records its result and prints it. It takes
-no one's word for a run: with none there, or one that never ended, it refuses. A run that failed, or
-whose files changed while it ran, is recorded as no pass, and it exits 1. A complete check counts for a
-commit when the newest one on the same files passed, and no test has failed on those files since. In a
-job's gate checkout that no longer holds the commit the job's newest note names, it records nothing and
-names `jig gate <job>`. In a check's checkout it removes the checkout once the check passed; `--trace`
-records nothing and removes nothing. `jig status` prints the last one's seconds, cores and date: what a
-complete check costs here.
+`jig checked` reads the newest run on HEAD's files, a complete check before a run of named tests,
+records its result and prints it. It takes no one's word for a run: with none there, or one that never
+ended, it refuses. A run that failed is recorded as no pass, as is a complete check whose files changed
+while it ran, and it exits 1. In a run of named tests, a test that such a change touches didn't pass. A
+complete check counts for a commit when the newest one on the same files passed, and no test's newest
+run on those files is a failure. In a job's gate checkout that no longer holds the commit the job's
+newest note names, it records nothing and names `jig gate <job>`. In a check's checkout it removes the
+checkout once the check passed; `--trace` records nothing and removes nothing. `jig status` prints the
+last one's seconds, cores and date: what a complete check costs here.
+
+`jig checked --owner "<their words>"` records the owner accepting a partial check at HEAD. `jig mark
+<job> gated` then takes that commit, naming the tests not run and those that failed, which trunk's check
+owes. `jig status` shows it as partial, and no release takes it.
 
 The quick `check.sh` is kept by its tree, in `.git/jig/quick.log`: the stop hook and `jig queue -- check.sh`
 write each result there, and the newest for the same files decides whether the hook runs it again. A pass
@@ -353,15 +410,11 @@ The Stop hook's quick check doesn't queue: it has a time limit, and waiting woul
 complete check runs as `jig queue --full`, marked so in the listing,
 which takes no lock of its own, so two complete checks queue like any two runs.
 
-A single job keeps its own gate check: `jig queue --full` once in the gate's checkout, `jig checked` there, then `jig mark <job> gated`, which refuses without that record. With no `check.sh`
-in the checkout it needs none.
-
-A batch of jobs gated together owes one complete check instead: each is marked `jig mark <job>
-gated --batch`, they merge in sequence with `jig sync` between them, and `jig merge` writes
-`Check: batch` into each one's merge commit. Then, in a repo with a `check.sh`, before a push or a release, `jig queue
---full` runs once on trunk's tip, in the checkout `jig checkout check` makes, and `jig checked`
-there. `jig release` refuses while a merge on
-trunk since its last recorded check carries `Check: batch`. When that check fails, `jig
-checked --trace [command]` on trunk lists the merges since the last checked commit and prints
-the `git bisect --first-parent` run that finds the one that broke it, running only the failing
-command at each step.
+**A gate, then trunk.** A job's gate runs the quick check and the job's own tests in the gate's
+checkout, each through `jig queue`, then `jig mark <job> gated`. With no `check.sh` in the checkout it
+needs neither. Gated jobs merge in sequence, with `jig sync` between them, on the owner's word for each.
+Then `jig queue --full` runs once on trunk's tip, in the checkout `jig checkout check` makes, and `jig
+checked` there: one check for however many merged. When it fails, `jig checked --trace [command]` there
+lists the merges since the last complete check and prints the `git bisect --first-parent` run that
+finds the one that broke it, running only the failing command at each step. The fix is a job, and the
+check after it reruns only what failed and what the fix touches.

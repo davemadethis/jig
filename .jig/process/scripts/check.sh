@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Two levels. With no argument this is the quick check: it runs on every stop (the hook's
 # limit is 300s), and while working, beside the smoke sections a change touched. With --full
-# it adds the complete suite: the check role runs that once per gate, or once per batch on
-# trunk. Exit 2 blocks the agent from finishing; stderr is shown to it.
+# it adds the complete suite: the checker runs that on trunk, once for the merges since the last. Exit 2 blocks the agent from finishing; stderr is shown to it.
 set -u
 
 fail() { echo "check: $1" >&2; exit 2; }

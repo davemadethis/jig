@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import os
+import posixpath
 import re
+import warnings
 from pathlib import Path
 
 from jig.base.paths import ADD_CHECK, CHECK, DIR, RULES_DIR
@@ -135,34 +137,6 @@ def doc_owners(board: "Board", path: str) -> list[str]:
     a seam page, the page of the board it runs on — and each must be asked about."""
     return [page for page, globs in (board.data.get("docmap") or {}).items()
             if matches(path, globs)]
-
-
-def test_lines(data: dict, files: list[str], gated: bool = True) -> list[str]:
-    """The tests a change to FILES runs while it is built: its systems' tests, then those of the
-    systems that depend on them. The complete suite stays the gate's, where the repo has one (GATED)."""
-    # A subsystem is part of its system: a change to it changes the system too, so the system's
-    # tests run and the systems depending on it are reached.
-    hit = {"/".join(n.split("/")[:i]) for f in files for n in systems_of(data, f)
-           for i in range(1, n.count("/") + 2)}
-    # In the map's order, so the same change names its systems the same way whatever its files.
-    changed = [n for n in system_index(data) if n in hit]
-    if not changed:
-        return []
-    out = []
-    own = system_tests(data, changed)
-    out.append("tests: " + (", ".join(own) if own else "none listed")
-               + f" (changed: {', '.join(changed)})")
-    users = dependents(data, changed)
-    if users:
-        theirs = [t for t in system_tests(data, users) if t not in own]
-        out.append("then: " + (", ".join(theirs) if theirs else "none listed")
-                   + f" (depend on them: {', '.join(users)})")
-    bare = [n for n in changed + users if not system_tests(data, [n])]
-    if bare:
-        out.append(f"no tests listed for {', '.join(bare)}: list them in {SYSTEMS}")
-    if gated:
-        out.append("the complete suite is the gate's")
-    return out
 
 
 def tests_unrun(root: Path, data: dict) -> str:
@@ -383,3 +357,64 @@ def systems_findings(board: dict, files: list[str], src: list[str]) -> dict:
                           if not any(matches(f, e.get("code") if isinstance(e.get("code"), list) else [])
                                      for f in files)],
     }
+
+
+PY_EXT, JS_EXT = (".py",), (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
+C_EXT = (".c", ".h", ".cc", ".cpp", ".hpp", ".hh", ".cxx", ".ino")
+JS_SPEC = re.compile(r"""(?:from\s+|import\s*\(\s*|require\s*\(\s*|import\s+)['"](\.{1,2}/[^'"]+)['"]""")
+C_INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.M)
+
+
+def import_edges(files: list[str], read, of: "list[str] | None" = None) -> dict[str, set[str]]:
+    """Each of FILES, or of OF alone, → the files it imports: Python by ast, JS/TS by relative
+    specifier, C/C++ by quoted include. Aliases, dynamic imports and runtime interfaces are not
+    read, and a file that doesn't parse imports nothing."""
+    import ast
+    have, edges = set(files), {}
+    mods: dict[str, list[str]] = {}
+    for f in files:
+        if f.endswith(PY_EXT):
+            parts = f[:-3].split("/")
+            parts = parts[:-1] if parts[-1] == "__init__" else parts
+            for i in range(len(parts)):
+                mods.setdefault(".".join(parts[i:]), []).append(f)
+    base_of: dict[str, list[str]] = {}
+    for f in files:
+        base_of.setdefault(Path(f).name, []).append(f)
+    for f in files if of is None else of:
+        to: set[str] = set()
+        if f.endswith(PY_EXT):
+            try:
+                # Only around the parse: a repo's own invalid escapes are its check's to report,
+                # not a docs survey's, and jig's own warnings still show.
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    tree = ast.parse(read(f))
+            except (SyntaxError, ValueError):
+                continue
+            for n in ast.walk(tree):
+                wanted = []
+                if isinstance(n, ast.Import):
+                    wanted = [a.name for a in n.names]
+                elif isinstance(n, ast.ImportFrom):
+                    mod = n.module or ""
+                    if n.level:
+                        pkg = f.split("/")[:-n.level]
+                        mod = ".".join(pkg + ([mod] if mod else []))
+                    wanted = [mod] + [f"{mod}.{a.name}" for a in n.names]
+                to |= {t for m in wanted for t in mods.get(m, [])}
+        elif f.endswith(JS_EXT):
+            for s in JS_SPEC.findall(read(f)):
+                b = posixpath.normpath(posixpath.join(os.path.dirname(f), s))
+                # TypeScript's own rule: an import names the `.js` its `.ts` file is built into.
+                ts = [b[:-3] + e for e in (".ts", ".tsx")] if b.endswith(".js") else []
+                to |= {next((c for c in (b, *ts, *[b + e for e in JS_EXT], *[f"{b}/index{e}" for e in JS_EXT])
+                             if c in have), "")} - {""}
+        elif f.endswith(C_EXT):
+            for s in C_INCLUDE.findall(read(f)):
+                b = posixpath.normpath(posixpath.join(os.path.dirname(f), s))
+                alone = [c for c in base_of.get(Path(s).name, []) if c.endswith(s)]
+                to |= {b} if b in have else set(alone[:1]) if len(alone) == 1 else set()
+        if to - {f}:
+            edges[f] = to - {f}
+    return edges

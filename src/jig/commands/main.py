@@ -103,7 +103,7 @@ def cmd_status(root: Path, args) -> int:
     if not (root / CHECK).is_file():
         print(NO_CHECK)
     else:
-        for line in check_lines():
+        for line in check_lines(board):
             print(line)
     return 0
 
@@ -310,11 +310,12 @@ def main(argv: list[str] | None = None) -> int:
     m = sub.add_parser("mark", help="hubnode: set a job's state")
     m.add_argument("name")
     m.add_argument("state")
-    m.add_argument("--batch", action="store_true", help="gated, its complete check owed by one run on trunk after the batch merges")
-    ck = sub.add_parser("checked", help="record the newest complete check that ran on HEAD's files, and say how it went")
+    ck = sub.add_parser("checked", help="record the newest run on HEAD's files, a complete check first, and say how it went")
+    ck.add_argument("--owner", metavar="WORDS", help="record the owner accepting a partial check at HEAD, in their own words")
     ck.add_argument("--trace", nargs="?", const="", metavar="COMMAND", help="on trunk: the merges since the last complete check, and the bisect that finds the one breaking COMMAND")
     qu = sub.add_parser("queue", help="run a command holding one of the machine's slots and its tokens; with none, the settings and every run")
-    qu.add_argument("--full", action="store_true", help="run the complete check, `check.sh --full`, in a check's or a gate's checkout, and record it; takes no command")
+    qu.add_argument("--full", action="store_true", help="run the complete check, `check.sh --full`, in the checkout `jig checkout check` makes, and record it; takes no command")
+    qu.add_argument("--again", action="store_true", help="with --full: carry no test over from the last check")
     qu.add_argument("--part", nargs="+", metavar="NAME", help="record the run, as one of the tests of these systems or files")
     qu.add_argument("--token", action="store_true", help="inside a run: hold one token while the command runs (one section)")
     qu.add_argument("command", nargs=argparse.REMAINDER, help="-- <command…>")

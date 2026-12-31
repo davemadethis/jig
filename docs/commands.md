@@ -42,7 +42,7 @@ The [inventory](#inventory) at the end lists every command, action word, flag an
 - `/jig:investigator <symptom>` looks into the cause before any fix exists.
 - `/jig:worker` builds a job's spec, hands it off, and fixes what review finds.
 - `/jig:reviewer` gives the diff a fresh-context review, once per [handoff](glossary.md#handoff).
-- `/jig:checker` runs the complete suite for a gate, a [batch](glossary.md#batch) or a release.
+- `/jig:checker` runs a job's own tests for its gate, and the complete suite on trunk for a [batch](glossary.md#batch) or a release.
 - `/jig:database` holds how to model a PostgreSQL database to jig's data rules, for a repo whose config sets `data`: a session loads it before a table, view, index, role or migration changes. See [data](data.md).
 - `/jig:esp-idf` holds the base ESP-IDF conventions for ESP32-family boards: a session loads it for a task on firmware built with ESP-IDF.
 - A repo that needs its own version of `/jig:database` or `/jig:esp-idf` copies the skill's folder to `.claude/skills/<name>/`, without the line under the frontmatter that points to the repo's copy, and sessions read that one. `/jig:update` shows how it differs from jig's.
@@ -147,7 +147,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `share` | 0.13.0 | hubnode | Add paths to an open job's shares |
 | `reserve` | 0.4.0 | hubnode | Give an open job another number of a counter |
 | `mark` | 0.3.0 | hubnode | Set a job's state |
-| `checked` | 0.13.0 | checker | Record the newest complete check that ran on HEAD's files, and say how it went |
+| `checked` | 0.13.0 | checker | Record the newest run on HEAD's files, a complete check first, and say how it went |
 | `queue` | 0.15.0 | anyone | Run a command holding one of the machine's slots and its tokens; with none, the settings and every run |
 | `merge` | 0.3.0 | hubnode | Merge a job and delete its entry in that commit |
 | `rules` | 0.13.0 | anyone, the hooks | Run the rules here |
@@ -215,9 +215,10 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `watch` | `--every` | 0.20.0 | Seconds between looks at the inbox (default 30) |
 | `watch` | `--limit` | 0.20.0 | Wakes before waiting for the owner (default 5) |
 | `watch` | `--owner` | 0.20.0 | The owner spoke: reset the wake count; wakes nothing |
-| `mark` | `--batch` | 0.13.0 | Gated, its complete check owed by one run on trunk after the batch merges |
+| `checked` | `--owner` | next | Record the owner accepting a partial check at HEAD, in their own words |
 | `checked` | `--trace` | 0.13.0 | On trunk: the merges since the last complete check, and the bisect that finds the one breaking COMMAND |
-| `queue` | `--full` | 0.15.0 | Run the complete check, `check.sh --full`, in a gate's or a check's checkout, and record it. It takes no command |
+| `queue` | `--full` | 0.15.0 | Run the complete check, `check.sh --full`, in the checkout `jig checkout check` makes, and record it. It takes no command |
+| `queue` | `--again` | next | With `--full`: carry no test over from the last check |
 | `queue` | `--part` | next | Record the run, as one of the tests of the systems or files named |
 | `queue` | `--token` | 0.19.0 | Inside a run: hold one token while the command runs (one section) |
 | `merge` | `--number` | 0.10.0 | In a merge in progress, its conflicts resolved: number the D-?<slug> ids it brings in |
@@ -337,7 +338,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 |---|---|---|---|
 | `/jig:adopt` | 0.3.0 | owner only | Analyze an existing repo and propose how to bring it to the jig shape - trim the always-loaded file, give every stray document a home, fill the gaps, move any existing jobs and hooks onto jig, and convert its pages to the page contract |
 | `/jig:autostart` | next | owner, or the model when the task calls for it | Show the owner the run card - a one-line shell command they run themselves - that lets their desktop app start the sessions `jig next` names without a permission prompt, one entry per major desktop app |
-| `/jig:checker` | 0.18.0 | owner, or the model when the task calls for it | The checker - fixed commands run from files alone, never in the trunk checkout - the complete suite in a gate's checkout or the check checkout jig made for a batch or a release, recorded with jig checked; the trace of a failed batch to its merge; a survey run |
+| `/jig:checker` | 0.18.0 | owner, or the model when the task calls for it | The checker - fixed commands run from files alone, never in the trunk checkout - the quick check and a job's own tests in a gate's checkout; the complete suite in the checkout jig made of trunk's tip, recorded with jig checked; the trace of a failed one to its merge; a survey run |
 | `/jig:checkpoint` | next | owner only | Bring a designer's or a sketcher's record and handoff up to date with the current session, before a compaction or a change of direction |
 | `/jig:coordinator` | next | owner, or the model when the task calls for it | The coordinator - settle a change that crosses a family's repos with each member's hubnode, from the coordinator repo, as the family's head needs - blind positions, one package, two rounds, then carrying it out until every part lands |
 | `/jig:database` | next | owner, or the model when the task calls for it | Model a PostgreSQL database to jig's data rules (rules-data.md) - schema and names, the owner's word on every new table, the dataset pair, roles and keys |

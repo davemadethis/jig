@@ -9,8 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from jig.base.paths import CONFIG, DERIVE, DIR, JOBS, RULES_DIR, SPECS, STAGING
-from jig.base.git import die, git, matches, show_at, write_raw
+from jig.base.paths import CHECK, CONFIG, DERIVE, DIR, JOBS, RULES_DIR, SPECS, STAGING
+from jig.base.git import die, exists_at, git, matches, show_at, write_raw
 from jig.base.files import read_text, run_repo_script, shell_word, write_text
 from jig.board.board import Board, append_globs, is_meta
 from jig.pages.glossary import sort_glossary
@@ -21,7 +21,8 @@ from jig.privacy.search import merge_privacy
 from jig.reviews.sync import changed_since, run_setup, sync_resolutions
 from jig.reviews.handoff import close_specs, handoff_notes
 from jig.reviews.checkouts import remove_gate_scratch
-from jig.reviews.checks import check_due
+from jig.reviews.checks import QUICK, check_due, tree_of, unchecked_since
+from jig.reviews.runs import quick_result
 from jig.reviews.steps import draft_read, draft_strays, read_blocking
 from jig.grants.grants import grant_live_here
 from jig.jobs.numbers import held_numbers, highest_on_trunk
@@ -123,13 +124,10 @@ def cmd_merge(root: Path, args) -> int:
     if name not in board.jobs:
         die(f"no job {name}")
     draft = bool(board.jobs[name].get("draft"))
-    # Gated is the record that the complete check passed, or that a batch owes it: a job merged
-    # without it leaves `jig release` nothing to see. A draft builds nothing for a check to judge.
+    # Gated is the record that the job's tests passed on the merge. A draft builds nothing for one to judge.
     if not draft and board.jobs[name].get("state") != "gated":
         die(f"job {name} is {board.jobs[name].get('state') or 'in no state'}, not gated: gate it first. "
-            + (f"`jig gate {name}`, the check it prints, then `jig mark {name} gated` "
-               f"(or `jig mark {name} gated --batch`, and one check on {trunk} after the batch)"
-               if check_due(board, name) else f"`jig gate {name}`, then `jig mark {name} gated`"))
+            + (f"`jig gate {name}`, what it prints, then `jig mark {name} gated`" if check_due(board, name) else f"`jig gate {name}`, then `jig mark {name} gated`"))
     if git("status", "--porcelain", "--untracked-files=no"):
         die("commit or stash first: the merge commit carries the job and its entry, nothing else")
     # The merge stages whatever derived_files matches, so an untracked file there (a draft, a
@@ -163,11 +161,21 @@ def cmd_merge(root: Path, args) -> int:
     if not notes and not draft:
         die(f"{name} has filed no handoff note on {branch}: hand off and gate it first")
     m = re.search(r"^Commit: (\w+)", git("show", f"{branch}:{notes[-1]}"), re.M) if notes else None
-    since = [] if draft else changed_since(m.group(1) if m else branch, branch, board)
+    gated = m.group(1) if m else branch
+    since = [] if draft else unchecked_since(gated, branch, board)
     if since:
         die(f"{branch} has changed since the commit {notes[-1]} names ({', '.join(since[:5])}): "
             "hand off again and gate that, or merge the gated commit by hand")
-    # A job marked gated --batch may still have a gate checkout: nothing of it stays behind.
+    # What came since can break no test, but the quick check is where a page is checked.
+    if not draft and (since := changed_since(gated, branch, board)) and exists_at(branch, CHECK):
+        quick = quick_result(tree_of(branch))
+        if not (quick and quick[0]):
+            die(f"{branch} adds {', '.join(since[:5])} to the commit {notes[-1]} names, and the quick check "
+                f"{'failed' if quick else "hasn't run"} on its tip's files: "
+                f"`(cd {shell_word(board.worktree(name))} && {QUICK})`, then merge again")
+        if quick[1]:
+            print(f"the quick check skipped {quick[1]}")
+    # A job gated again and never marked may still have a gate checkout: nothing of it stays behind.
     remove_gate_scratch(name, f"`jig merge {name}`")
     # The subject ends in `merge <job>` either way: the gate's deleted-branch fallback finds
     # the job by it. A caller who already wrote it out isn't given it twice.
@@ -175,16 +183,13 @@ def cmd_merge(root: Path, args) -> int:
     if not re.search(rf"(?:^|: )merge {re.escape(name)}$", subject):
         subject = (f"{subject}: " if subject else "") + f"merge {name}"
     msg = subject + (f"\n\n{args.message}" if args.message else "")
-    # Trunk's history is the record of a check the batch owes: `jig release` reads it there.
-    if board.jobs[name].get("check") == "batch":
-        msg += "\n\nCheck: batch"
     # A merge on a grant's word names it, so `jig grant --review` lists it and the commit hook
     # refuses it once the grant has ended.
     if getattr(args, "grant", None):
         live = grant_live_here()
         if not live or live[1]["id"] != args.grant:
             die(f"no live grant {args.grant} covers this repo (`jig grant --status`): merge on the owner's word")
-        msg += ("\n" if msg.endswith("Check: batch") else "\n\n") + f"Grant: {args.grant}"
+        msg += f"\n\nGrant: {args.grant}"
     held = merge_privacy(root, msg)
     if held:
         die(f"the merge message holds {', '.join(held)}, which no commit holds ({RULES_DIR}/rules-workflow.md, "

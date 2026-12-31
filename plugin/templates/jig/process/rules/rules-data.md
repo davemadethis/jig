@@ -14,7 +14,7 @@ A rule is one line with five parts: its ID, its tier, the rule with its reason, 
 - **Tier 2, must unless marked.** It blocks, unless a marker names the rule and gives a reason: on an object, a `COMMENT ON` it reading `jig D<n>: <reason>`; in a migration, a comment line `-- jig D<n>: <reason>`; on a line of code a search holds (D15), a comment on that line reading `jig D<n>: <reason>`.
 - **Tier 3, should.** Nothing blocks; the reviewer may raise it. A rule held only by prose is tier 3.
 
-"When" names one or more of five points: commit (the hook), stop (the quick check), review, gate (the complete check), release. A tier 3 rule runs at review.
+"When" names one or more of five points: commit (the hook), stop (the quick check), review, gate (the quick check and the tests the job touches), release. A tier 3 rule runs at review.
 
 ## Hazards and exposure
 

@@ -23,7 +23,7 @@ Y and Z work as above, and X stays 0. Releasing `1.0.0` is the owner's call that
 ## Release
 
 `jig release` runs the repo's own protocol. It waits on a retro first when one is owed (Retro, below). On trunk, with a clean tree and nothing staged but what the roadmap holds, it
-runs `.jig/process/scripts/check.sh` where the repo has one (`rules-workflow.md`, Two levels of check), then
+runs `.jig/process/scripts/check.sh` where the repo has one, then
 `.jig/process/scripts/release.sh <version>`: the build and the version bump, which only the repo knows how to do. It commits the tracked files the script changed,
 checks that each glob in `release.artifacts` matched a file, turns `## Unreleased` in
 `CHANGELOG.md` into `## vX.Y.Z - YYYY-MM-DD` with an empty one above it, and tags
@@ -36,6 +36,10 @@ a pararepo release with defaults: steps and artifacts are optional (any that are
 and must match), and jig's own checks run before the tag. A metarepo's is that every commit
 on trunk since the last release `jig release` made, or, before the first, since the remote's copy
 of trunk, came by a merge (`rules-docs.md`, A docs-only repo).
+
+In a repo with a `check.sh` the release refuses until a complete check that ran everything has passed
+on the files of trunk's tip (`rules-workflow.md`, Two levels of check): one that carried a test over or
+skipped a step isn't one. Trunk's own check is that run when it passed the first time.
 
 In every repo the release refuses while a row of `.jig/product/cites.json` is changed, missing,
 behind or not reached, naming each (`rules-docs.md`, Cites).
