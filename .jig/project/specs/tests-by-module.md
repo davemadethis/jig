@@ -29,7 +29,6 @@ jig's tests are one file per system. A change runs its systems' tests, and each 
 - [ ] `tests/smoke.sh` is split into one test file per system with a folder in `src/jig/` (27), and one for firmware, whose cases test its skills and templates. A section that covers several systems goes whole to the one it mainly tests. Each file is listed under its system's tests in jig's `systems.json`. They still run through `jig queue`, `--list` names them, and a system's test file runs alone. Each case moves to its system's file and onto a stock setup, and no case changes what it asserts.
 - [ ] No one list names the sections of more than one test file: each file lists its own, one a line, and `--list` reads them all.
 - [ ] The list `jig next` and `jig gate` name for a job's diff (`check-records` builds it) names test files here, no longer sections of one file (smoke).
-- [ ] Every test file here runs the whole built `jig.py`, so a change to any system can break any of them. `systems.json` says so once, with `"tests_run_all": true` at its top, and in such a repo every part reaches every system in `check-records`' hash. What this repo gains is the shorter list at a gate and a faster suite, not reuse across a code change (smoke: with the key, a change in a system a part doesn't depend on forces that part to run).
 - [ ] The worker skill already says to run the tests `jig next` names for the change. That sentence still holds, and this job adds none.
 - [ ] Common setups are stock setups, kept under `.git/jig/setups/`:
   - an initialized repo;
@@ -53,8 +52,6 @@ jig's tests are one file per system. A change runs its systems' tests, and each 
 
 ## Touches
 - `tests/` (split by system; stock setups)
-- `plugin/templates/jig/jig.py` (the systems map's `tests_run_all` key and the parts' hash), through its modules
-- `plugin/templates/jig/process/rules/rules-systems.md`, `docs/systems.md`
 - `.jig/process/scripts/check.sh` (the constants lint)
 - jig's `systems.json` (each system's tests)
 - `AGENTS.md` (Commands: smoke)
@@ -72,6 +69,7 @@ jig's tests are one file per system. A change runs its systems' tests, and each 
 - Interpreted: the staged `rules-code-and-tests.md` was one of three the owner dropped on 2026-12-24 ("drop all three"), as answered by `standards-rulesets`, which sets the standard for another repo's tests.
 - Interpreted: the proportional-checks report's issue 3 (tests that guard a whole schema) is answered by the list that follows `depends`: a system every other one depends on puts every test file on the list. A repo's own schema tests are that repo's map, under `rules-tests.md`.
 - The owner, 2026-12-30, leaving this in the build wave while the check work goes ahead of it: "I think we can leave this in the build wave". `check-records` is built first, and takes the item on which tests a change runs.
+- Interpreted: `tests_run_all`, a key saying that every test here runs the whole `jig.py`, is gone from this spec. It kept a pass from being kept across a code change. `check-records` now keeps one until a change touches the test, by the map's `depends`, which this repo writes in full, and a release runs everything.
 - Corrected on the owner's word, 2026-12-29, "make all the spec corrections once the split has merged": a test file per system, since a system now holds several modules; no skill sentence; the suite once per batch.
 
 ## Roles
