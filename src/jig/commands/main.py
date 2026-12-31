@@ -25,7 +25,6 @@ from jig.family.family import (
 from jig.family.names import with_names
 from jig.items.attachments import feedback_dir
 from jig.workflows.roles import cmd_flows, cmd_roles, setting_pair
-from jig.queue.queue import cmd_queue
 from jig.systems.owners import cmd_systems
 from jig.systems.forms import load_genres
 from jig.pages.glossary import PRODUCT_KINDS, cmd_glossary_term
@@ -47,7 +46,8 @@ from jig.designers.designers import (
 from jig.reviews.sync import cmd_sync
 from jig.reviews.handoff import cmd_handoff, handoff_notes
 from jig.reviews.checkouts import cmd_checkout, gate_scratch, remove_gate_scratch
-from jig.reviews.checks import checked_records, cmd_checked, complete_records
+from jig.reviews.checks import check_lines, cmd_checked
+from jig.reviews.runs import cmd_queue
 from jig.reviews.steps import cmd_next, cmd_reviewed
 from jig.reviews.gate import cmd_gate
 from jig.export.export import cmd_export, gate_exports
@@ -100,14 +100,11 @@ def cmd_status(root: Path, args) -> int:
         if isinstance(v, dict) and v.get("pattern"):
             print(f"reserve {k}: next free {next_number(board, k, v)}")
     # What a complete check costs here, so a plan for parallel jobs knows its price.
-    recs, runs = complete_records(), checked_records()
     if not (root / CHECK).is_file():
         print(NO_CHECK)
-    elif runs and runs[-1]["not_run"]:
-        print(f"last check: not complete, on {runs[-1]['date']} ({runs[-1]['commit'][:12]}); not run: {runs[-1]['not_run']}")
-    if recs:
-        print(f"last complete check: {recs[-1]['seconds']}s on {recs[-1]['date']} "
-              f"({recs[-1]['commit'][:12]})" + (f" on CI: {recs[-1]['url']}" if recs[-1]["url"] else ""))
+    else:
+        for line in check_lines():
+            print(line)
     return 0
 
 
@@ -314,13 +311,11 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("name")
     m.add_argument("state")
     m.add_argument("--batch", action="store_true", help="gated, its complete check owed by one run on trunk after the batch merges")
-    ck = sub.add_parser("checked", help="record that the complete check passed on HEAD")
-    ck.add_argument("--tier", type=int)
-    ck.add_argument("--effort", type=int)
-    ck.add_argument("--seconds", type=int)
+    ck = sub.add_parser("checked", help="record the newest complete check that ran on HEAD's files, and say how it went")
     ck.add_argument("--trace", nargs="?", const="", metavar="COMMAND", help="on trunk: the merges since the last complete check, and the bisect that finds the one breaking COMMAND")
     qu = sub.add_parser("queue", help="run a command holding one of the machine's slots and its tokens; with none, the settings and every run")
-    qu.add_argument("--full", action="store_true", help="the complete check: marked so in the listing and the record")
+    qu.add_argument("--full", action="store_true", help="run the complete check, `check.sh --full`, in a check's or a gate's checkout, and record it; takes no command")
+    qu.add_argument("--part", nargs="+", metavar="NAME", help="record the run, as one of the tests of these systems or files")
     qu.add_argument("--token", action="store_true", help="inside a run: hold one token while the command runs (one section)")
     qu.add_argument("command", nargs=argparse.REMAINDER, help="-- <command…>")
     mg = sub.add_parser("merge", help="hubnode: merge a job and delete its entry in that commit")

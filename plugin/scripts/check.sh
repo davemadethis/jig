@@ -18,9 +18,11 @@ if [ -x "$s" ]; then run=("$s"); else run=(bash "$s"); fi
 # A session ends a turn many times with nothing changed; rerunning the check then proves
 # nothing new. The key is the tree git would commit from this worktree, untracked files
 # included, hashed through a temporary index so the real one (and anything staged) is left
-# alone. Per worktree: each job's tree is its own. Empty when there is nothing to compare.
+# alone. Empty when there is nothing to compare. What the check said of each tree is one file
+# for every worktree, which `jig queue` reads and writes too: the newest line for a tree decides.
 here=$(git rev-parse --absolute-git-dir 2>/dev/null)
 state="$here/jig"
+quick="$gitdir/jig/quick.log"
 worktree_tree() {
   [ -n "$here" ] || return
   # A submodule enters the tree as its HEAD alone, so edits inside one would read as no change.
@@ -34,7 +36,7 @@ worktree_tree() {
 }
 tree=$(worktree_tree)
 if [ -n "$tree" ]; then
-  [ "$(cat "$state/check-passed" 2>/dev/null)" = "$tree" ] && exit 0
+  [ "$(grep "^$tree" "$quick" 2>/dev/null | tail -n 1 | cut -f 2)" = 0 ] && exit 0
   # The board and staged chat files are not code: a change to only those checks nothing.
   changed=$(git diff --name-only HEAD "$tree" 2>/dev/null) && [ -n "$changed" ] \
     && ! printf '%s\n' "$changed" | grep -qvE '^(\.jig/project/jobs\.json|\.jig/project/staging/.*)$' && exit 0
@@ -60,8 +62,12 @@ rc=$?
 mkdir -p "$state" 2>/dev/null
 # What each stop's check cost, so slow ones show up before they hit the hook's time limit.
 printf '%s\tquick\t%s\t%s\n' "$(date +%Y-%m-%dT%H:%M:%S)" "$(( $(date +%s) - start ))" "$rc" >> "$state/check.log" 2>/dev/null
+# A pass is kept only when the files are the same after it: an edit made meanwhile may have been
+# read by some of its steps and not by others.
+if [ -n "$tree" ] && { [ "$rc" != 0 ] || [ "$(worktree_tree)" = "$tree" ]; }; then
+  printf '%s\t%s\n' "$tree" "$rc" >> "$quick" 2>/dev/null
+fi
 if [ "$rc" != 2 ]; then
-  [ "$rc" = 0 ] && [ -n "$tree" ] && printf '%s\n' "$tree" > "$state/check-passed"
   cat "$out"; cat "$err" >&2
   exit "$rc"
 fi

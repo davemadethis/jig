@@ -55,7 +55,8 @@ minute. It has six hooks:
   naming `/jig:grant`, the line the owner types to start one.
 - **After an edit**, it runs the repo's own `.jig/process/scripts/format.sh`.
 - **When the agent stops**, it runs the repo's own `.jig/process/scripts/check.sh`, the quick level.
-  A repo with nothing to check has no `check.sh`, and the hook runs nothing.
+  A repo with nothing to check has no `check.sh`, and the hook runs nothing. Nor does it when the
+  [quick check](queue.md#the-quick-check) has passed on the same files, in any worktree.
   A failure there (exit 2) sends the agent back. If the agent was already sent back and no file
   has changed since the check failed, the turn ends, with a message saying why the check
   fails. Changed files that still fail send it back again, and so does the next turn.

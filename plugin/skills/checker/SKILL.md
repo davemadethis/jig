@@ -31,8 +31,9 @@ checkout; a failure nobody can reproduce is reported with that path, so it can b
 ## Check
 
 A checkout with no `check.sh` has nothing to run: say so and stop. Otherwise run the complete check once, through the queue: `(cd <checkout> && python3 .jig/jig.py queue
---full -- ./.jig/process/scripts/check.sh --full)`, output to `<out>`, timed. It waits for a slot and for
-any other complete check; jig holds the slot and never chooses what runs. When the suite makes repos, in any throwaway repo set both variables on every jig command, not by one `export`: an agent's shell may not keep it to the next command. Point them at a folder `<dir>` beside the repo, not inside its working tree, so jig's files never show as untracked there: `JIG_CONFIG=<dir>/repos.json XDG_CONFIG_HOME=<dir>/config python3 .jig/jig.py …`. That keeps the owner's own jig config untouched.
+--full)`, output to `<out>`. It takes no command: it runs the repo's `check.sh --full`, once it has
+one of the machine's slots, and saves the result, the seconds and the output. It refuses to start
+where a file is changed or untracked, naming it. When the suite makes repos, in any throwaway repo set both variables on every jig command, not by one `export`: an agent's shell may not keep it to the next command. Point them at a folder `<dir>` beside the repo, not inside its working tree, so jig's files never show as untracked there: `JIG_CONFIG=<dir>/repos.json XDG_CONFIG_HOME=<dir>/config python3 .jig/jig.py …`. That keeps the owner's own jig config untouched.
 
 It outlasts your shell's foreground limit: start it in the background with its output to the
 file, and act on its exit notice. Where the shell gives no notice, start it with
@@ -42,9 +43,9 @@ whole wait at about twice the run's usual time (`jig status` prints the last one
 the output. Never wait on a match: a process pattern can match another run's command line,
 and a log line never comes from a run that dies early.
 
-If it passes, record it in that checkout:
-`jig checked --tier <N> --effort <N> --seconds <s>`, the checker's numbers. Report the
-exit code, the seconds and the output's tail.
+When it ends, passed or not, run `jig checked` in that checkout: it reads the run jig saved,
+records its result and prints it, and exits 1 where it is no pass. A run stopped before its end is
+none: run it again. Report what it printed, the path of the output it names, and the output's tail.
 
 ## Trace
 

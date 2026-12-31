@@ -13,6 +13,9 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Added
 
+- jig records each test run: `jig queue --full` for the complete check, and `jig queue --part <system or test>… -- <command>` for some of the tests. The record holds the files it ran on, the exit code, the seconds, which tests passed and the cores it used, and the output is kept. A test runner says which tests passed through the file `JIG_PASSED` names (`docs/queue.md`).
+- A run of a minute or more says how many cores it held and used. `jig status` shows both for the last complete check, and `jig survey` says when the last two used about one core each.
+- The quick check's result is kept by the files it ran on, for every worktree, so a stop on files that already passed runs nothing.
 - **Breaking:** a repo's config says which jig it runs, as `flavor`. `jig init` writes it. In a repo set up before, add `"flavor": "jig"` to `.jig/process/config.json` by hand, in one trunk commit. Until then `jig repos add` refuses the repo, `jig repos` marks it, and `jig update` and `jig survey` name the key. Nothing else stops.
 - `jig repos` prints each repo's flavor, and reads a repo that runs `cjig` or `fjig` too. `docs/interoperability.md` says which three folders every flavor keeps and what another repo may read in each. `jig survey` lists a missing one.
 - An export can go to a private repo that exists to receive it. The export leaves that repo's `.jig/` and its agent instructions alone, and searches the files from its side, so its family's names stay plain. An entry's `visibility` must be its target's own.
@@ -26,6 +29,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 
 ### Changed
 
+- **Breaking:** `jig queue --full` takes no command and runs `check.sh --full` itself, in a gate's checkout or the one `jig checkout check` makes, and `jig checked` takes no `--tier`, `--effort` or `--seconds`: it reads the run jig saved. Each repo with a `check.sh` owes one complete run after updating, since a check recorded before isn't read. Take the old forms out of the repo's own text.
 - **Breaking:** a repo is found by its listed name, else by an alias, spelled exactly. Another case, other punctuation, or the name a repo's own config gives it finds nothing, and the refusal lists the names. Give a repo that other name as an alias (`jig repos alias <repo> <alias>`), which may now differ from its listed name only in case.
 - A repo that runs `cjig` or `fjig` counts in its family, so the commit hook and the push let its family's repos name it. The family lines of `jig repos` and `jig status` list it. A head on another flavor gives its family a name, makes its members paras when it is docs-only, and is the one a member's `data.schema` is compared with. A cited repo of another flavor is read on the trunk its config names.
 - jig puts no empty check in a repo. `jig init` writes no `check.sh`; `/jig:init` writes one from `.jig/process/templates/check.sh` when the code shows a command to run. `jig update` removes a `check.sh` that holds nothing but a template jig shipped, and names the line of your agent instructions to take out; its dry run lists the file first. In a repo with no `check.sh`, a job goes from open to release with no check started or asked for, and `jig next` and `jig survey` name the systems whose tests nothing runs.

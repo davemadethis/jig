@@ -84,6 +84,8 @@ for line in bad:
     print(f"{path}:{line}: text read or written without UTF-8 named", file=sys.stderr)
 sys.exit(1 if bad else 0)
 PY
+# The skill once called decision-cards is decide, and no page names the old one.
+! grep -rn 'decision-cards' docs >&2 || fail "a page names decision-cards: the skill is decide"
 # docs/workflows.md's pictures are derived: derive.sh redraws them at every merge, so a gate's
 # checkout, which holds trunk's copies beside the job's jig.py, isn't compared here.
 

@@ -274,19 +274,41 @@ reruns no check the builder's report shows for the same commit. Only the checker
 
 A step whose tool is missing fails the check, saying how to install it: the template's `need` does
 that. A step the repo marks optional, `if need --optional "<step>: <reason>" …`, may be skipped, and
-writes its step and reason to the file `jig queue --full` names in `JIG_SKIPPED`. `jig checked`
-reads that file from the newest finished `jig queue --full` run in the checkout, and its record
+writes its step and reason to the file `jig queue --full` names in `JIG_SKIPPED`. The run's record
 says what was not run. Such a run is not a complete check: `jig mark <job> gated` refuses it, a
 release doesn't take it for the check a batch owes, and `jig status` says it is not complete.
 `jig survey` lists each line of `check.sh` that goes on without its tool and doesn't use `need`.
 
-`jig checked --tier N --effort N --seconds S` records a complete run that passed: HEAD, the
-checker's numbers, the seconds, the date and each optional step not run, in `.git/jig/checked.log` (never committed;
-shared by every worktree). It warns when the numbers differ from the checker's. In a
-job's gate checkout that no longer holds the commit the job's newest note names, it records
-nothing and names `jig gate <job>`. In a check's checkout (`jig checkout check`) it records
-HEAD, then removes the checkout; `--trace` records nothing and removes nothing. `jig
-status` prints the last one's seconds and date: what a complete check costs here.
+**What a run records.** Two commands run tests and save what happened. `jig queue --full` takes no
+command: it runs `check.sh --full`, only in a gate's checkout or a check's (`jig checkout check`), and
+refuses to start where a file is changed or untracked, naming it. `jig queue --part <name>… --
+<command>` runs the tests of the systems, or the test files, it names, by the repo's own command; one
+that names no test is never started. A line goes to `.git/jig/checks.log` when a run starts and one
+when it ends, so a run with no end was stopped, and didn't pass. They hold the command, the date, the
+seconds, the exit code, the tests, those that passed, each optional step not run, the cores held and
+used, the value of each `JIG_` variable that isn't jig's own, and the tree: every file git would
+commit from the checkout, untracked ones too. Its output and its passed file stay in
+`.git/jig/checks/`. None of it is committed, and every worktree shares it.
+
+**Which tests passed.** The run names a file in `JIG_PASSED`. The test runner leaves out each test the
+file holds and adds each as it passes, by its path or its entry in a system's `tests`. A test it never
+added didn't pass, so a run may stop at its first failure. A runner that never writes there passes all
+the run's tests when the command exits 0, and none when it doesn't. When the command exits 0 and the
+runner named some tests, one it didn't name has no result. `.jig/process/templates/check.sh` has a loop
+that does this, `each_test`.
+
+`jig checked` reads the newest complete run on HEAD's files, records its result and prints it. It takes
+no one's word for a run: with none there, or one that never ended, it refuses. A run that failed, or
+whose files changed while it ran, is recorded as no pass, and it exits 1. A complete check counts for a
+commit when the newest one on the same files passed, and no test has failed on those files since. In a
+job's gate checkout that no longer holds the commit the job's newest note names, it records nothing and
+names `jig gate <job>`. In a check's checkout it removes the checkout once the check passed; `--trace`
+records nothing and removes nothing. `jig status` prints the last one's seconds, cores and date: what a
+complete check costs here.
+
+The quick `check.sh` is kept by its tree, in `.git/jig/quick.log`: the stop hook and `jig queue -- check.sh`
+write each result there, and the newest for the same files decides whether the hook runs it again. A pass
+is saved only when the files are the same after it. A complete check that passes saves one too.
 
 ### The queue
 
@@ -322,21 +344,21 @@ it, for a slot or for a token, otherwise every free one, and never less than its
 block holds past its minimum never holds back a run below its own: that run gets its tokens at
 once, over the budget until the block ends, by at most one minimum for each other run. Pass
 `JIG_QUEUE_WIDTH` to the command's own parallelism (`cargo -j "$JIG_QUEUE_WIDTH"`,
-`--maxWorkers`, `pytest -n`): a command that ignores it uses every core. A run whose command
+`--maxWorkers`, `pytest -n`): a command that ignores it uses every core. A run of a minute or more ends
+with `held 10 cores, used 1.0 on average`, so a runner that uses one core of ten shows; jig splits no
+suite itself. A run whose command
 asks for a token gives its block back and takes tokens one section at a time.
 
 The Stop hook's quick check doesn't queue: it has a time limit, and waiting would spend it. The
-complete check runs as `jig queue --full -- check.sh --full`: `--full` marks it in the listing
-and takes no lock of its own, so two complete checks queue like any two runs.
+complete check runs as `jig queue --full`, marked so in the listing,
+which takes no lock of its own, so two complete checks queue like any two runs.
 
-A single job keeps its own gate check: `jig queue --full -- ./.jig/process/scripts/check.sh --full`
-once in the gate's checkout, `jig
-checked` there, then `jig mark <job> gated`, which refuses without that record. With no `check.sh`
+A single job keeps its own gate check: `jig queue --full` once in the gate's checkout, `jig checked` there, then `jig mark <job> gated`, which refuses without that record. With no `check.sh`
 in the checkout it needs none.
 
 A batch of jobs gated together owes one complete check instead: each is marked `jig mark <job>
 gated --batch`, they merge in sequence with `jig sync` between them, and `jig merge` writes
-`Check: batch` into each one's merge commit. Then, in a repo with a `check.sh`, before a push or a release, `check.sh
+`Check: batch` into each one's merge commit. Then, in a repo with a `check.sh`, before a push or a release, `jig queue
 --full` runs once on trunk's tip, in the checkout `jig checkout check` makes, and `jig checked`
 there. `jig release` refuses while a merge on
 trunk since its last recorded check carries `Check: batch`. When that check fails, `jig

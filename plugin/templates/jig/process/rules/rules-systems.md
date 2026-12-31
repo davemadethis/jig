@@ -38,7 +38,9 @@ The tree is two levels deep unless the owner approves a deeper one in `deep_subs
 - `page`: the system's page, in either form (`rules-docs.md`, Documentation). A page is one system's.
 - `code`: globs of the files it owns. Any file may be code here, config such as `sdkconfig` included.
 - `tests`: the tests that guard it, as test files or globs, or the names of a suite's sections
-  until the repo splits them into files. A test asserting a whole system's facts (a schema, a
+  until the repo splits them into files. jig remembers each test by that name: its path, or its
+  entry here. A listed file that isn't code (a page, a fixture) is what a test reads, never a test
+  to run. A test asserting a whole system's facts (a schema, a
   table's columns, a route table) is listed here, so a change to the system runs it.
 - `depends`: the systems whose change can break this one, by name.
 - `subsystems`: the same shape, one level down.

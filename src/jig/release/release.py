@@ -229,7 +229,7 @@ def cmd_release(root: Path, args) -> int:
                 f"{len(owed)} merge{'s' if len(owed) > 1 else ''} since the last complete check on "
                 f"{trunk} owe{'' if len(owed) > 1 else 's'} the batch's check ("
                 + ", ".join(f"{c[:12]} {s}" for c, s in owed)
-                + f"): run `jig queue --full -- ./{CHECK} --full` on {trunk}, then `jig checked`"
+                + f"): `jig checkout check` makes the checkout to run it in, with `jig queue --full`, then `jig checked`"
                 + (f". The one recorded isn't complete (not run: {left_out}): install the tool first" if left_out else ""))
     # Released, a D-?<slug> would be frozen under its version and never get its number.
     problems += [f"{e['file']}:{e['line']} {e['id']} isn't numbered: a merge numbers it (`jig merge "

@@ -4,9 +4,11 @@
 #   bash tests/smoke.sh               every section, in parallel (JIG_SMOKE_JOBS, default the cores)
 #   bash tests/smoke.sh <section>...  only those, for a quick rerun
 #   bash tests/smoke.sh --list        the section names
+# With JIG_PASSED naming a file (jig queue --full and --part set it), the sections it holds are left
+# out, and each that passes is added.
 # Each section runs in its own process and temp folder, so sections, and whole runs started at
-# the same time, are independent. Output is printed section by section, in file order, and the
-# last case proves no section wrote jig's user files outside its own folder.
+# the same time, are independent. Output is printed section by section, in file order, and each
+# section fails if it wrote jig's user files outside its own folder.
 set -u
 # None of the caller's git variables: under `git bisect run` or a hook, a GIT_DIR left set sent the
 # sections' setup (git init, git config) into the caller's repo, which got core.bare=true.
@@ -170,6 +172,10 @@ wt() { git -c core.hooksPath=/dev/null worktree add -q "$@" 2>/dev/null; }
 tjig() { cp -r "$P/jig" .jig && rm -rf .jig/__pycache__; }
 # withcheck: this repo's check.sh, the template with one command: a repo set up without it has nothing to check.
 withcheck() { sed 's/^echo "check: quick"$/&\ntrue/' "$P/jig/process/templates/check.sh" > .jig/process/scripts/check.sh && chmod +x .jig/process/scripts/check.sh; }
+# ranfull <dir>: the complete check run in the checkout jig made there, and recorded. trunkcheck: the same
+# for trunk, in the checkout made for it, which the record removes.
+ranfull() { ( cd "$1" && $J queue --full >/dev/null 2>&1; $J checked ); }
+trunkcheck() { $J checkout check >/dev/null 2>&1; ranfull .git/jig/worktrees/check-main; }
 pcnew() {  # pcnew <dir>: a git repo with the template copied in, nothing committed
   mkdir -p "$1" && cd "$1" && git init -q -b main && git config user.email t@t && git config user.name t
   tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" .; }
@@ -1111,16 +1117,16 @@ rm $W/review-k/notes.txt
 expect_pass $J checkout review k
 msg="checkout: jig checkout check makes check-main at trunk's tip; jig checked there records it and removes it"
 $J checkout check >/dev/null 2>&1
-out=$(cd $W/check-main && $J checked --tier 3 --effort 4 --seconds 1 2>&1)
-expect_pass sh -c "test \"\$(cut -f1 .git/jig/checked.log | tail -1)\" = $(git rev-parse main) && test ! -e $W/check-main && echo \"\$0\" | grep -q 'removed $W/check-main'" "$out"
+out=$(ranfull $W/check-main 2>&1)
+expect_pass sh -c "tail -1 .git/jig/checks.log | grep -q '\"checked\": \"$(git rev-parse main)\"' && test ! -e $W/check-main && echo \"\$0\" | grep -q 'removed $W/check-main'" "$out"
 msg="checkout: check <name> --at <commit> checks that commit out; --trace there records and removes nothing"
 $J checkout check k1 --at k >/dev/null 2>&1
 out=$(cd $W/check-k1 && $J checked --trace 2>&1)
 expect_pass sh -c "test \"\$(git -C $W/check-k1 rev-parse HEAD)\" = $(git rev-parse k) && test -d $W/check-k1"
 msg="checked: a check checkout holding an untracked file that isn't ignored is recorded, then its removal refused, naming it"
-printf 'o\n' > $W/check-k1/out.txt
-out=$(cd $W/check-k1 && $J checked --tier 3 --effort 4 --seconds 1 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'check-k1 holds what no commit carries (out.txt)' && test -d $W/check-k1" "$out"
+(cd $W/check-k1 && $J queue --full >/dev/null 2>&1); printf 'o\n' > $W/check-k1/out.txt
+out=$(cd $W/check-k1 && $J checked 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && tail -1 .git/jig/checks.log | grep -q '\"checked\": \"$(git rev-parse k)\"' && echo \"\$0\" | grep -q 'check-k1 holds what no commit carries (out.txt)' && test -d $W/check-k1" "$out"
 rm $W/check-k1/out.txt
 
 msg="open: job names starting review-, check- or publisher- are refused, as gate- is"
@@ -2254,7 +2260,7 @@ done
 printf -- '- trunk\n' >> CHANGELOG.md && git commit -qam "trunk appends"
 msg="gate: with an append conflict between trunk and the note commit, the scratch checkout has trunk merged and no conflict, and the check is printed"
 out=$($J gate K 2>&1); s=.git/jig/worktrees/gate-K
-expect_pass sh -c "echo \"\$0\" | grep -qF 'cd $s && $(jprint) queue --full -- ./.jig/process/scripts/check.sh --full' && test \"\$(git -C $s rev-list --parents -n1 HEAD | wc -w | tr -d ' ')\" = 3 && test -z \"\$(git -C $s status --porcelain)\" && ! grep -q '^<<<<<<<' $s/CHANGELOG.md && grep -q '^- K' $s/CHANGELOG.md && grep -q '^- trunk' $s/CHANGELOG.md" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qF 'cd $s && $(jprint) queue --full)' && test \"\$(git -C $s rev-list --parents -n1 HEAD | wc -w | tr -d ' ')\" = 3 && test -z \"\$(git -C $s status --porcelain)\" && ! grep -q '^<<<<<<<' $s/CHANGELOG.md && grep -q '^- K' $s/CHANGELOG.md && grep -q '^- trunk' $s/CHANGELOG.md" "$out"
 msg="gate: a second gate of K, with no mark between, replaces the leftover checkout"
 expect_pass sh -c "$J gate K >/dev/null 2>&1 && test -d $s"
 msg="mark: with a tracked edit in the gate checkout, jig mark K gated refuses, naming it"
@@ -2269,7 +2275,7 @@ expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '$s holds what no com
 rm $s/left.txt
 msg="mark: jig mark K gated removes the gate checkout, ignored files and all"
 printf 'venv/\n' >> .git/info/exclude && mkdir -p $s/venv && printf 'x\n' > $s/venv/x
-( cd $s && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null 2>&1 )
+ranfull $s >/dev/null 2>&1
 printf 'staged\n' > staged.txt && git add staged.txt
 expect_pass sh -c "$J mark K gated >/dev/null 2>&1 && test ! -e $s && ! git worktree list | grep -q gate-K"
 msg="mark: jig mark K gated commits the board alone as board: K gated; a file staged before stays staged and out of it"
@@ -2917,7 +2923,7 @@ out=$($J merge k 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'job k is claimed, not gated: gate it first' && git diff --quiet HEAD" "$out"
 $J gate k >/dev/null 2>&1
 nx "a gate's checkout with no check recorded is the check, in a new session" k "k: check — checker, new session, start it now (Job; the complete check in .git/jig/worktrees/gate-k)"
-(cd .git/jig/worktrees/gate-k && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null)
+ranfull .git/jig/worktrees/gate-k >/dev/null
 nx "a recorded check is the hubnode's mark" k "k: gate — hubnode, continue the hubnode (Job; checked: \`jig mark k gated\`)"
 $J mark k gated >/dev/null
 nx "a gated job is the merge, on the owner's word, with no start word" k "k: merge — hubnode, continue the hubnode (Job; on the owner's word or a live grant's)"
@@ -3096,16 +3102,16 @@ new=$(git rev-parse --short=12 ks~1)
 msg="next: a gate checkout built from an older note is the gate again, naming both commits"
 out=$($J next ks 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^ks: gate — hubnode, continue the hubnode (Job; .git/jig/worktrees/gate-ks holds $old, not $new that .jig/process/handoffs/ks-.*-2.md names: .jig gate ks.)\$'" "$out"
-touch .git/jig/checked.log; logged=$(wc -l < .git/jig/checked.log)
+(cd .git/jig/worktrees/gate-ks && $J queue --full >/dev/null 2>&1); logged=$(wc -l < .git/jig/checks.log)
 msg="checked: in a stale gate checkout, refused, naming the note's commit and jig gate; nothing recorded"
-out=$(cd .git/jig/worktrees/gate-ks && $J checked --tier 3 --effort 4 --seconds 1 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'not $new' && echo \"\$0\" | grep -qF 'jig gate ks' && test \$(wc -l < .git/jig/checked.log) = $logged" "$out"
+out=$(cd .git/jig/worktrees/gate-ks && $J checked 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'not $new' && echo \"\$0\" | grep -qF 'jig gate ks' && test \$(wc -l < .git/jig/checks.log) = $logged" "$out"
 # A check recorded before the new handoff covers the old note only.
 $J open kt --owns 'kt/**' >/dev/null && git add -A && git commit -qm "open kt"
 (cd .git/jig/worktrees/kt && mkdir kt && printf 'x\n' > kt/x.txt && git add -A && git commit -qm x && $J reviewed >/dev/null \
   && $J handoff >/dev/null && foldin && git add -A && git commit -qm "note kt 1")
 $J gate kt >/dev/null 2>&1
-(cd .git/jig/worktrees/gate-kt && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null)
+ranfull .git/jig/worktrees/gate-kt >/dev/null
 (cd .git/jig/worktrees/kt && printf 'y\n' >> kt/x.txt && git commit -qam fix && $J reviewed --change >/dev/null \
   && $J handoff >/dev/null && foldin && git add -A && git commit -qm "note kt 2")
 msg="next: a check recorded before the new handoff doesn't make it mark gated: gate"
@@ -3121,15 +3127,15 @@ expect_pass sh -c "cd .git/jig/worktrees/gate-kt && { test \$(git rev-parse HEAD
 # A commit added on top of the note's in the checkout holds what no note named, though its first parent is the note's.
 git -C .git/jig/worktrees/gate-kt -c core.hooksPath=/dev/null commit -q --allow-empty -m "on top"
 msg="next and checked: a commit added on top in the gate checkout is stale, not the note's"
-out=$(cd .git/jig/worktrees/gate-kt && $J checked --tier 3 --effort 4 --seconds 1 2>&1); rc=$?
+out=$(cd .git/jig/worktrees/gate-kt && $J checked 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF 'jig gate kt' && $J next kt | grep -q '^kt: gate — hubnode, continue the hubnode (Job; .git/jig/worktrees/gate-kt holds '" "$out"
 git -C .git/jig/worktrees/gate-kt reset -q --hard HEAD~1
-(cd .git/jig/worktrees/gate-kt && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null)
+ranfull .git/jig/worktrees/gate-kt >/dev/null
 msg="mark gated and merge: the rebuilt checkout's check gates the job, and jig merge runs next with nothing between"
 expect_pass sh -c "$J mark kt gated >/dev/null && $J merge kt >/dev/null 2>&1"
 # Repro B: a gated job can't hand off again until it is marked back.
 $J gate ks >/dev/null 2>&1
-(cd .git/jig/worktrees/gate-ks && $J checked --tier 3 --effort 4 --seconds 1 >/dev/null)
+ranfull .git/jig/worktrees/gate-ks >/dev/null
 $J mark ks gated >/dev/null
 (cd .git/jig/worktrees/ks && printf 'z\n' >> ks/x.txt && git commit -qam fix2 && $J reviewed --change >/dev/null)
 msg="handoff: refused while trunk's board has the job gated, naming jig mark ready"
@@ -3561,15 +3567,13 @@ for j in K L M N O; do
     && printf 'x=1\n' > "$j.py" && { [ $j = L ] || [ $j = N ] || [ $j = O ] || printf '%s\n' "$j" > common.txt; } && git add -A \
     && git commit -qm "$j" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && pcfold && git add -A && git commit -qm "note $j" )
 done
-msg="gate: an executable check.sh is printed as ./.jig/process/scripts/check.sh, and marking gated is the cleanup, not a hand-run remove"
+msg="gate: the complete check is printed as jig queue --full, and marking gated is the cleanup, not a hand-run remove"
 out=$($J gate L 2>&1); git worktree remove --force .git/jig/worktrees/gate-L 2>/dev/null
-expect_pass sh -c "echo \"\$0\" | grep -qF 'queue --full -- ./.jig/process/scripts/check.sh --full' && echo \"\$0\" | grep -q 'jig mark L gated, which removes .git/jig/worktrees/gate-L' && ! echo \"\$0\" | grep -q 'git worktree remove'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qF 'queue --full)' && echo \"\$0\" | grep -q 'jig mark L gated, which removes .git/jig/worktrees/gate-L' && ! echo \"\$0\" | grep -q 'git worktree remove'" "$out"
 chmod -x .jig/process/scripts/check.sh && git add .jig/process/scripts/check.sh && git commit -qm "check.sh not executable"
-# Windows has no exec bit: chmod -x changes nothing, and jig prints ./check.sh, which jig queue starts through bash.
-NX='bash '; [ -z "$win" ] || NX=
-msg="gate: a check.sh that isn't executable is printed as bash ./.jig/process/scripts/check.sh"
-out=$($J gate L 2>&1); git worktree remove --force .git/jig/worktrees/gate-L 2>/dev/null
-expect_pass sh -c "echo \"\$0\" | grep -qF 'queue --full -- ${NX}./.jig/process/scripts/check.sh --full'" "$out"
+msg="queue --full: a check.sh that isn't executable runs through bash"
+out=$($J gate L 2>&1; cd .git/jig/worktrees/gate-L && $J queue --full 2>&1); git worktree remove --force .git/jig/worktrees/gate-L 2>/dev/null
+expect_pass sh -c "echo \"\$0\" | grep -qx 'check: full'" "$out"
 gated K; $J merge K >/dev/null 2>&1
 msg="gate: M conflicts with trunk in common.txt: the gate stops, naming it, and removes its own checkout"
 out=$($J gate M 2>&1); rc=$?
@@ -8396,8 +8400,8 @@ msg="no check: jig checkout check makes no checkout and says why"
 out=$($J checkout check 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx 'no check: main has none, so there is no checkout to run it in' && test ! -e .git/jig/worktrees/check-main" "$out"
 msg="no check: jig checked records nothing"
-out=$(cd .git/jig/worktrees/gate-K && $J checked --tier 3 --effort 4 --seconds 1 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q 'no check: this repo has none' && test ! -e .git/jig/checked.log" "$out"
+out=$(cd .git/jig/worktrees/gate-K && $J checked 2>&1 && $J queue --full 2>&1)
+expect_pass sh -c "test \$(echo \"\$0\" | grep -c 'no check: this repo has none') = 2 && test ! -e .git/jig/checks.log" "$out"
 msg="no check: mark gated, then merge, go on"
 expect_pass sh -c "$J mark K gated >/dev/null 2>&1 && $J merge K >/dev/null 2>&1 && test -f src/k.c"
 $J open L >/dev/null && git add -A && git commit -qm "open L"
@@ -8408,7 +8412,7 @@ msg="no check: next promises a batch's job no check on trunk"
 out=$($J next L 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^L: merge' && ! echo \"\$0\" | grep -q 'one check'" "$out"
 $J merge L >/dev/null 2>&1
 msg="no check: status says so, and nothing is recorded as passed"
-out=$($J status 2>&1); expect_pass sh -c "echo \"\$0\" | grep -qx 'no check: this repo has none' && ! echo \"\$0\" | grep -q 'last complete check' && test ! -e .git/jig/checked.log" "$out"
+out=$($J status 2>&1); expect_pass sh -c "echo \"\$0\" | grep -qx 'no check: this repo has none' && ! echo \"\$0\" | grep -q 'last complete check' && test ! -e .git/jig/checks.log" "$out"
 msg="no check: release says so and goes on, a batch's merge included"
 out=$($JREL --version 1.0.0 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qx 'no check: this repo has none' && git tag | grep -qx v1.0.0" "$out"
@@ -8478,29 +8482,27 @@ expect_pass sh -c "test \"\$(grep -c '^ *# need ' '$TC')\" -ge 11 && ! grep -E '
 
 git add -A && git commit -qm "a check with an optional step"
 export XDG_STATE_HOME="$T/nc-state"
-full() { $J queue --full -- ./$C --full >/dev/null 2>&1; }
-full; $J checked --tier 3 --effort 4 --seconds 5 > "$T/nc.out" 2>&1
-h=$(git rev-parse HEAD)
+trunkcheck > "$T/nc.out" 2>&1
 msg="skipped: jig checked records the step and its reason, from the newest jig queue --full run"
-expect_pass sh -c "grep -qx '$h	3	4	5	$(date +%Y-%m-%d)		ui tests: no display on every machine' .git/jig/checked.log && grep -q 'not complete. Not run: ui tests' '$T/nc.out'"
+expect_pass sh -c "grep -q '\"skipped\": \[\"ui tests: no display on every machine\"\]' .git/jig/checks.log && grep -q 'not complete. Not run: ui tests' '$T/nc.out'"
 msg="skipped: status shows the run as not complete, never as the last complete check"
 out=$($J status 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^last check: not complete, .*not run: ui tests: no display' && ! echo \"\$0\" | grep -q '^last complete check'" "$out"
 $J open M >/dev/null && git add -A && git commit -qm "open M"
 ( cd .git/jig/worktrees/M && printf 'int m;\n' > src/m.c && git add -A && git commit -qm m && $J reviewed >/dev/null \
   && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note M" )
-$J gate M >/dev/null 2>&1; ( cd .git/jig/worktrees/gate-M && full; $J checked --tier 3 --effort 4 --seconds 5 >/dev/null 2>&1 )
+$J gate M >/dev/null 2>&1; ranfull .git/jig/worktrees/gate-M >/dev/null 2>&1
 msg="skipped: mark gated refuses the run, naming the step and --batch, and next says the same"
 out=$($J mark M gated 2>&1); rc=$?; out2=$($J next M 2>&1)
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"isn't complete (not run: ui tests.*gated --batch\" && echo \"\$1\" | grep -q \"^M: gate .*isn't complete (not run: ui tests.*gated --batch\"" "$out" "$out2"
 $J mark M gated --batch >/dev/null 2>&1; $J merge M >/dev/null 2>&1
-full; $J checked --tier 3 --effort 4 --seconds 5 >/dev/null 2>&1
+trunkcheck >/dev/null 2>&1
 msg="skipped: a release refuses the batch's merge on a run that skipped a step, naming it"
 out=$($JREL --version 1.1.0 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"merge M.*isn't complete (not run: ui tests\" && ! git tag | grep -qx v1.1.0" "$out"
 mkdir -p "$T/nc-bin" && printf '#!/bin/sh\n' > "$T/nc-bin/jig-no-such-tool" && chmod +x "$T/nc-bin/jig-no-such-tool"
-PATH="$T/nc-bin:$PATH" full; $J checked --tier 3 --effort 4 --seconds 6 >/dev/null 2>&1
+( PATH="$T/nc-bin:$PATH"; trunkcheck >/dev/null 2>&1 )
 msg="skipped: with the tool there, the next run is complete, and the release takes it"
-expect_pass sh -c "$J status | grep -q '^last complete check: 6s' && ! $J status | grep -q 'not complete' && $JREL --version 1.1.0 >/dev/null 2>&1 && git tag | grep -qx v1.1.0"
+expect_pass sh -c "$J status | grep -q '^last complete check: [0-9]*s' && ! $J status | grep -q 'not complete' && $JREL --version 1.1.0 >/dev/null 2>&1 && git tag | grep -qx v1.1.0"
 
 msg="levels: a check with commands in its quick part alone is whole: --full runs both parts, the quick one ran, and its record gates a job"
 sed 's/^echo "check: quick"$/&\necho "quick ran"/' "$TC" > $C && git add -A && git commit -qm "quick alone"
@@ -8508,7 +8510,7 @@ $J open Q >/dev/null && git add -A && git commit -qm "open Q"
 ( cd .git/jig/worktrees/Q && printf 'int q;\n' > src/q.c && git add -A && git commit -qm q && $J reviewed >/dev/null \
   && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note Q" )
 $J gate Q >/dev/null 2>&1
-out=$(cd .git/jig/worktrees/gate-Q && $J queue --full -- ./$C --full 2>/dev/null; $J checked --tier 3 --effort 4 --seconds 1 2>&1)
+out=$(cd .git/jig/worktrees/gate-Q && $J queue --full 2>/dev/null; $J checked 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx 'quick ran' && echo \"\$0\" | grep -qx 'check: full' && $J mark Q gated >/dev/null 2>&1" "$out"
 
 $J merge Q >/dev/null 2>&1
@@ -8519,9 +8521,10 @@ msg="no check: a job that removes the check trunk has is refused by the gate and
 out=$($J gate Z 2>&1); rc=$?; out2=$($J mark Z gated 2>&1); rc2=$?; out3=$($J mark Z gated --batch 2>&1); rc3=$?
 expect_pass sh -c "test $rc != 0 -a $rc2 != 0 -a $rc3 != 0 && for o in \"\$0\" \"\$1\" \"\$2\"; do echo \"\$o\" | grep -qF 'job Z removes $C, which main has' || exit 1; done && ! echo \"\$0\" | grep -q 'no check:'" "$out" "$out2" "$out3"
 msg="checked: with no check.sh here while trunk has one, nothing is recorded"
-n=$(wc -l < .git/jig/checked.log)
-expect_refuse sh -c "cd .git/jig/worktrees/Z && $J checked --tier 3 --effort 4 --seconds 1"
-expect_pass test "$(wc -l < .git/jig/checked.log)" = "$n"
+n=$(wc -l < .git/jig/checks.log)
+expect_refuse sh -c "cd .git/jig/worktrees/Z && $J checked"
+expect_refuse sh -c "cd .git/jig/worktrees/Z && $J queue --full"
+expect_pass test "$(wc -l < .git/jig/checks.log)" = "$n"
 $J open Y >/dev/null && git add -A && git commit -qm "open Y"
 git rm -q $C && git commit -qm "no check, on the owner's word"
 ( cd .git/jig/worktrees/Y && printf 'int y2;\n' > src/y2.c && git add -A && git commit -qm y && $J reviewed >/dev/null \
@@ -8534,7 +8537,7 @@ $J open F >/dev/null && git add -A && git commit -qm "open F"
   && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note F" )
 msg="no check: a job that adds the first check.sh is gated on it: the gate prints the run, next names the checker, and mark waits for the record"
 out=$($J gate F 2>&1); out2=$($J next F 2>&1); out3=$($J mark F gated 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'queue --full -- .*check.sh --full' && echo \"\$1\" | grep -q '^F: check . checker' && echo \"\$2\" | grep -q 'no complete check is recorded'" "$out" "$out2" "$out3"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'jig.py queue --full)' && echo \"\$1\" | grep -q '^F: check . checker' && echo \"\$2\" | grep -q 'no complete check that passed is recorded'" "$out" "$out2" "$out3"
 $J mark F gated --batch >/dev/null 2>&1
 msg="no check: gated in a batch, that job's next still promises the one check on trunk"
 out=$($J next F 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^F: merge .*then one check on main for the batch'" "$out"
@@ -8590,40 +8593,40 @@ s=.git/jig/worktrees/gate-K
 msg="mark: gated with no gate checkout at all is refused, naming jig gate and jig checked"
 out=$($J mark K gated 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'no gate checkout for K: .jig gate K.*jig checked' && grep -q '\"state\": \"claimed\"' .jig/project/jobs.json" "$out"
-msg="gate: prints check.sh --full through jig queue --full in the scratch checkout, the check step's tier and effort, jig checked and jig mark gated"
+msg="gate: prints jig queue --full in the scratch checkout, the check step's tier and effort, jig checked and jig mark gated"
 out=$($J gate K 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qF '(cd $s && $(jprint) queue --full -- ./.jig/process/scripts/check.sh --full)' && echo \"\$0\" | grep -q 'check step runs it: tier 3, effort 4' && echo \"\$0\" | grep -qF 'checked --tier 3 --effort 4 --seconds <s>' && echo \"\$0\" | grep -q 'jig mark K gated'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qF '(cd $s && $(jprint) queue --full)' && echo \"\$0\" | grep -q 'check step runs it: tier 3, effort 4' && echo \"\$0\" | grep -qF '(cd $s && $(jprint) checked)' && echo \"\$0\" | grep -q 'jig mark K gated'" "$out"
 msg="gate: a repo override of the checker shows its numbers"
 setroles '{"checker": {"tier": 2, "effort": 3, "reason": "r"}}'
 out=$($J gate K 2>&1); git checkout -q -- .jig/process/config.json
-expect_pass sh -c "echo \"\$0\" | grep -q 'tier 2, effort 3' && echo \"\$0\" | grep -qF 'checked --tier 2 --effort 3'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q 'tier 2, effort 3'" "$out"
 msg="mark: gated with no jig checked record for the gate checkout's commit is refused, naming jig checked"
 out=$($J mark K gated 2>&1); rc=$?
 expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'jig checked' && test -d $s" "$out"
 msg="mark: a record for another (older) commit is refused too"
-$J checked --tier 3 --effort 4 --seconds 1 >/dev/null 2>&1
+trunkcheck >/dev/null 2>&1
 expect_refuse $J mark K gated
-msg="checked: records HEAD, the numbers, the seconds and the date in the common git dir's jig/checked.log"
-h=$(git -C $s rev-parse HEAD)
-( cd $s && $J checked --tier 3 --effort 4 --seconds 7 >/dev/null 2>&1 )
-expect_pass grep -qx "$h	3	4	7	$(date +%Y-%m-%d)" .git/jig/checked.log
-msg="checked: numbers that differ from the check step's warn, naming both"
-out=$(cd $s && $J checked --tier 2 --effort 4 --seconds 7 2>&1 >/dev/null)
-expect_pass sh -c "echo \"\$0\" | grep -q 'warning: recorded tier 2, effort 4; the check step is tier 3, effort 4'" "$out"
+msg="checked: with no run on HEAD's files it refuses and records nothing, and takes no numbers from its caller"
+n=$(wc -l < .git/jig/checks.log)
+out=$(cd $s && $J checked 2>&1); rc=$?; out2=$(cd $s && $J checked --tier 3 --effort 4 --seconds 1 2>&1); rc2=$?
+expect_pass sh -c "test $rc != 0 -a $rc2 = 2 && echo \"\$0\" | grep -q 'nothing recorded: no complete check has run' && echo \"\$1\" | grep -q 'unrecognized arguments: --tier' && test \$(wc -l < .git/jig/checks.log) = $n" "$out" "$out2"
+msg="checked: records the newest run on HEAD's files, for HEAD, with the seconds jig measured"
+h=$(git -C $s rev-parse HEAD); out=$(ranfull $s 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -qE '^checked $(echo $h | cut -c1-12): passed, [0-9]+s' && tail -1 .git/jig/checks.log | grep -q '\"checked\": \"$h\"'" "$out"
 msg="mark: after jig checked in the checkout, gated passes and removes the checkout"
 expect_pass sh -c "$J mark K gated >/dev/null 2>&1 && test ! -e $s"
-msg="status: prints the last complete check's seconds and date"
+msg="status: prints the last complete check's seconds, the cores it held and used, and its date"
 out=$($J status 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -q \"last complete check: 7s on $(date +%Y-%m-%d)\"" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qE \"^last complete check: [0-9]+s(, held [0-9]+ cores, used [0-9.]+ on average)?, on $(date +%Y-%m-%d) \""  "$out"
 git add -A && git commit -qm "K gated" && $J merge K >/dev/null 2>&1
 msg="merge: a job gated with its own check has no Check trailer"
 expect_refuse sh -c "git log -1 --format=%B | grep -q '^Check:'"
-$J checked --tier 3 --effort 4 --seconds 2 >/dev/null 2>&1      # trunk, checked after K
+trunkcheck >/dev/null 2>&1      # trunk, checked after K
 # A release protocol, so jig release gets as far as its refusals.
 sed -i.bak '/^# TODO: release protocol/d' .jig/process/scripts/release.sh && rm .jig/process/scripts/release.sh.bak
 printf 'mkdir -p dist && printf x > "dist/app-$version.zip"\n' >> .jig/process/scripts/release.sh
 board "b['release'] = {'artifacts': ['dist/app-*.zip']}" && git add -A && git commit -qm "release protocol"
-$J checked --tier 3 --effort 4 --seconds 2 >/dev/null 2>&1
+trunkcheck >/dev/null 2>&1
 for j in L M N; do $J open $j >/dev/null; done; git add -A && git commit -qm "open L M N"
 for j in L M N; do
   ( cd .git/jig/worktrees/$j && printf 'x=1\n' > $j.py && { [ $j != M ] || printf 'x\n' > broken; } && git add -A && git commit -qm $j \
@@ -8639,7 +8642,7 @@ expect_pass sh -c "git log -1 --format='%(trailers:key=Check,valueonly)' | grep 
 for j in M N; do $J mark $j gated --batch >/dev/null && $J merge $j >/dev/null 2>&1; done
 msg="release: refuses while merges since the last checked trunk commit carry Check: batch, naming them"
 out=$($JREL --version 1.0.0 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"3 merges since the last complete check.*merge L.*merge M.*merge N.*check.sh --full\" && ! git tag | grep -q ." "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q \"3 merges since the last complete check.*merge L.*merge M.*merge N.*jig queue --full\" && ! git tag | grep -q ." "$out"
 msg="checked --trace: lists the merges since the last checked trunk commit, oldest first"
 out=$($J checked --trace 'test ! -f broken' 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -A3 'oldest first' | sed -n '2,4p' | sed 's/^ *[0-9a-f]* //' | tr '\n' ' ' | grep -qx 'merge L merge M merge N '" "$out"
@@ -8656,8 +8659,8 @@ wt --detach .git/jig/worktrees/check-main main
 out=$(cd .git/jig/worktrees/check-main && $J checked --trace 'test ! -f broken' 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -A3 'oldest first' | sed -n '2,4p' | sed 's/^ *[0-9a-f]* //' | tr '\n' ' ' | grep -qx 'merge L merge M merge N '" "$out"
 git worktree remove --force .git/jig/worktrees/check-main
-msg="release: after check.sh --full and jig checked on trunk HEAD, it passes"
-bash .jig/process/scripts/check.sh --full >/dev/null && $J checked --tier 3 --effort 4 --seconds 3 >/dev/null 2>&1
+msg="release: after jig queue --full and jig checked on trunk HEAD, it passes"
+trunkcheck >/dev/null 2>&1
 expect_pass sh -c "$JREL --version 1.0.0 >/dev/null 2>&1 && git tag | grep -qx v1.0.0"
 msg="release: --force still overrides the batch's owed check"
 $J open O >/dev/null; git add -A && git commit -qm "open O"
@@ -8682,11 +8685,11 @@ expect_pass test "$(git diff --cached; git ls-files -s)" = "$before"
 msg="stop hook: a touched file runs it again, an untracked one too"
 printf 'more\n' >> s.txt; stop; printf 'new\n' > u.txt; stop
 expect_pass test "$(runs)" = 3
-msg="stop hook: the pass is keyed under the worktree's git dir"
-expect_pass test -s .git/jig/check-passed
+msg="stop hook: each pass is kept by its tree, in the git dir every worktree shares"
+expect_pass sh -c "test \$(wc -l < .git/jig/quick.log) = 3 && ! cut -f2 .git/jig/quick.log | grep -vqx 0 && git cat-file -e \$(tail -1 .git/jig/quick.log | cut -f1)"
 msg="stop hook: each run's level, seconds and exit code are appended to the git dir's jig/check.log"
 expect_pass sh -c "test \"\$(wc -l < .git/jig/check.log | tr -d ' ')\" = 3 && tail -1 .git/jig/check.log | grep -qE '	quick	[0-9]+	0\$'"
-git add -A && git commit -qm "all in"; rm -f .git/jig/check-passed
+git add -A && git commit -qm "all in"; rm -f .git/jig/quick.log
 msg="stop hook: a change to only .jig/project/jobs.json or .jig/project/staging/ runs nothing"
 printf '{"x": {}}\n' > .jig/project/jobs.json && printf 'x\n' > .jig/project/staging/f.md; stop
 expect_pass test "$(runs)" = 3
@@ -8745,10 +8748,11 @@ expect_pass test "$got" = 0101
 msg="stop hook: nothing jig ships sets the host's block limit"
 expect_refuse grep -rq CLAUDE_CODE_STOP_HOOK_BLOCK_CAP "$P/.."
 git checkout -q -- .jig/process/scripts/check.sh s.txt; printf xxxxx > "$T/cl-runs"
-msg="stop hook: in a linked worktree, the pass is keyed under that worktree's own git dir"
+msg="stop hook: a linked worktree reads and writes the same results: other files there run the check once, then the same files in the first checkout run nothing"
 wt "$T/cl-hook-wt" -b side && stop_wt() { CLAUDE_PROJECT_DIR="$T/cl-hook-wt" bash "$P/../scripts/check.sh" </dev/null >/dev/null 2>&1; }
-stop_wt; stop_wt
-expect_pass sh -c "test -s .git/worktrees/cl-hook-wt/jig/check-passed && test \"\$(cat .git/worktrees/cl-hook-wt/jig/check-passed)\" != \"\$(cat .git/jig/check-passed 2>/dev/null)\" && test \"\$(wc -c < '$T/cl-runs' | tr -d ' ')\" = 6"
+printf 'side\n' > "$T/cl-hook-wt/side.txt"; stop_wt; stop_wt; printf 'side\n' > side.txt; git add -A; git -C "$T/cl-hook-wt" add -A; stop
+expect_pass sh -c "test ! -e .git/worktrees/cl-hook-wt/jig/quick.log && test \"\$(wc -c < '$T/cl-runs' | tr -d ' ')\" = 6"
+git rm -qf --cached side.txt; rm side.txt
 msg="stop hook: an edit inside a submodule is a change: it runs again"
 SUB="$T/cl-sub"; mkdir -p "$SUB" && (cd "$SUB" && git init -q -b main && git config user.email t@t && git config user.name t && printf 'a\n' > a.c && git add -A && git commit -qm sub)
 git -c protocol.file.allow=always submodule add -q "$SUB" lib >/dev/null 2>&1 && git commit -qm "lib" >/dev/null 2>&1
@@ -8768,16 +8772,124 @@ msg="update: the template's check.sh, which reads --full, is not listed"
 withcheck && git commit -qam "two levels"
 expect_refuse sh -c "$UP 2>&1 | grep -q 'never reads --full'"
 
-# The CI route is gone: a complete check runs on the machine's queue like any run.
-cd "$CL"
-h=$(git rev-parse HEAD)
-msg="checked: --ci is no option, and records nothing"
-n0=$(cat .git/jig/checked.log 2>/dev/null | wc -l | tr -d ' ')
-out=$($J checked --ci https://github.com/o/r/actions/runs/42 --tier 3 --effort 4 --seconds 9 2>&1); rc=$?
-expect_pass sh -c "test $rc = 2 && test \$(cat .git/jig/checked.log 2>/dev/null | wc -l | tr -d ' ') = $n0" "$out"
-msg="checked: a record from the CI route, with its URL as a sixth field, is still read"
-printf '%s\t3\t4\t9\t2026-01-02\thttps://github.com/o/r/actions/runs/42\n' "$h" >> .git/jig/checked.log
-expect_pass sh -c "$J status 2>&1 | grep -qF 'last complete check: 9s on 2026-01-02'"
+# What a run records, and what counts. The suite reads fail.<n> files outside the repo to choose what fails.
+RR="$T/rr"; pcnew "$RR" && mkdir -p src tests docs && printf 'x=1\n' > src/a.py && printf 'x\n' > docs/page.md && printf 'a\n' > tests/a.py && printf 'b\n' > tests/b.py
+export CTL="$T/rr-ctl"; mkdir -p "$CTL"
+cat > "$T/rr-suite" <<'SH'
+one() { [ ! -e "$CTL/fail.${1##*/}" ]; }
+if [ "$full" = 1 ]; then
+  if [ -e "$CTL/mute" ]; then [ ! -e "$CTL/fail" ] || fail "broken"; else each_test one tests/a.py tests/b.py suite || fail "tests failed"; fi
+  if [ -e "$CTL/hang" ]; then echo $$ > "$CTL/hanging"; exec sleep 30; fi
+  [ ! -e "$CTL/edit" ] || printf 'late\n' >> src/a.py
+fi
+SH
+{ sed '/^# --- quick/,$d' "$TC"; printf 'printf x >> "$CTL/quick"\n[ ! -e "$CTL/quick-edit" ] || date +%%s%%N > during.txt\n'; cat "$T/rr-suite"; printf 'exit 0\n'; } > .jig/process/scripts/check.sh; chmod +x .jig/process/scripts/check.sh
+git add -A && git commit -qm init && $J init --visibility private >/dev/null
+board "b['systems'] = {'app': {'page': 'docs/page.md', 'code': ['src/**'], 'tests': ['tests/*.py', 'docs/page.md', 'suite']}, 'bare': {'page': 'docs/page.md', 'code': ['lib/**'], 'tests': ['docs/page.md']}}" && git add -A && git commit -qm board
+export XDG_STATE_HOME="$T/rr-state"
+# lastrun <python expression on r, the newest run, its lines joined>
+cat > "$T/lastrun.py" <<'PY'
+import json, sys
+runs = {}
+for l in open(".git/jig/checks.log", encoding="utf-8"):
+    e = json.loads(l); runs.setdefault(e["run"], {}).update(e)
+rs = list(runs.values()); r = rs[-1]
+import os, pathlib
+kept = lambda k: pathlib.Path(".git/jig/checks", r["run"] + k).read_text(encoding="utf-8")
+sys.exit(0 if eval(sys.argv[1]) else str(r))
+PY
+lastrun() { python3 "$T/lastrun.py" "$1"; }
+CM=.git/jig/worktrees/check-main
+msg="queue --full: refused in a checkout that isn't a check's or a gate's, naming the checker, and with a command; nothing is recorded"
+out=$($J queue --full 2>&1); rc=$?; out2=$($J queue --full -- true 2>&1); rc2=$?
+expect_pass sh -c "test $rc != 0 -a $rc2 = 2 && echo \"\$0\" | grep -q \"the complete check is the checker's\" && echo \"\$1\" | grep -q 'takes no command' && test ! -e .git/jig/checks.log" "$out" "$out2"
+$J checkout check >/dev/null 2>&1
+msg="queue --full: refused where a file is changed or untracked, naming it; nothing is recorded"
+printf 'y\n' >> $CM/src/a.py; printf 'n\n' > $CM/new.txt; out=$(cd $CM && $J queue --full 2>&1); rc=$?; git -C $CM checkout -q -- src/a.py; rm $CM/new.txt
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'src/a.py, new.txt changed or untracked' && test ! -e .git/jig/checks.log" "$out"
+msg="record: a pass holds its start and end, exit code, seconds, date, command, tests, those that passed, cores and tree, and its output and passed file are kept"
+out=$(cd $CM && $J queue --full 2>&1)
+expect_pass lastrun "r['exit'] == 0 and r['end'] >= r['start'] and r['seconds'] >= 0 and r['date'] and 'check.sh --full' in r['cmd'] and r['tests'] == ['tests/a.py', 'tests/b.py', 'suite'] and r['passed'] == r['tests'] and r['skipped'] == [] and r['held'] >= 1 and 'used' in r and r['tree'] == r['tree_after'] == '$(git rev-parse 'HEAD^{tree}')' and 'check: full' in kept('.out') and kept('.passed').split() == r['tests']"
+msg="record: until jig checked, that run makes no commit checked"
+expect_refuse sh -c "$J status | grep -q '^last complete check'"
+msg="record: a complete check that passes saves its tree as the quick check's pass, so a stop on those files runs nothing"
+before=$(cat "$CTL/quick"); CLAUDE_PROJECT_DIR="$RR" bash "$P/../scripts/check.sh" </dev/null >/dev/null 2>&1
+expect_pass test "$(cat "$CTL/quick")" = "$before"
+msg="record: a failure names what failed, what passed and its output, exits 1 at jig checked, and keeps the checkout"
+touch "$CTL/fail.b.py"; out=$(ranfull $CM 2>&1); rc=$?
+expect_pass sh -c "test $rc = 1 && test -d $CM && echo \"\$0\" | grep -qE ': failed \(exit 2\).*Its output: .git/jig/checks/.*\.out'" "$out"
+expect_pass lastrun "r['exit'] == 2 and r['passed'] == ['tests/a.py', 'suite'] and len(rs) == 2 and all(os.path.exists('.git/jig/checks/%s.out' % x['run']) for x in rs)"
+rm "$CTL/fail.b.py"
+msg="record: a run killed half way has a start and no end, is no pass, and keeps the tests it had passed"
+touch "$CTL/hang"; (cd $CM && exec $J queue --full >/dev/null 2>&1) & p1=$!
+for i in $(seq 100); do [ -s "$CTL/hanging" ] && break; sleep 0.1; done
+kill -9 $p1; wait $p1 2>/dev/null; kill $(cat "$CTL/hanging"); rm -f "$CTL/hang" "$CTL/hanging"
+out=$(cd $CM && $J checked 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q 'nothing recorded: .*was stopped before its end'" "$out"
+expect_pass lastrun "'exit' not in r and kept('.passed').split() == ['tests/a.py', 'tests/b.py', 'suite']"
+msg="record: a complete check whose files changed while it ran is no pass, and saves no pass for the quick check"
+n=$(wc -l < .git/jig/quick.log); touch "$CTL/edit"; out=$(ranfull $CM 2>&1); rc=$?; rm "$CTL/edit"; git -C $CM checkout -q -- src/a.py
+expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'no pass, since a file changed while it ran' && test $(wc -l < .git/jig/quick.log) = $n" "$out"
+msg="record: a runner that names no test: all of them passed at exit 0, none otherwise, and the failure points at docs/queue.md"
+touch "$CTL/mute"; (cd $CM && $J queue --full >/dev/null 2>&1); lastrun "r['passed'] == r['tests'] and kept('.passed') == ''"; ok1=$?
+touch "$CTL/fail"; out=$(cd $CM && $J queue --full 2>&1); lastrun "r['passed'] == [] and r['exit'] == 2"; ok2=$?; rm "$CTL/mute" "$CTL/fail"
+expect_pass sh -c "test $ok1$ok2 = 00 && echo \"\$0\" | grep -c 'docs/queue.md' | grep -qx 1" "$out"
+
+# Counting at a commit: the newest complete run on its files, and no test failing on them since.
+counts() { $J status | grep -q '^last complete check'; }
+ranfull $CM >/dev/null 2>&1; counts; c1=$?
+part() { $J queue --part "$1" -- sh -c "$2" >/dev/null 2>&1; }
+msg="counts: a test that failed at the same commit ends the check's pass, until it passes again"
+part tests/b.py 'exit 1'; counts; c2=$?; part tests/b.py 'echo tests/b.py >> "$JIG_PASSED"'; counts; c3=$?
+expect_pass test "$c1$c2$c3" = 010
+msg="counts: a failure on other files, an untracked one among them, says nothing of the commit"
+printf 'n\n' > new.txt; part tests/b.py 'exit 1'; rm new.txt; counts; c1=$?
+[ -n "$win" ] || { chmod +x src/a.py; part tests/b.py 'exit 1'; lastrun "r['tree'] != '$(git rev-parse 'HEAD^{tree}')'"; c2=$?; chmod -x src/a.py; }
+expect_pass test "$c1${c2:-0}" = 00
+msg="counts: a pass under another value of a JIG_ variable doesn't count, and one jig sets itself changes nothing"
+( export JIG_TARGET=x; counts ); c1=$?; ( export JIG_CONFIG="$T/other.json" JIG_QUEUE_LONG=5; counts ); c2=$?
+expect_pass test "$c1$c2" = 10
+msg="record --part: a system runs its test files and its own names, never the page it lists; a test the runner didn't name at exit 0 has no result"
+part app 'echo suite >> "$JIG_PASSED"'
+expect_pass lastrun "r['kind'] == 'part' and r['tests'] == ['tests/a.py', 'tests/b.py', 'suite'] and r['passed'] == ['suite'] and r['exit'] == 0"
+expect_pass counts
+msg="record --part: a system or a file that names no test starts nothing and records nothing, and an unknown name is refused"
+n=$(wc -l < .git/jig/checks.log); part bare "touch '$T/rr-ran'"; r1=$?; part docs/page.md "touch '$T/rr-ran'"; r2=$?; part nosuch "touch '$T/rr-ran'"; r3=$?
+expect_pass sh -c "test $r1 != 0 -a $r2 != 0 -a $r3 = 2 && test ! -e '$T/rr-ran' && test $(wc -l < .git/jig/checks.log) = $n"
+msg="record --part: what the command prints reaches the caller, each stream its own, and a process it leaves behind doesn't hold the run"
+s0=$(date +%s); $J queue --part suite -- sh -c 'echo to-out; echo to-err >&2; sleep 20 & exit 3' >"$T/rr.out" 2>"$T/rr.err"; rc=$?
+expect_pass sh -c "test $rc = 3 && test $(( $(date +%s) - s0 )) -lt 15 && grep -qx to-out '$T/rr.out' && ! grep -q to-err '$T/rr.out' && grep -qx to-err '$T/rr.err'"
+expect_pass lastrun "sorted(kept('.out').split()) == ['to-err', 'to-out']"
+
+# The quick check run through the queue, and the stop hook, share each tree's result.
+qstop() { CLAUDE_PROJECT_DIR="$RR" bash "$P/../scripts/check.sh" </dev/null >/dev/null 2>&1; }
+msg="quick: a pass through jig queue is the stop hook's too"
+printf 'q\n' >> src/a.py; $J queue -- .jig/process/scripts/check.sh >/dev/null 2>&1; before=$(cat "$CTL/quick"); qstop
+expect_pass test "$(cat "$CTL/quick")" = "$before"
+msg="quick: the newest result for the files decides: a failure after a pass makes the stop hook run it again"
+printf '%s\t2\n' "$(tail -1 .git/jig/quick.log | cut -f1)" >> .git/jig/quick.log; qstop
+expect_refuse test "$(cat "$CTL/quick")" = "$before"
+msg="quick: an edit made while it ran saves no pass, from jig queue or the stop hook"
+n=$(wc -l < .git/jig/quick.log); touch "$CTL/quick-edit"; $J queue -- .jig/process/scripts/check.sh >/dev/null 2>&1; qstop; rm "$CTL/quick-edit" during.txt
+expect_pass test "$(wc -l < .git/jig/quick.log)" = "$n"
+git checkout -q -- src/a.py
+
+msg="survey: two complete checks that held 3 cores or more and used about one are said, and one that used more isn't"
+cat > "$T/forge.py" <<'PY'
+import json, sys
+with open(".git/jig/checks.log", "a", encoding="utf-8") as f:
+    for i, used in enumerate(sys.argv[2:]):
+        run = f"9999999999999-{sys.argv[1]}{i}"
+        f.write(json.dumps({"run": run, "kind": "complete", "date": "2026-01-02", "start": 1, "cmd": "x", "tree": run, "commit": "c", "vars": {}, "tests": [], "held": 10}) + "\n")
+        f.write(json.dumps({"run": run, "end": 2, "exit": 0, "seconds": 90, "used": float(used), "passed": [], "skipped": [], "tree_after": run}) + "\n")
+        f.write(json.dumps({"run": run, "checked": "c0ffee"}) + "\n")
+PY
+line='jig saw about one core in use in the last two complete checks: if the test runner can run side by side, pass it `$JIG_QUEUE_WIDTH`'
+python3 "$T/forge.py" 1 1.0 1.1; $J survey 2>&1 | grep -qxF "$line"; r1=$?; python3 "$T/forge.py" 2 1.0 4.0; $J survey 2>&1 | grep -qxF "$line"; r2=$?
+expect_pass test "$r1$r2" = 01
+msg="status: the last complete check's cores, held and used"
+expect_pass sh -c "$J status | grep -qx 'last complete check: 90s, held 10 cores, used 4.0 on average, on 2026-01-02 (c0ffee)'"
+unset CTL
 }
 
 # ---------------------------------------------------------------- the SessionStart role line
@@ -10846,18 +10958,39 @@ upto "test -s child.pid"
 kill -9 $p1; wait $p1 2>/dev/null
 expect_pass sh -c "$Jq queue | grep -qx 'running: 0'"
 kill $(cat child.pid) 2>/dev/null; rm -f child.pid
-msg="queue: no command after --full or --token is a usage error, and --token outside a run is refused"
-expect_pass sh -c "$Jq queue --full >/dev/null 2>&1; test \$? = 2 && $Jq queue --token >/dev/null 2>&1; test \$? = 2 && $Jq queue --token -- true 2>&1 | grep -q 'inside .jig queue'"
+msg="queue: no command after --token is a usage error, and --token outside a run is refused"
+expect_pass sh -c " $Jq queue --token >/dev/null 2>&1; test \$? = 2 && $Jq queue --token -- true 2>&1 | grep -q 'inside .jig queue'"
 
-# --full takes no lock of its own: two complete checks run side by side like any two runs.
-# The first asks for a token as smoke's runner does, so it holds none while it waits.
+# --full takes no lock of its own: a complete check runs beside another run like any two.
+# It asks for a token as smoke's runner does, so it holds none while it waits.
 setqs '{"width": 2}'
-$Jq queue --full -- sh -c "$Jq queue --token -- true; $(waitfor endF)" & p1=$!
+{ sed '/^# --- quick/,$d' "$P/jig/process/templates/check.sh"; printf 'bash smoke_jq.sh queue --token -- true\n%s\n' "$(waitfor endF)"; } > .jig/process/scripts/check.sh; chmod +x .jig/process/scripts/check.sh
+git add -A && git commit -qm "a check that waits" && $J checkout check >/dev/null 2>&1
+(cd .git/jig/worktrees/check-main && $Jq queue --full >/dev/null 2>&1) & p1=$!
 upto "$Jq queue | grep -qx 'running: 1'"
-msg="queue --full: a second complete check runs beside the first, and the listing marks it"
+msg="queue --full: another run goes beside a complete check, and the listing marks it"
 out=$(listing)
-expect_pass sh -c "$Jq queue --full -- touch '$T/F2' && test -e '$T/F2' && echo \"\$0\" | grep -q '\[complete check\]'" "$out"
+expect_pass sh -c "$Jq queue -- touch '$T/F2' && test -e '$T/F2' && echo \"\$0\" | grep -q '\[complete check\]'" "$out"
 touch "$T/endF"; wait $p1
+
+# The cores a run used, its minute shortened. Windows reports no time for what a program started.
+if [ -z "$win" ]; then
+  msg="cores: a long run says what it held and used at its end, more for a busy command than for one that sleeps; a section and a short run say nothing"
+  used() { sed -n 's/^held [0-9]* cores, used \([0-9.]*\) on average$/\1/p' "$1"; }
+  JIG_QUEUE_LONG=1 $Jq queue -- python3 -c 'import time; e = time.time() + 2
+while time.time() < e: pass' 2> "$T/busy.err"
+  JIG_QUEUE_LONG=1 $Jq queue -- sleep 1.5 2> "$T/idle.err"
+  JIG_QUEUE_LONG=0 $Jq queue -- sh -c "$Jq queue --token -- true" 2> "$T/sec.err"; $Jq queue -- true 2> "$T/short.err"
+  expect_pass python3 -c "import sys; b, i = map(float, sys.argv[1:]); sys.exit(not b > i)" "$(used "$T/busy.err")" "$(used "$T/idle.err")"
+  expect_pass sh -c "test \$(grep -c '^held ' '$T/sec.err') = 1 && test ! -s '$T/short.err'"
+fi
+
+# smoke's own passed list: a section the file holds is left out, and one that passes is added.
+msg="smoke: a run leaves out each section JIG_PASSED holds and adds each that passes; with all of them held it runs none"
+printf 'glossary_form\n' > "$T/sp"
+o1=$(JIG_PASSED="$T/sp" bash "$ROOT/tests/smoke.sh" glossary_form walkthrough 2>&1); r1=$?
+o2=$(JIG_PASSED="$T/sp" bash "$ROOT/tests/smoke.sh" glossary_form walkthrough 2>&1); r2=$?
+expect_pass sh -c "test $r1$r2 = 00 && test \"\$(tr '\n' ' ' < '$T/sp')\" = 'glossary_form walkthrough ' && echo \"\$1\" | grep -q 'every section named has passed already' && ! echo \"\$1\" | grep -q PASS" "$o1" "$o2"
 
 # The slot a run holds, told by JIG_QUEUE_SLOT: s1 and s2 overlap, s1t is a section of s1's run.
 $Jq queue -- sh -c "echo \$JIG_QUEUE_SLOT > '$T/s1'; $Jq queue --token -- sh -c 'echo \$JIG_QUEUE_SLOT' > '$T/s1t'; $(waitfor endS)" & p1=$!
@@ -12826,8 +12959,8 @@ expect_pass sh -c "test $rc = 0 && echo '$OC' | grep -qE '^[0-7][0-9A-Z]{25}\$' 
 sec_decide() {
 K="$ROOT/plugin/skills"; DC="$K/decide/SKILL.md"
 card=$(sed -n '/^## A working card/,/^## An editable-text block/p' "$DC")
-msg="decide: the skill is decide, drawn only when the owner calls it, and decision-cards is gone from plugin and docs"
-expect_pass sh -c "grep -qx 'name: decide' '$DC' && grep -q 'Use only when the owner calls /jig:decide' '$DC' && grep -q 'no skill draws one on its own' '$DC' && grep -q 'subnode.s questions go to the hubnode, never onto a card' '$DC' && test ! -e '$K/decision-cards' && ! grep -rq 'decision-cards' '$ROOT/plugin' '$ROOT/docs'"
+msg="decide: the skill is decide, drawn only when the owner calls it, and decision-cards is gone from plugin (check.sh reads docs)"
+expect_pass sh -c "grep -qx 'name: decide' '$DC' && grep -q 'Use only when the owner calls /jig:decide' '$DC' && grep -q 'no skill draws one on its own' '$DC' && grep -q 'subnode.s questions go to the hubnode, never onto a card' '$DC' && test ! -e '$K/decision-cards' && ! grep -rq 'decision-cards' '$ROOT/plugin'"
 msg="decide: every block has What, Why and How, its options, and Elaborate, Hold and Other"
 expect_pass sh -c "grep -q 'What, Why and How' '$DC' && grep -q 'Three standing buttons on every block: Elaborate, Hold and Other' '$DC' && echo \"\$0\" | grep -q '\[\"What\", d.what\], \[\"Why\", d.why\], \[\"How\", d.how\]' && echo \"\$0\" | grep -q 'button(\"Other\", true)' && echo \"\$0\" | grep -q 'Elaborate: d =>' && echo \"\$0\" | grep -q 'Hold: d =>'" "$card"
 msg="decide: Other is a text input per block whose answer reads on <item>: <text>, and clicking it again clears it"
@@ -13388,7 +13521,9 @@ if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, it
   # A home of its own too, the one default left that names the machine: a command that drops the
   # variables above writes here, where the isolation case finds it, never in the owner's config.
   mkdir -p "$T/home" && export HOME="$T/home" USERPROFILE="$T/home"
-  unset JIG_QUEUE_RUN JIG_QUEUE_WIDTH JIG_QUEUE_SLOT JIG_SKIPPED
+  # The run's passed file is this runner's alone: a section's own `jig queue` runs set their own.
+  passed=${JIG_PASSED:-}
+  unset JIG_QUEUE_RUN JIG_QUEUE_WIDTH JIG_QUEUE_SLOT JIG_SKIPPED JIG_PASSED
   # A machine set up as the owner's are: a token key beside the repos list.
   python3 -c "import os, sys; open(sys.argv[1], 'wb').write(os.urandom(32))" "$T/token-key"
   exec > "$2/$3.out" 2>&1 < /dev/null
@@ -13396,6 +13531,13 @@ if [ "${1:-}" = --unit ]; then        # --unit <run folder> <unit>: one unit, it
     declare -F "sec_$s" >/dev/null || { bad "no section $s"; continue; }
     cd "$T" && "sec_$s"
   done
+  # Proved from inside the run, so another session's jig work on the machine can't fail it: the
+  # unit's own home holds nothing jig writes, its user files all in the unit's own folders. Here, in
+  # the unit, so one that leaks is never written as passed.
+  for d in "$2/${3%%,*}/home/.config/jig" "$2/${3%%,*}/home/.local/state/jig"; do
+    [ ! -e "$d" ] || bad "isolation: $3 wrote jig's user files outside its own folder: $d"
+  done
+  [ "$fail" != 0 ] || [ -z "$passed" ] || echo "$3" | tr , '\n' >> "$passed"
   echo $fail > "$2/$3.rc"; exit 0
 fi
 
@@ -13417,6 +13559,16 @@ if [ -n "$win" ]; then
   [ -x "$RUN/py/Scripts/python.exe" ] || { echo "smoke: no Python runs as ${JIG_PYTHON:-python3}: run smoke through jig queue, or set JIG_PYTHON" >&2; exit 2; }
   cp "$RUN/py/Scripts/python.exe" "$RUN/py/Scripts/python3.exe"
   export PATH="$RUN/py/Scripts:$PATH"
+fi
+# What the run's passed file already holds is left out. Two sections of one unit share its state, so
+# a unit goes only when all of them have passed.
+if [ -s "${JIG_PASSED:-}" ]; then
+  left=
+  for u in $pick; do
+    for s in $(echo "$u" | tr , ' '); do grep -qxF "$s" "$JIG_PASSED" || { left="$left $u"; break; }; done
+  done
+  pick=$left
+  [ -n "$pick" ] || { echo "smoke: every section named has passed already"; rm -rf "$RUN"; exit $fail; }
 fi
 echo "smoke: sections run in $RUN"
 # Smoke's own git and Python, not the machine's: a clone copies no local identity, so without
@@ -13471,17 +13623,6 @@ for u in $UNITS; do
   rc=$(cat "$RUN/$u.rc" 2>/dev/null) || rc=""
   [ "$rc" = 0 ] || { [ "$rc" = 1 ] || echo "FAIL  section $u did not finish"; fail=1; }
 done
-
-
-# Proved from inside the run, so another session's jig work on the machine can't fail it: each
-# unit's own home holds nothing jig writes, its user files all in the unit's own folders.
-msg="isolation: no section wrote jig's user files outside its own folder"
-leaks=
-for u in $pick; do
-  h="$RUN/${u%%,*}/home"
-  for d in "$h/.config/jig" "$h/.local/state/jig"; do [ ! -e "$d" ] || leaks="$leaks $d"; done
-done
-if [ -z "$leaks" ]; then ok "$msg"; else bad "$msg: written in$leaks"; fi
 
 rm -rf "$RUN"
 exit $fail

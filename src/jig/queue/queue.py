@@ -6,11 +6,11 @@ import os
 import shlex
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
 from jig.base.git import die, git
-from jig.base.paths import skipped_file
 from jig.base.files import bash, read_text, script_cmd, write_text
 from jig.base.locks import held, remove_file, stamp, try_lock
 
@@ -21,6 +21,7 @@ from jig.base.locks import held, remove_file, stamp, try_lock
 # order, and a token per core that goes where it finishes work earliest.
 QUEUE_WIDTH = 3          # the experiment's ruling: three runs at once kept git status under 0.25s
 QUEUE_SETTINGS = ("reserve", "width")
+LONG_RUN = 60            # seconds from which a run says how many cores it used (JIG_QUEUE_LONG, a test's)
 POLL = 0.2               # seconds between a waiter's looks; a section takes minutes
 
 
@@ -197,16 +198,49 @@ def where_run() -> str:
     return git("rev-parse", "--show-toplevel") or Path.cwd().as_posix()
 
 
-def run_command(cmd: list[str], env: dict | None = None) -> int:
-    """Run CMD and return its exit code, the shell's way for a signal. The command never
-    inherits a lock: a process it leaves behind would hold a slot or token long after the run.
-    The trade is that a jig killed outright frees them early."""
+class Tee:
+    """Passes one of a command's streams on as it comes, and adds it to the run's kept output."""
+    def __init__(self, source, to, keep):
+        self.source, self.to, self.keep, self.waiting = source, to, keep, False
+        self.thread = threading.Thread(target=self.copy, daemon=True)
+        self.thread.start()
+
+    def copy(self) -> None:
+        while True:
+            self.waiting = True
+            data = os.read(self.source.fileno(), 65536)
+            self.waiting = False
+            if not data:
+                return
+            self.keep.write(data)
+            try:
+                self.to.write(data)
+                self.to.flush()
+            except (OSError, ValueError):
+                pass        # whoever read it has gone (`| head`); the run's kept output has it all
+
+    def finish(self) -> None:
+        """Wait for what the command wrote. A process it left behind holds the stream open long
+        after, so a second with nothing to read is the end."""
+        quiet = time.monotonic()
+        while self.thread.is_alive() and time.monotonic() - quiet < 1:
+            self.thread.join(0.05)
+            if not self.waiting:
+                quiet = time.monotonic()
+
+
+def run_command(cmd: list[str], env: dict | None = None, keep: Path | None = None) -> int:
+    """Run CMD and return its exit code, the shell's way for a signal; with KEEP, add what it
+    prints to that file too. The command never inherits a lock: a process it leaves behind would
+    hold a slot or token long after the run. The trade is that a jig killed outright frees them
+    early."""
     # Windows starts no .sh itself, and a bare `bash` there is found in System32 first, WSL's:
     # bash() is Git's.
     run = cmd if os.name != "nt" else (script_cmd(cmd[0]) + cmd[1:] if cmd[0].endswith(".sh")
                                        else [bash(), *cmd[1:]] if cmd[0] == "bash" else cmd)
+    pipe = subprocess.PIPE if keep else None
     try:
-        proc = subprocess.Popen(run, env=env)
+        proc = subprocess.Popen(run, env=env, stdout=pipe, stderr=pipe)
     except OSError as e:
         die(f"cannot run {cmd[0]}: {e.strerror}", 127)
     # A stop sent to jig reaches the command too, so nothing is freed under a run still going.
@@ -216,9 +250,13 @@ def run_command(cmd: list[str], env: dict | None = None) -> int:
     for sig in (signal.SIGTERM, getattr(signal, "SIGHUP", None)):
         if sig is not None:
             signal.signal(sig, forward)
+    kept = keep.open("ab", buffering=0) if keep else None
+    tees = [Tee(proc.stdout, sys.stdout.buffer, kept), Tee(proc.stderr, sys.stderr.buffer, kept)] if kept else []
     while True:
         try:
             rc = proc.wait()
+            for t in tees:
+                t.finish()
             # Git for Windows' sh, killed, exits with the signal in the second byte (15 << 8),
             # which a shell taking the low byte would read as 0, a success.
             if os.name == "nt" and rc > 0 and not rc & 0xFF and (rc >> 8) < 65:
@@ -228,61 +266,72 @@ def run_command(cmd: list[str], env: dict | None = None) -> int:
             continue        # the terminal sent it to the command as well; wait for its exit
 
 
-def cmd_queue(root: Path, args) -> int:
-    """Run a command holding one of the machine's slots and its tokens, and return its exit
-    code; with --token, one section of a run holding one token; with no command, the settings
-    and every run. jig holds slots and tokens; it never chooses what runs."""
-    s = queue_settings()
-    qdir = queue_dir()
+def run_section(cmd: list[str]) -> int:
+    """Run CMD, one section of a run, holding one of the run's tokens, and return its exit code."""
+    s, qdir = queue_settings(), queue_dir()
     qdir.mkdir(parents=True, exist_ok=True)
-    cmd = args.command[1:] if args.command[:1] == ["--"] else args.command
-    if args.token:
-        run = os.environ.get("JIG_QUEUE_RUN", "")
-        if not cmd or args.full:
-            die("usage: jig queue --token -- <command…>, inside a `jig queue` run", 2)
-        if not run:
-            die("--token takes one of a run's tokens: run it inside `jig queue -- <command…>`, "
-                "which sets JIG_QUEUE_RUN", 2)
-        # A run whose command asks for tokens gives back the block it took at its start: its
-        # sections take theirs one at a time from here.
-        with PoolLock(qdir):
-            (qdir / f"taking-{run}").touch()
-            # Emptied before it is removed: a block file Windows won't remove yet would still
-            # count its tokens while the run holds its slot, and no token would be granted again.
-            block = qdir / f"block-{run}"
-            if block.exists():
-                write_text(block, "0")
-            remove_file(block)
-        tok = take_token(qdir, run, s)
-        try:
-            return run_command(cmd)
-        finally:
-            tok.close()
-            remove_file(Path(tok.name))
+    run = os.environ.get("JIG_QUEUE_RUN", "")
+    if not run:
+        die("--token takes one of a run's tokens: run it inside `jig queue -- <command…>`, "
+            "which sets JIG_QUEUE_RUN", 2)
+    # A run whose command asks for tokens gives back the block it took at its start: its
+    # sections take theirs one at a time from here.
+    with PoolLock(qdir):
+        (qdir / f"taking-{run}").touch()
+        # Emptied before it is removed: a block file Windows won't remove yet would still
+        # count its tokens while the run holds its slot, and no token would be granted again.
+        block = qdir / f"block-{run}"
+        if block.exists():
+            write_text(block, "0")
+        remove_file(block)
+    tok = take_token(qdir, run, s)
+    try:
+        return run_command(cmd)
+    finally:
+        tok.close()
+        remove_file(Path(tok.name))
 
-    if not cmd:
-        if args.full:
-            die("usage: jig queue --full -- <command…>", 2)
-        with PoolLock(qdir):
-            st = pool_state(qdir)
-        print(f"budget: {s['budget']} tokens ({s['cores']} cores, reserve {s['reserve']})")
-        print(f"width: {s['width']} runs at once")
-        print(f"minimum: {s['minimum']} tokens a run")
-        print(f"settings: {queue_settings_file()}")
-        print(f"running: {len(st['runs'])}")
-        for r, h in st["runs"].items():
-            print(f"  {run_line(h, st['tokens'][r])}")
-        print(f"waiting: {len(st['waiting'])}")
-        for h in st["waiting"]:
-            print(f"  {run_line(h)}")
-        return 0
 
+def show_queue() -> int:
+    """Print the machine's settings and every run, holding a slot or waiting for one."""
+    s, qdir = queue_settings(), queue_dir()
+    qdir.mkdir(parents=True, exist_ok=True)
+    with PoolLock(qdir):
+        st = pool_state(qdir)
+    print(f"budget: {s['budget']} tokens ({s['cores']} cores, reserve {s['reserve']})")
+    print(f"width: {s['width']} runs at once")
+    print(f"minimum: {s['minimum']} tokens a run")
+    print(f"settings: {queue_settings_file()}")
+    print(f"running: {len(st['runs'])}")
+    for r, h in st["runs"].items():
+        print(f"  {run_line(h, st['tokens'][r])}")
+    print(f"waiting: {len(st['waiting'])}")
+    for h in st["waiting"]:
+        print(f"  {run_line(h)}")
+    return 0
+
+
+def children_time() -> float:
+    """The processor seconds of every command this process started and waited for, and of what
+    those waited for in turn."""
+    t = os.times()
+    return t.children_user + t.children_system
+
+
+def run_in_slot(cmd: list[str], full: bool = False, begin=None, keep: Path | None = None) -> dict:
+    """Run CMD holding one of the machine's slots and its tokens, and return its exit code, its
+    seconds, the cores it held at its start and how many it used on average, None where the system
+    doesn't say. BEGIN is called with the cores held once the run has its slot, just before CMD
+    starts, and returns variables to add to its environment. FULL marks the run in the listing.
+    jig holds slots and tokens; it never chooses what runs."""
+    s, qdir = queue_settings(), queue_dir()
+    qdir.mkdir(parents=True, exist_ok=True)
     me = run_id()
     info = {"cmd": shlex.join(cmd), "where": where_run(), "pid": os.getpid(),
-            "since": int(time.time()), "full": args.full, "run": me}
+            "since": int(time.time()), "full": full, "run": me}
     wait = try_lock(qdir / f"wait-{me}.lock")
     stamp(wait, info)
-    slot = skipped = None
+    slot = None
     said = False
     try:
         # Strictly in arrival order: only the earliest waiter looks for a free slot, so a later
@@ -312,22 +361,22 @@ def cmd_queue(root: Path, args) -> int:
         # up to its minimum, arrives as they end, and stops arriving once the command asks for
         # tokens itself.
         want, due = take_token(qdir, me, s, block=True, size=True)
-        import threading
         threading.Thread(target=lambda: [take_token(qdir, me, s, block=True) for _ in range(due)],
                          daemon=True).start()
         env = dict(os.environ, JIG_QUEUE_RUN=me, JIG_QUEUE_WIDTH=str(want),
                    JIG_QUEUE_SLOT=str(number))
-        if args.full:
-            skipped = skipped_file().with_name(f"skipped-{me}")
-            skipped.parent.mkdir(parents=True, exist_ok=True)
-            write_text(skipped, "")
-            env["JIG_SKIPPED"] = str(skipped)
-        return run_command(cmd, env)
+        env.update(begin(want) if begin else {})
+        start, busy = time.monotonic(), children_time()
+        rc = run_command(cmd, env, keep)
+        took = time.monotonic() - start
+        busy = children_time() - busy
+        # Windows gives a process no time of its children's: always 0 there.
+        used = None if os.name == "nt" else round(busy / max(took, 0.001), 1)
+        if used is not None and took >= float(os.environ.get("JIG_QUEUE_LONG") or LONG_RUN):
+            print(f"held {want} cores, used {used} on average", file=sys.stderr)
+        return {"exit": rc, "seconds": round(took), "held": want, "used": used}
     finally:
         with PoolLock(qdir):
             for f in (f"block-{me}", f"taking-{me}"):
                 remove_file(qdir / f)
         slot.close()
-        # Last, and only once the run has ended, so what is read there is always a whole run's.
-        if skipped:
-            os.replace(skipped, skipped_file())

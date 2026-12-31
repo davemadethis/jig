@@ -35,7 +35,8 @@ The hubnode runs `python3 .jig/jig.py gate <job>`. A gate refuses a job
 whose `after` jobs haven't merged, or one with no handoff note. Then it sets up a scratch
 checkout of the noted commit, with trunk merged in. It prints the complete check to run
 there, but it never runs it. A session in the checker [role](glossary.md#role) runs it
-there and records the pass with `python3 .jig/jig.py checked`.
+there with `python3 .jig/jig.py queue --full`, and records how it went with `python3 .jig/jig.py checked`,
+which reads the [run jig saved](queue.md#what-a-run-records).
 
 Then the hubnode runs `python3 .jig/jig.py mark <job> gated`, which removes the scratch
 checkout, and commits `.jig/project/jobs.json` on trunk. The mark refuses until a complete check is recorded: a run that skipped an optional step isn't one.
@@ -46,7 +47,7 @@ A checkout with no `.jig/process/scripts/check.sh` has nothing to run or record,
 A job is built in [its own worktree](jobs.md#worktrees). Every other worktree a step needs is made by a jig command, and the command that records the step removes it. Working alone, with no job, you remove the gate's checkout yourself, with the command `jig gate` prints. A review reads a commit in
 `.git/jig/worktrees/review-<job>`, made by `python3 .jig/jig.py checkout review <job>` and
 removed by `jig reviewed` there. A check of trunk runs in `check-<name>`, made by `jig checkout check`
-and removed by `jig checked` there. A private repo's publish runs in `publisher-<tag>`, made by
+and removed by `jig checked` there when the check passed. A private repo's publish runs in `publisher-<tag>`, made by
 `jig checkout publish <tag>` and removed when `jig export --check` passes. The gate's checkout works
 the same way. Each removal first checks that nothing in the checkout is anyone's work: a branch,
 a merge in progress, a tracked change or an untracked file that isn't ignored stops it, named.
@@ -74,5 +75,5 @@ first `investigate` says the same. A job that has used its first Bug and is bloc
 
 - `python3 .jig/jig.py next` prints the [next step](#next-step) of each job. A step in a new session, and a draft's read, says `start it now`: the hubnode starts it without asking. With no job named, on trunk, it names each spec in flight that no open job builds.
 - `python3 .jig/jig.py gate <job>` checks a handoff can merge and sets up its scratch checkout. It refuses a job whose handed-off commit has no recorded review, or one that left blocking findings.
-- `python3 .jig/jig.py checkout review <job>`, `checkout check [<name>] [--at <ref>]` and `checkout publish <tag>` make the checkout a review, a check or a publish runs in. `jig reviewed`, `jig checked` and `jig export --check`, run there, remove it once the step is recorded. `checkout review` also prints the review packet, all a reviewer is given: the kind of review, the checkout, the spec, the diff's commands, the last review's findings and the command that records the verdict.
+- `python3 .jig/jig.py checkout review <job>`, `checkout check [<name>] [--at <ref>]` and `checkout publish <tag>` make the checkout a review, a check or a publish runs in. `jig reviewed`, `jig checked` and `jig export --check`, run there, remove it once the step is recorded; a check that failed keeps its checkout, to trace the failure in. `checkout review` also prints the review packet, all a reviewer is given: the kind of review, the checkout, the spec, the diff's commands, the last review's findings and the command that records the verdict.
 - `python3 .jig/jig.py reviewed` records that a commit had its review. A job's reviewer runs it in the review checkout, with its findings on stdin (`--findings`); the job's worktree can't record that review or replace it.

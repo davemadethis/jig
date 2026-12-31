@@ -9,7 +9,7 @@ from pathlib import Path
 
 from jig.base.paths import CHECK, CITES, DECISIONS, DIR, IDEAS, NO_CHECK, SPECS
 from jig.base.git import die, differing, git, main_root, matches, show_at
-from jig.base.files import python, runs_itself, shell_word
+from jig.base.files import python, shell_word
 from jig.board.board import Board
 from jig.items.specs import bug_for, spec_section
 from jig.items.items import is_spec
@@ -225,7 +225,7 @@ def cmd_gate(root: Path, args) -> int:
         return 1
     holds = f"{scratch} holds {commit[:12]} with {trunk} merged in."
     if (where / CHECK).is_file():
-        say_check(board, where, scratch, holds)
+        say_check(board, scratch, holds)
     else:
         print(f"{holds} {NO_CHECK}\n")
     # The merge closes the job's spec and its `Bug-for:` specs alike (close_specs).
@@ -253,21 +253,17 @@ def cmd_gate(root: Path, args) -> int:
     return 0
 
 
-def say_check(board: Board, where: Path, scratch: str, holds: str) -> None:
-    """Print the complete check to run in the gate's checkout WHERE, and the command that records it."""
+def say_check(board: Board, scratch: str, holds: str) -> None:
+    """Print the complete check to run in the gate's checkout SCRATCH, and the command that records it."""
     print(f"{holds} Run the project checks there; jig never runs them:\n")
-    # As the hooks run it: itself when executable (any language), through bash when not.
-    check = f"./{CHECK}"
     # A subshell: a shell left inside the checkout would sit in a deleted folder once it's removed.
     # The complete level: the gate is the check step's, the one place it runs per job.
     # Through the queue: two complete checks at once each run slower than both in turn.
-    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py queue --full -- "
-          f"{'' if runs_itself(where / check) or os.name == 'nt' else 'bash '}{check} --full)")
+    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py queue --full)")
     step = role_settings(board.data)[0]["checker"]
-    print(f"\nThe check step runs it: tier {step['tier']}, effort {step['effort']}. When it passes, "
-          f"record it there, with the seconds it took:")
-    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py checked --tier {step['tier']} "
-          f"--effort {step['effort']} --seconds <s>)")
+    print(f"\nThe check step runs it: tier {step['tier']}, effort {step['effort']}. When it ends, "
+          "record it there:")
+    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py checked)")
     print()
 
 
