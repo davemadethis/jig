@@ -100,7 +100,9 @@
       "docs/systems.md",
       "docs/glossary.md",
       "docs/hooks.md",
-      "docs/survey.md"
+      "docs/survey.md",
+      "src/jig/reviews/steps.py",
+      "src/jig/reviews/gate.py"
     ],
     "reserved": {}
   }
