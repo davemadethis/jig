@@ -114,7 +114,12 @@
       "docs/systems.md",
       "docs/glossary.md",
       "docs/hooks.md",
-      "docs/survey.md"
+      "docs/survey.md",
+      "plugin/skills/init/SKILL.md",
+      "plugin/skills/help/SKILL.md",
+      "plugin/templates/jig/process/rules/rules-data.md",
+      "assets/roles-and-flows-light.svg",
+      "assets/roles-and-flows-dark.svg"
     ],
     "reserved": {}
   }
