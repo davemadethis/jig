@@ -14837,9 +14837,12 @@ def newest_complete(runs: list[dict]) -> dict | None:
 
 
 def failed_tests(runs: list[dict]) -> list[str]:
-    """The tests whose newest result in RUNS is a failure."""
+    """The tests whose newest result in RUNS is a failure, from the newest complete check on: that
+    run was one of every test, so what failed before it says nothing now, also of a test its
+    runner didn't name."""
+    whole = max((i for i, r in enumerate(runs) if r["kind"] == "complete"), default=0)
     last: dict[str, bool] = {}
-    for r in runs:
+    for r in runs[whole:]:
         last.update(results(r))
     return [t for t, ok in last.items() if not ok]
 

@@ -8778,7 +8778,7 @@ export CTL="$T/rr-ctl"; mkdir -p "$CTL"
 cat > "$T/rr-suite" <<'SH'
 one() { [ ! -e "$CTL/fail.${1##*/}" ]; }
 if [ "$full" = 1 ]; then
-  if [ -e "$CTL/mute" ]; then [ ! -e "$CTL/fail" ] || fail "broken"; else each_test one tests/a.py tests/b.py suite || fail "tests failed"; fi
+  if [ -e "$CTL/mute" ]; then [ ! -e "$CTL/fail" ] || fail "broken"; else each_test one tests/a.py $([ -e "$CTL/less" ] || echo tests/b.py) suite || fail "tests failed"; fi
   if [ -e "$CTL/hang" ]; then echo $$ > "$CTL/hanging"; exec sleep 30; fi
   [ ! -e "$CTL/edit" ] || printf 'late\n' >> src/a.py
 fi
@@ -8842,6 +8842,11 @@ part() { $J queue --part "$1" -- sh -c "$2" >/dev/null 2>&1; }
 msg="counts: a test that failed at the same commit ends the check's pass, until it passes again"
 part tests/b.py 'exit 1'; counts; c2=$?; part tests/b.py 'echo tests/b.py >> "$JIG_PASSED"'; counts; c3=$?
 expect_pass test "$c1$c2$c3" = 010
+msg="counts: a complete check that passes ends an older failure on the same files, of a test its runner doesn't name too"
+$J checkout check >/dev/null 2>&1
+touch "$CTL/fail.b.py"; ranfull $CM >/dev/null 2>&1; counts; c1=$?; rm "$CTL/fail.b.py"
+touch "$CTL/less"; ranfull $CM >/dev/null 2>&1; r2=$?; counts; c2=$?; rm "$CTL/less"
+expect_pass test "$c1$r2$c2" = 100
 msg="counts: a failure on other files, an untracked one among them, says nothing of the commit"
 printf 'n\n' > new.txt; part tests/b.py 'exit 1'; rm new.txt; counts; c1=$?
 [ -n "$win" ] || { chmod +x src/a.py; part tests/b.py 'exit 1'; lastrun "r['tree'] != '$(git rev-parse 'HEAD^{tree}')'"; c2=$?; chmod -x src/a.py; }
@@ -10961,17 +10966,18 @@ kill $(cat child.pid) 2>/dev/null; rm -f child.pid
 msg="queue: no command after --token is a usage error, and --token outside a run is refused"
 expect_pass sh -c " $Jq queue --token >/dev/null 2>&1; test \$? = 2 && $Jq queue --token -- true 2>&1 | grep -q 'inside .jig queue'"
 
-# --full takes no lock of its own: a complete check runs beside another run like any two.
-# It asks for a token as smoke's runner does, so it holds none while it waits.
+# --full takes no lock of its own: two complete checks run side by side like any two runs.
+# Each asks for a token as smoke's runner does, so it holds none while it waits.
 setqs '{"width": 2}'
 { sed '/^# --- quick/,$d' "$P/jig/process/templates/check.sh"; printf 'bash smoke_jq.sh queue --token -- true\n%s\n' "$(waitfor endF)"; } > .jig/process/scripts/check.sh; chmod +x .jig/process/scripts/check.sh
-git add -A && git commit -qm "a check that waits" && $J checkout check >/dev/null 2>&1
+git add -A && git commit -qm "a check that waits" && $J checkout check >/dev/null 2>&1; $J checkout check two >/dev/null 2>&1
 (cd .git/jig/worktrees/check-main && $Jq queue --full >/dev/null 2>&1) & p1=$!
 upto "$Jq queue | grep -qx 'running: 1'"
-msg="queue --full: another run goes beside a complete check, and the listing marks it"
-out=$(listing)
-expect_pass sh -c "$Jq queue -- touch '$T/F2' && test -e '$T/F2' && echo \"\$0\" | grep -q '\[complete check\]'" "$out"
-touch "$T/endF"; wait $p1
+(cd .git/jig/worktrees/check-two && $Jq queue --full >/dev/null 2>&1) & p2=$!
+msg="queue --full: a second complete check runs beside the first, and the listing marks it"
+upto "$Jq queue | grep -qx 'running: 2'"; out=$(listing)
+touch "$T/endF"; wait $p1; r1=$?; wait $p2; r2=$?
+expect_pass sh -c "test $r1$r2 = 00 && echo \"\$0\" | grep -c '\[complete check\]' | grep -qx 2" "$out"
 
 # The cores a run used, its minute shortened. Windows reports no time for what a program started.
 if [ -z "$win" ]; then

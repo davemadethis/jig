@@ -39,9 +39,10 @@ The tree is two levels deep unless the owner approves a deeper one in `deep_subs
 - `code`: globs of the files it owns. Any file may be code here, config such as `sdkconfig` included.
 - `tests`: the tests that guard it, as test files or globs, or the names of a suite's sections
   until the repo splits them into files. jig remembers each test by that name: its path, or its
-  entry here. A listed file that isn't code (a page, a fixture) is what a test reads, never a test
-  to run. A test asserting a whole system's facts (a schema, a
-  table's columns, a route table) is listed here, so a change to the system runs it.
+  entry here. A glob here names test files, and a helper they share needs no entry:
+  `tests/test_*.py`, not `tests/*.py`. A listed file that isn't code (a page, a fixture) is what a
+  test reads, never a test to run. A test asserting a whole system's facts (a schema, a table's
+  columns, a route table) is listed here, so a change to the system runs it.
 - `depends`: the systems whose change can break this one, by name.
 - `subsystems`: the same shape, one level down.
 - `frozen`: `true`, or no key: the code of the system and its subsystems changes only on the
