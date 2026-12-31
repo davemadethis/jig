@@ -18,7 +18,9 @@ dropped.
 
 `jig repos` reads what each listed repo [declares](interoperability.md#declaration), and prints its
 flavor. `dotfolder` finds the folder that says it, whichever flavor's it is, and writes nothing there.
-What a repo says to its family and to the privacy search is read on its trunk, whatever its checkout has out.
+What a repo says to its family and to the privacy search is read on its trunk. A checkout may be on a
+branch that holds another flavor's config, naming another trunk: jig then reads both trunks, puts the
+repo in no family where it finds two configs, and lets the search refuse every name they give.
 A repo whose config can't be read or lacks a required key, or that has two flavors' dotfolders, is marked in the list
 with what to do by hand. `jig repos add` refuses it. A repo with no config is listed and added all the
 same. One marked repo stops nothing in the others.

@@ -219,11 +219,12 @@ def board_follows(repos: dict, name: str, was: str = "") -> None:
     (WAS) only become aliases."""
     path = checkout_of(repos[name])
     if not (path / CONFIG).exists() and (own := repo_identity(path)):
+        new = own - repo_names(repos[name]) - {name}
         if aliases := (repo_names(repos[name]) | own | {was}) - {"", name}:
             repos[name]["aliases"] = sorted(aliases)
             save_repos(repos)
-        if own - {name}:
-            print(f"{path}'s own config still says {', '.join(sorted(own - {name}))}, now an alias: change `name` there")
+        if new:
+            print(f"{path}'s own config still says {', '.join(sorted(new))}, now an alias: change `name` there")
         return
     if not (path / CONFIG).exists() or not git("rev-parse", "--git-dir", cwd=str(path)):
         return

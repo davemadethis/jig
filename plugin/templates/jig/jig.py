@@ -1855,11 +1855,12 @@ def board_follows(repos: dict, name: str, was: str = "") -> None:
     (WAS) only become aliases."""
     path = checkout_of(repos[name])
     if not (path / CONFIG).exists() and (own := repo_identity(path)):
+        new = own - repo_names(repos[name]) - {name}
         if aliases := (repo_names(repos[name]) | own | {was}) - {"", name}:
             repos[name]["aliases"] = sorted(aliases)
             save_repos(repos)
-        if own - {name}:
-            print(f"{path}'s own config still says {', '.join(sorted(own - {name}))}, now an alias: change `name` there")
+        if new:
+            print(f"{path}'s own config still says {', '.join(sorted(new))}, now an alias: change `name` there")
         return
     if not (path / CONFIG).exists() or not git("rev-parse", "--git-dir", cwd=str(path)):
         return
@@ -1992,20 +1993,33 @@ def repo_trunk(loc: Path) -> str:
 
 @functools.cache
 def trunk_configs(loc: Path) -> list[dict]:
-    """Each flavor's config on the trunk of the repo checked out at LOC. Trunk's files say which there
-    are, never the working tree's: a checkout on another branch, or holding a folder trunk doesn't,
-    is still the repo its trunk says. Where the trunk its checkout names holds none, the one its
-    origin or its branches show."""
-    paths = [f".{f}/process/config.json" for f in FLAVORS]
-    at = lambda rev: [config_of(t) for t in texts_at(rev, paths, loc).values() if t]
-    return at(Board.trunk_name(loc)) or at(repo_trunk(loc))
+    """Every config the trunk of the repo checked out at LOC may hold. A checkout can be on a branch
+    with another flavor's config, which names another trunk, so what it has out only adds a place to
+    look: jig's own config is always read where the checkout's `.jig` says, else on `main`. A config
+    missed here is a family name the privacy search lets through."""
+    paths = {f: f".{f}/process/config.json" for f in FLAVORS}
+    here = {f: config_of(read_text(loc / p, errors="replace")).get("trunk", "main")
+            for f, p in paths.items() if (loc / p).is_file()}
+    found: list[tuple[str, str]] = []
+    def read(rev: str, flavors: list) -> None:
+        texts = texts_at(rev, [paths[f] for f in flavors], loc)
+        found.extend((f, t) for f in flavors if (t := texts[paths[f]]) and (f, t) not in found)
+    for rev in dict.fromkeys(here.values()):
+        read(rev, [f for f in FLAVORS if here.get(f, rev) == rev])
+    if "jig" not in here:
+        # A flavor found on the trunk it names may have an old copy on main.
+        read("main", [f for f in FLAVORS if f == "jig" or f not in {g for g, _ in found}])
+    if not found:
+        read(repo_trunk(loc), list(FLAVORS))
+    return [config_of(t) for _, t in found]
 
 
 def trunk_config(loc: Path) -> dict:
     """What the repo checked out at LOC says of itself on its trunk, whichever flavor it runs; {} for
-    one with no config there, or with two."""
+    one with no config there, or with more than one, which is then in no family. Beside a `.jig` in the
+    checkout, another flavor's config never speaks for the repo, even where jig's own can't be read."""
     found = trunk_configs(loc)
-    return found[0] if len(found) == 1 else {}
+    return found[0] if len(found) == 1 and (not (loc / CONFIG).is_file() or trunk_show(loc, CONFIG)) else {}
 
 
 @functools.cache
@@ -12398,10 +12412,12 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
     my_family = (links_of(conf).family or links_of(listed_config(head) or {}).family or "").casefold()
     # The publics it exports to are in no family, but anyone may read them, so their names give nothing away.
     publics = {entry_of(e.target) for e in export_targets(trunk_show(me, EXPORT) or "") if e.visibility == "public"}
-    mine, others = {me.name} | repo_identity(me), []
+    # Only jig's own config adds a name that passes: another flavor's folder in a checkout may name any repo.
+    own = lambda loc: {x for x in [config_here(loc).get("name")] if isinstance(x, str) and x}
+    mine, others = {me.name} | own(me), []
     for n, e in repos.items():
         if head in (n, family_heads()[n]) or n in publics:
-            mine |= entry_labels(n, e)
+            mine |= {n, Path(e["path"]).name} | repo_names(e) | own(checkout_of(e))
         else:
             others.append((n, e))
     allowed = mine | {TOOL_NAME} | ({my_family} if my_family else set())
@@ -12429,7 +12445,8 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
         # A path into its folder keeps the path inside it: repo-3f9a2c1b/docs/x.md.
         for at in sorted({Path(e["path"]).as_posix(), checkout_of(e).as_posix()}):
             out.append(("path", into, re.compile(re.escape(at) + rf"(?P<rest>/{rest})?(?![\w-])")))
-        for lb in sorted(entry_labels(n, e), key=len, reverse=True):
+        said = {c.get("name") for c in (trunk_configs(checkout_of(e)) if checkout_of(e).is_dir() else [])}
+        for lb in sorted(entry_labels(n, e) | {x for x in said if isinstance(x, str) and x}, key=len, reverse=True):
             if not name_in(lb, allowed) and re.search(r"\w", lb):
                 out.append(("repo", tok, re.compile(whole(lb), re.I)))
     for f in sorted({f for f in fam if f.casefold() != my_family}, key=len, reverse=True):

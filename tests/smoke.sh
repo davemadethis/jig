@@ -11274,13 +11274,17 @@ for r in norvik-fw ostrel-fw pelmar-fw; do $J repos remove $r >/dev/null; done
 msg="privacy: another family's name is refused with its token"
 out=$(printf 'quarfam\n' >> doc.md; git add -A; git commit -qm k 2>&1); a=$?; git reset -q --hard "$BASE"
 expect_pass sh -c "test $a = 1 && echo \"\$0\" | grep -q 'quarfam → $(tok quarfam)'" "$out"
-msg="privacy: another family's name is still refused with that repo on a branch without its config, with a second flavor's folder beside it, and with two on its trunk"
+msg="privacy: another family's name is still refused with that repo on a branch without its config, with a second flavor's folder beside it, with two on its trunk, and on a branch whose other flavor names another trunk or this family's head, or whose .jig can't be read there; so are its own names"
 Q="$PV/quartz-lamp"; qg() { git -C "$Q" -c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null "$@"; }
 qsee() { out="$out$(printf 'see %s\n' $1 >> doc.md; git add -A; git commit -qm k 2>&1)"; a=$a$?; git reset -q --hard "$BASE"; }; a=""; out=""
 qg checkout -q -b bare && qg rm -rq .jig && qg commit -qm bare; qsee quarfam; qg checkout -q main
 mkdir -p "$Q/.fjig/process" && echo '{"name": "quartz-own", "flavor": "fjig", "version": 1, "trunk": "main", "family": "otherfam"}' > "$Q/.fjig/process/config.json"; qsee quarfam; qsee quartz-own
-qg add -A && qg commit -qm two; qsee quarfam; qsee otherfam; qg reset -q --hard HEAD~1
-expect_pass sh -c "test $a = 11111 && test \$(echo \"\$0\" | grep -c 'quarfam → $(tok quarfam)') = 3 && echo \"\$0\" | grep -q 'otherfam → $(tok otherfam)'" "$out"; [ "$fail" = 0 ] || echo "$a$out"
+qg add -A && qg commit -qm two; qsee quarfam; qsee otherfam; qg checkout -q bare; qsee quartz-own; qg checkout -q main; qg reset -q --hard HEAD~1
+qg checkout -q -b next && qg rm -rq .jig && mkdir -p "$Q/.fjig/process" && echo '{"name": "quartz-lamp", "flavor": "fjig", "version": 1, "trunk": "next", "head": "vexaro"}' > "$Q/.fjig/process/config.json" && qg add -A && qg commit -qm next; qsee quarfam; qsee quartz-lamp
+sed -i.bak 's/"next"/"gone"/' "$Q/.fjig/process/config.json"; qsee quarfam; rm -f "$Q/.fjig/process/config.json.bak"; qg checkout -q -f main; qg branch -qD next bare
+mkdir -p "$Q/.fjig/process" && echo '{"name": "quartz-lamp", "flavor": "fjig", "version": 1, "trunk": "main", "head": "vexaro"}' > "$Q/.fjig/process/config.json" && sed -i.bak 's/"main"/"gone"/' "$Q/.jig/process/config.json" && rm "$Q/.jig/process/config.json.bak" && qg add -A && qg commit -qm both; qsee quartz-lamp; qg reset -q --hard HEAD~1
+mkdir -p .fjig/process && echo '{"name": "quartz-lamp", "flavor": "fjig", "version": 1, "trunk": "main"}' > .fjig/process/config.json; echo .fjig/ >> .git/info/exclude; qsee quartz-lamp; rm -rf .fjig
+expect_pass sh -c "test $a = 11111111111 && test \$(echo \"\$0\" | grep -c 'quarfam → $(tok quarfam)') = 5 && test \$(echo \"\$0\" | grep -c 'quartz-lamp → $QT') = 3 && echo \"\$0\" | grep -q 'quartz-own → $QT' && echo \"\$0\" | grep -q 'otherfam → $(tok otherfam)'" "$out"; [ "$fail" = 0 ] || echo "$a$out"
 msg="privacy: an item id's repo prefix is refused like the repo's name"
 out=$(printf 'quartz-lamp-00042\n' >> doc.md; git add -A; git commit -qm k 2>&1); git reset -q --hard "$BASE"
 expect_pass sh -c "echo \"\$0\" | grep -q 'quartz-lamp → $QT'" "$out"
