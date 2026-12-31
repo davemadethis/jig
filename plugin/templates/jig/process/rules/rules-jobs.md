@@ -26,7 +26,7 @@ The rulebook is the files in `.jig/process/rules/`, one ruleset each; this is `r
   work removes it**, so a step can't end with its worktree left behind: a job's by `jig open`
   and `jig merge`; a gate's (`gate-<job>`) by `jig gate` and `jig mark gated`; a review's
   (`review-<job>`) by `jig checkout review <job> [--at <commit>]` and `jig reviewed` there; a check's
-  (`check-<name>`) by `jig checkout check [<name>] [--at <ref>]` and `jig checked` there; a publish's (`publisher-<tag>`) by `jig
+  (`check-<name>`) by `jig checkout check [<name>] [--at <ref>]` and `jig checked` there, once the check passed; a publish's (`publisher-<tag>`) by `jig
   checkout publish <tag>` and `jig export --check <public> <tag>` passing. Each but a job's is detached,
   under `.git/jig/worktrees/`. Every removal goes through one check: it refuses a checkout with a
   branch checked out, a merge in progress, a tracked change or an untracked file that isn't

@@ -23,7 +23,7 @@ from jig.reviews.handoff import handoff_notes
 from jig.reviews.checkouts import (
     checkout_problem, end_scratch, findings_file, gate_holds, gate_scratch, here_scratch,
     remove_checkout, scratch_path)
-from jig.reviews.checks import check_due, complete_records, steps_not_run
+from jig.reviews.checks import check_at, check_due, steps_not_run
 
 
 def review_marker(root: Path, branch: str = "") -> Path:
@@ -384,7 +384,7 @@ def chain_step(board: "Board", name: str) -> tuple[str, str, str, str]:
         if left := steps_not_run(head):
             return "gate", "hubnode", hub, (f"Job; its check isn't complete (not run: {left}): install the tool and run it "
                                             f"again, or `jig mark {name} gated --batch`")
-        if not any(r["commit"] == head for r in complete_records()):
+        if not check_at(head):
             return "check", "checker", "new session", f"Job; the complete check in {scratch}"
         return "gate", "hubnode", hub, f"Job; checked: `jig mark {name} gated`"
     return review_step(board, name, branch, chain)

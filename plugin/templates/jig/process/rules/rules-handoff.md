@@ -82,7 +82,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
 2. **The hubnode gates.** `jig gate <job>` refuses on R8 and on a missing note. Then it sets
    up a **detached scratch checkout of the commit the note names**, with trunk merged in the
    way `jig sync` merges it, and prints the complete check to run there
-   (`jig queue --full -- ./.jig/process/scripts/check.sh --full`), the checker's tier and effort, and the `jig checked`
+   (`jig queue --full`), the checker's tier and effort, and the `jig checked`
    that records it. Where the checkout has no `check.sh` it says so, and asks for no check; a job that removes the one
    trunk has is refused, and `jig mark <job> gated` refuses it too, `--batch` or not. It never runs the check: whoever runs it runs the same command. Never the
    job's live worktree, which the subnode may still be building in.
@@ -93,7 +93,7 @@ doesn't count as a change. It syncs only when the gate's merge itself needed a h
    parent when trunk was merged in). One built from an older note is stale: `jig next` says
    gate, and `jig checked` there and `jig mark <job> gated` refuse it, naming `jig gate <job>`,
    which builds it again.
-   Where the checkout has a `check.sh`, `jig mark <job> gated` refuses until `jig checked` has recorded a complete check of its commit;
+   Where the checkout has a `check.sh`, `jig mark <job> gated` refuses until `jig checked` has recorded a complete check that passed on its files;
    `jig mark <job> gated --batch` leaves the check to the batch (`rules-workflow.md`, Workflow).
    After the check lines the gate prints `Closes with the spec at merge:`, every `## Out of
    scope` line of the job's spec: the owner's last look at what the merge deletes with the

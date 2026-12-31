@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from jig.base.git import git, git_common
+from jig.base.git import git_common
 
 DIR = ".jig"
 # jig.py alone sits at DIR's root; every other file is in one of three folders, by what it is
@@ -164,9 +164,3 @@ INBOX = f"{DIR}/project/inbox"
 
 def node_dir() -> Path:
     return git_common() / "jig"
-
-
-def skipped_file() -> Path:
-    """Where the newest finished `jig queue --full` run in this checkout left the steps its check
-    skipped, a line each: the checkout's own, so one checkout's run never speaks for another's."""
-    return Path(git("rev-parse", "--absolute-git-dir")) / "jig" / "skipped"

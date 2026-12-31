@@ -110,7 +110,7 @@ A check records what ran, at which commit, passed or failed. A job's gate runs t
 - `plugin/templates/jig/process/rules/rules-workflow.md`, `rules-release.md`, `rules-jobs.md`, `rules-handoff.md`, `rules-systems.md`
 - `plugin/scripts/check.sh` (the stop hook: what it saves)
 - `plugin/skills/hubnode`, `worker`, `checker` (their `SKILL.md`)
-- `.jig/process/scripts/release.sh`, `check.sh`, and the template's `plugin/templates/jig/process/scripts/check.sh`
+- `.jig/process/scripts/release.sh`, `check.sh`, and the template's `plugin/templates/jig/process/templates/check.sh`
 - `.jig/product/systems.json`
 - `AGENTS.md`, and the template's `plugin/templates/AGENTS.md`
 - `docs/workflows.md`, `docs/reviews.md`, `docs/release.md`, `docs/commands.md`, `docs/jobs.md`, `docs/queue.md`, `docs/systems.md`, `docs/glossary.md` (Batch), `marketing/FEATURES.md`
@@ -153,6 +153,14 @@ A check records what ran, at which commit, passed or failed. A job's gate runs t
 - Interpreted: this repo's tests are sections of one shell suite that import nothing, so its list comes from `depends`, which its map writes in full. Its suite already runs its sections side by side.
 - Interpreted: a crowded machine gives a run fewer cores than it could use, so jig prints the numbers for every long run and calls out a repo only on two in a row under 1.2. [seen: four busy programs averaged 1.3 on a loaded machine]
 - Interpreted: the release's review of waived changes moved to `handoff-review-flow`, whose routes write the waived list it reads; here it would have had nothing to read.
+- Interpreted: the hubnode starts a checker for the gate's list, inside the gate step; it runs no tests itself.
+- Interpreted: a change to a subsystem's file runs that subsystem's tests and its parent's, never its siblings'.
+- Interpreted: two pairs of this repo's smoke sections share state (`metarepo` with `staging`, `r6_takes` with `r6_ints`), so a failure in one reruns its pair: the one place a section that passed runs again.
+- Interpreted: each smoke section checks that it wrote nothing outside its own folder before it is written as passed, since that check belongs to no section.
+- Interpreted: the `decide` section's search of `docs/` moves to the quick `check.sh`, where a page is checked. Its search of `plugin/` stays.
+- Interpreted: a run is two lines of `checks.log`, one as it starts and one as it ends, and `jig checked` adds a third, since a run killed half way must show a start and no end. jig reads them as one record.
+- Interpreted: `jig queue --part` also takes an entry of a system's `tests` by its own name, since a test is remembered by that name.
+- Interpreted: `jig checked` takes no `--tier`, `--effort` or `--seconds`, since the run it reads holds its own seconds and what a checker ran at changes no result.
 - Corrected on the owner's word, 2026-12-29, "make all the spec corrections once the split has merged": a record covers a system; skill and rule text is never waived; the files it was missing; the suite once per batch.
 
 ## Roles

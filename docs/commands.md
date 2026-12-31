@@ -147,7 +147,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `share` | 0.13.0 | hubnode | Add paths to an open job's shares |
 | `reserve` | 0.4.0 | hubnode | Give an open job another number of a counter |
 | `mark` | 0.3.0 | hubnode | Set a job's state |
-| `checked` | 0.13.0 | checker | Record that the complete check passed on HEAD, with each optional step it didn't run |
+| `checked` | 0.13.0 | checker | Record the newest complete check that ran on HEAD's files, and say how it went |
 | `queue` | 0.15.0 | anyone | Run a command holding one of the machine's slots and its tokens; with none, the settings and every run |
 | `merge` | 0.3.0 | hubnode | Merge a job and delete its entry in that commit |
 | `rules` | 0.13.0 | anyone, the hooks | Run the rules here |
@@ -216,11 +216,9 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `watch` | `--limit` | 0.20.0 | Wakes before waiting for the owner (default 5) |
 | `watch` | `--owner` | 0.20.0 | The owner spoke: reset the wake count; wakes nothing |
 | `mark` | `--batch` | 0.13.0 | Gated, its complete check owed by one run on trunk after the batch merges |
-| `checked` | `--tier` | 0.13.0 | The tier the check ran at |
-| `checked` | `--effort` | 0.13.0 | The effort it ran at |
-| `checked` | `--seconds` | 0.13.0 | How long it took |
 | `checked` | `--trace` | 0.13.0 | On trunk: the merges since the last complete check, and the bisect that finds the one breaking COMMAND |
-| `queue` | `--full` | 0.15.0 | The complete check: marked so in the listing and the record. It names in `JIG_SKIPPED` the file a skipped optional step is written to |
+| `queue` | `--full` | 0.15.0 | Run the complete check, `check.sh --full`, in a gate's or a check's checkout, and record it. It takes no command |
+| `queue` | `--part` | next | Record the run, as one of the tests of the systems or files named |
 | `queue` | `--token` | 0.19.0 | Inside a run: hold one token while the command runs (one section) |
 | `merge` | `--number` | 0.10.0 | In a merge in progress, its conflicts resolved: number the D-?<slug> ids it brings in |
 | `merge` | `--done` | next | After the `git commit` of a merge finished by hand: remove the job's worktree and branch |

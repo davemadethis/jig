@@ -1,44 +1,38 @@
-"""The record of complete checks."""
+"""What the recorded complete checks say: which commit one counts for, and what a batch owes."""
 from __future__ import annotations
 
+import os
 import shlex
 import subprocess
-import sys
-from datetime import date
 from pathlib import Path
 
-from jig.base.paths import CHECK, NO_CHECK, skipped_file
+from jig.base.paths import CHECK, NO_CHECK
 from jig.base.git import die, exists_at, git, main_root
-from jig.base.files import read_text
 from jig.board.board import Board
-from jig.workflows.roles import role_settings
 from jig.reviews.checkouts import end_scratch, gate_holds, gate_scratch, here_scratch
+from jig.reviews.runs import (
+    by_tree, ended, failed_tests, kept_dir, log_event, newest_complete, run_passed)
 
 
-def checked_log() -> Path:
-    """Where `jig checked` records each complete check: shared by every worktree, so a record
-    made in the gate's checkout is read from trunk's, and never committed."""
-    return Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")) / "jig" / "checked.log"
+def complete_checks() -> dict[str, dict]:
+    """The complete check that counts for each tree it counts for, in the order they ran: the
+    newest on those files, recorded by `jig checked`, passed with no step skipped, and with no
+    test failing on them since. It is what a gate or a release takes."""
+    out = {}
+    for tree, runs in by_tree().items():
+        r = newest_complete(runs)
+        if r and r.get("checked") and run_passed(r) and not r["skipped"] and not failed_tests(runs):
+            out[tree] = r
+    return dict(sorted(out.items(), key=lambda e: e[1]["run"]))
 
 
-def checked_records() -> list[dict]:
-    """Every recorded run of the complete check, oldest first, with the optional steps it skipped."""
-    log = checked_log()
-    out = []
-    for line in (read_text(log).splitlines() if log.exists() else []):
-        f = line.split("\t")
-        # A sixth field is a CI run's URL, from when a complete check could run on GitHub Actions.
-        # A seventh is the optional steps that didn't run: that run isn't complete.
-        if len(f) in (5, 6, 7) and all(x.isdigit() for x in f[1:4]):
-            out.append({"commit": f[0], "tier": int(f[1]), "effort": int(f[2]),
-                        "seconds": int(f[3]), "date": f[4], "url": f[5] if len(f) > 5 else "",
-                        "not_run": f[6] if len(f) > 6 else ""})
-    return out
+def check_at(commit: str) -> dict | None:
+    """The complete check that counts for COMMIT's files."""
+    return complete_checks().get(tree_of(commit))
 
 
-def complete_records() -> list[dict]:
-    """The recorded runs that ran every step, oldest first: what a gate or a release takes."""
-    return [r for r in checked_records() if not r["not_run"]]
+def tree_of(commit: str) -> str:
+    return git("rev-parse", "-q", "--verify", f"{commit}^{{tree}}")
 
 
 def check_due(board: Board, name: str) -> bool:
@@ -60,19 +54,21 @@ def check_removed(trunk: str, name: str, rev: str) -> str:
 
 
 def steps_not_run(commit: str) -> str:
-    """The steps COMMIT's newest recorded run skipped, when no run of it is complete."""
-    runs = [r["not_run"] for r in checked_records() if r["commit"] == commit]
-    return runs[-1] if runs and all(runs) else ""
+    """The steps the newest complete check of COMMIT's files skipped, when it passed without them and
+    `jig checked` recorded it."""
+    r = newest_complete(by_tree().get(tree_of(commit), []))
+    return "; ".join(r["skipped"]) if r and r.get("checked") and run_passed(r) else ""
 
 
 def last_checked_on(rev: str) -> str | None:
-    """The newest commit on REV's first-parent line that has a complete check recorded."""
-    have = {r["commit"] for r in complete_records()}
+    """The newest commit on REV's first-parent line that a complete check counts for."""
+    have = complete_checks()
     # `--` on every call naming trunk: a branch named like a folder (firmware's main/) is
     # otherwise ambiguous to git, which fails, and git() reads that as nothing found.
-    for c in git("rev-list", "--first-parent", rev, "--").splitlines():
-        if c in have:
-            return c
+    for line in git("-c", "log.showSignature=false", "log", "--first-parent", "--format=%H %T", rev, "--").splitlines():
+        commit, tree = line.split()
+        if tree in have:
+            return commit
     return None
 
 
@@ -103,8 +99,9 @@ def gate_job(root: Path) -> None:
 
 
 def cmd_checked(root: Path, args) -> int:
-    """Record that the complete check passed on HEAD, and the steps it skipped; with --trace, how to find the merge that
-    broke trunk since its last recorded one. jig records and prints; it never runs a check."""
+    """Record the newest complete check that ran on HEAD's files, as `jig queue --full` saved it, and
+    say how it went; with --trace, how to find the merge that broke trunk since its last recorded
+    one. It never runs a check, and takes no one's word for one."""
     if args.trace is not None:
         trunk = Board.load(root).trunk
         # A checker runs outside the trunk checkout, in a detached checkout of its tip.
@@ -132,8 +129,6 @@ def cmd_checked(root: Path, args) -> int:
         print(f"  git bisect run {cmd}")
         print("  git bisect reset")
         return 0
-    if args.tier is None or args.effort is None or args.seconds is None:
-        die("usage: jig checked --tier N --effort N --seconds S, or jig checked --trace [command]", 2)
     head = git("rev-parse", "HEAD")
     if not head:
         die("no commit to record")
@@ -143,21 +138,57 @@ def cmd_checked(root: Path, args) -> int:
         print(f"{NO_CHECK}, so nothing is recorded")
         return 0
     gate_job(root)
-    left = skipped_file()
-    not_run = "; ".join(" ".join(l.split()) for l in read_text(left, errors="replace").splitlines() if l.strip()) \
-        if left.is_file() else ""
-    log = checked_log()
-    log.parent.mkdir(parents=True, exist_ok=True)
-    with log.open("a", encoding="utf-8", newline="\n") as f:
-        f.write(f"{head}\t{args.tier}\t{args.effort}\t{args.seconds}\t{date.today().isoformat()}"
-                + (f"\t\t{not_run}" if not_run else "") + "\n")
-    print(f"checked {head[:12]}: tier {args.tier}, effort {args.effort}, {args.seconds}s"
-          + (f", not complete. Not run: {not_run}" if not_run else ""))
-    step = role_settings(Board.load(root).data)[0]["checker"]
-    if (args.tier, args.effort) != (step["tier"], step["effort"]):
-        print(f"warning: recorded tier {args.tier}, effort {args.effort}; the check step is "
-              f"tier {step['tier']}, effort {step['effort']}", file=sys.stderr)
+    runs = by_tree().get(tree_of(head), [])
+    r = newest_complete(runs)
+    if not r:
+        die(f"nothing recorded: no complete check has run on the files of {head[:12]}: `jig queue --full` here runs it")
+    if not ended(r):
+        die(f"nothing recorded: the complete check of {head[:12]} is still running, or was stopped before its end")
+    log_event({"run": r["run"], "checked": head})
+    where = shown_output(r)
+    if not run_passed(r):
+        why = f"failed (exit {r['exit']})" if r["exit"] else "no pass, since a file changed while it ran"
+        print(f"checked {head[:12]}: {why}, {cost(r)}. Its output: {where}")
+        return 1
+    if bad := failed_tests(runs):
+        print(f"checked {head[:12]}: no pass, since {', '.join(bad)} failed on the same files after it. Its output: {where}")
+        return 1
+    print(f"checked {head[:12]}: passed, {cost(r)}"
+          + (f", not complete. Not run: {'; '.join(r['skipped'])}" if r["skipped"] else ""))
     # A check's checkout is spent once its run is recorded; a gate's waits for `jig mark gated`.
     if co := here_scratch("check"):
         end_scratch(co[0], f"checked {head[:12]}")
     return 0
+
+
+def cost(run: dict) -> str:
+    """What RUN took: its seconds, and the cores it held and used where the system says."""
+    return f"{run['seconds']}s" + (f", held {run['held']} cores, used {run['used']} on average"
+                                   if run["used"] is not None else "")
+
+
+def shown_output(run: dict) -> str:
+    """The path of RUN's kept output, from the primary checkout."""
+    return Path(os.path.relpath(kept_dir() / f"{run['run']}.out", main_root())).as_posix()
+
+
+def check_lines() -> list[str]:
+    """`jig status`'s lines on the complete check: the newest one recorded, when it doesn't count,
+    and the last that does, which is what one costs here."""
+    recorded = [r for runs in by_tree().values() for r in runs if r["kind"] == "complete" and r.get("checked")]
+    last = max(recorded, key=lambda r: r["run"], default=None)
+    out = []
+    if last and ended(last) and not run_passed(last):
+        out.append(f"last check: not a pass, on {last['date']} ({last['checked'][:12]}); its output: {shown_output(last)}")
+    elif last and last["skipped"]:
+        out.append(f"last check: not complete, on {last['date']} ({last['checked'][:12]}); not run: {'; '.join(last['skipped'])}")
+    if good := list(complete_checks().values()):
+        r = good[-1]
+        out.append(f"last complete check: {cost(r)}, on {r['date']} ({r['checked'][:12]})")
+    return out
+
+
+def one_core() -> bool:
+    """Whether the newest two complete checks each held three cores or more and used about one."""
+    last = list(complete_checks().values())[-2:]
+    return len(last) == 2 and all(r["held"] >= 3 and r["used"] is not None and r["used"] < 1.2 for r in last)

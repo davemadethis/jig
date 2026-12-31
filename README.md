@@ -91,9 +91,8 @@ sets up a scratch checkout of that commit with trunk merged in, and prints the c
 to run there.
 
 **8. Check.** The hubnode starts a checker, which runs that printed check in the scratch
-checkout. When it passes, the subnode records it there, with the checker's tier and
-effort:
-`python3 .jig/jig.py checked --tier 3 --effort 4 --seconds <s>`. Then the hubnode runs
+checkout. When it ends, the subnode records there how it went:
+`python3 .jig/jig.py checked`. When it passed, the hubnode runs
 `python3 .jig/jig.py mark greeting gated`, which commits `.jig/project/jobs.json` on trunk.
 
 **9. Merge.** On your word, the hubnode runs `python3 .jig/jig.py merge greeting`. The job's

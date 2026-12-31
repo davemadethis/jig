@@ -6,8 +6,9 @@
 #                     the stop hook that calls it times out (300s by default). Lint,
 #                     type-check, unit tests, doc checks.
 #   check.sh --full   the quick part, then the complete part: the full suite, slow and
-#                     end-to-end tests. Only the check step runs it: once per gate, in the
-#                     checkout `jig gate` prints, or once on trunk after a batch of merges.
+#                     end-to-end tests. Only the check step runs it, as `jig queue --full`: once
+#                     per gate, in the checkout `jig gate` prints, or once on trunk after a batch
+#                     of merges.
 set -u
 
 fail() { echo "check: $1" >&2; exit 2; }
@@ -28,6 +29,18 @@ full=0; [ "${1:-}" = "--full" ] && full=1
 # Under `jig queue`, the cores this run holds of the machine's; pass it to the tests' own
 # parallelism, or they use every core whatever the queue says. Outside it, every core.
 jobs=${JIG_QUEUE_WIDTH:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
+# Under `jig queue --full` or `--part`, the file that says which tests passed: a runner leaves out
+# each test it holds, and adds each as it passes, by the name .jig/product/systems.json gives it.
+#   each_test <command> <test file>…
+each_test() {
+  local run=$1 t rc=0
+  shift
+  for t in "$@"; do
+    grep -qxF -- "$t" "${JIG_PASSED:-/dev/null}" && continue
+    if $run "$t"; then printf '%s\n' "$t" >> "${JIG_PASSED:-/dev/null}"; else echo "failed: $t" >&2; rc=1; fi
+  done
+  return $rc
+}
 
 # --- quick ---------------------------------------------------------------
 echo "check: quick"
@@ -48,11 +61,13 @@ echo "check: quick"
 # --- full ----------------------------------------------------------------
 if [ "$full" = 1 ]; then
   echo "check: full"
-  # The complete suite, when there is more than the quick part.
+  # The complete suite, when there is more than the quick part. Give the test runner "$jobs" by its
+  # own option for running side by side: -n, -j, --maxWorkers.
   # need npm "install Node.js"; npm run test:e2e >/dev/null 2>&1 || fail "end-to-end tests failed"
   # need pytest "pip install pytest pytest-xdist"; pytest -q -n "$jobs" >/dev/null 2>&1 || fail "tests failed"
   # if need --optional "browser tests: only on a machine with Chrome" google-chrome "install Chrome"; then npm run test:browser >/dev/null 2>&1 || fail "browser tests failed"; fi
   # need cargo "install Rust with rustup"; cargo test -j "$jobs" >/dev/null 2>&1 || fail "tests failed"
+  # need node "install Node.js"; each_test node tests/*.test.js || fail "tests failed"
   :
 fi
 

@@ -18,7 +18,7 @@ from jig.reviews.sync import open_changes
 from jig.reviews.checkouts import (
     SCRATCH_MAKERS, SCRATCH_PREFIXES, checkout_problem, gate_holds, gate_scratch,
     remove_gate_scratch)
-from jig.reviews.checks import check_due, check_removed, complete_records, steps_not_run
+from jig.reviews.checks import check_at, check_due, check_removed, steps_not_run
 from jig.reviews.steps import bug_specs_at
 from jig.rig.wave import enter_wave, open_dry_run, save_wave_workers, wave_workers
 from jig.jobs.numbers import held_numbers, next_number
@@ -298,8 +298,8 @@ def cmd_mark(root: Path, args) -> int:
         if asked and (left := steps_not_run(head)):
             die(f"the check recorded for {head[:12]} isn't complete (not run: {left}): install the tool and run it again, "
                 f"or `jig mark {args.name} gated --batch`, which leaves a complete one owed on {board.trunk}")
-        if asked and not any(r["commit"] == head for r in complete_records()):
-            die(f"no complete check is recorded for {head[:12]} in {scratch}: run the check "
+        if asked and not check_at(head):
+            die(f"no complete check that passed is recorded for {head[:12]} in {scratch}: run the check "
                 f"`jig gate {args.name}` printed there, then `jig checked` there")
         remove_gate_scratch(args.name, f"`jig mark {args.name} gated`")
         board.jobs[args.name].pop("check", None)

@@ -30,6 +30,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.parse
 import warnings
@@ -201,12 +202,6 @@ INBOX = f"{DIR}/project/inbox"
 
 def node_dir() -> Path:
     return git_common() / "jig"
-
-
-def skipped_file() -> Path:
-    """Where the newest finished `jig queue --full` run in this checkout left the steps its check
-    skipped, a line each: the checkout's own, so one checkout's run never speaks for another's."""
-    return Path(git("rev-parse", "--absolute-git-dir")) / "jig" / "skipped"
 
 
 # ---------------------------------------------------------------- base/git
@@ -639,6 +634,28 @@ def cat_files(specs: list[str]) -> dict[str, str]:
         n = int(head[2])
         out[spec], at = data[at:at + n].decode(errors="replace"), at + n + 1
     return out
+
+
+def worktree_tree(root: Path) -> str:
+    """The git tree of what a commit of everything in ROOT would hold, untracked files included, or
+    "" where git can't say. Through a temporary index, so the real one and anything staged is left
+    alone. The stop hook (plugin/scripts/check.sh) reads it the same way."""
+    # A submodule enters the tree as its HEAD alone, so edits inside one would read as no change.
+    status = git("status", "--porcelain=v2", "--ignore-submodules=none", cwd=str(root))
+    if any(re.match(r"[12] .. S(.M.|..U)", l) for l in status.splitlines()):
+        return ""
+    with tempfile.TemporaryDirectory(prefix="jig-index-") as tmp:
+        index = Path(tmp) / "index"
+        # Seeded from the real index, so unchanged files are not hashed again.
+        real = Path(git("rev-parse", "--path-format=absolute", "--git-path", "index", cwd=str(root)))
+        if real.is_file():
+            shutil.copyfile(real, index)
+        env = {**(cwd_env(root) or os.environ), "GIT_INDEX_FILE": str(index)}
+        for cmd in (["add", "-A"], ["write-tree"]):
+            p = subprocess.run(["git", *cmd], cwd=str(root), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if p.returncode:
+                return ""
+        return p.stdout.strip()
 
 
 # ---------------------------------------------------------------- base/files
@@ -3101,6 +3118,7 @@ def cmd_flows(root: Path, args) -> int:
 # order, and a token per core that goes where it finishes work earliest.
 QUEUE_WIDTH = 3          # the experiment's ruling: three runs at once kept git status under 0.25s
 QUEUE_SETTINGS = ("reserve", "width")
+LONG_RUN = 60            # seconds from which a run says how many cores it used (JIG_QUEUE_LONG, a test's)
 POLL = 0.2               # seconds between a waiter's looks; a section takes minutes
 
 
@@ -3277,16 +3295,49 @@ def where_run() -> str:
     return git("rev-parse", "--show-toplevel") or Path.cwd().as_posix()
 
 
-def run_command(cmd: list[str], env: dict | None = None) -> int:
-    """Run CMD and return its exit code, the shell's way for a signal. The command never
-    inherits a lock: a process it leaves behind would hold a slot or token long after the run.
-    The trade is that a jig killed outright frees them early."""
+class Tee:
+    """Passes one of a command's streams on as it comes, and adds it to the run's kept output."""
+    def __init__(self, source, to, keep):
+        self.source, self.to, self.keep, self.waiting = source, to, keep, False
+        self.thread = threading.Thread(target=self.copy, daemon=True)
+        self.thread.start()
+
+    def copy(self) -> None:
+        while True:
+            self.waiting = True
+            data = os.read(self.source.fileno(), 65536)
+            self.waiting = False
+            if not data:
+                return
+            self.keep.write(data)
+            try:
+                self.to.write(data)
+                self.to.flush()
+            except (OSError, ValueError):
+                pass        # whoever read it has gone (`| head`); the run's kept output has it all
+
+    def finish(self) -> None:
+        """Wait for what the command wrote. A process it left behind holds the stream open long
+        after, so a second with nothing to read is the end."""
+        quiet = time.monotonic()
+        while self.thread.is_alive() and time.monotonic() - quiet < 1:
+            self.thread.join(0.05)
+            if not self.waiting:
+                quiet = time.monotonic()
+
+
+def run_command(cmd: list[str], env: dict | None = None, keep: Path | None = None) -> int:
+    """Run CMD and return its exit code, the shell's way for a signal; with KEEP, add what it
+    prints to that file too. The command never inherits a lock: a process it leaves behind would
+    hold a slot or token long after the run. The trade is that a jig killed outright frees them
+    early."""
     # Windows starts no .sh itself, and a bare `bash` there is found in System32 first, WSL's:
     # bash() is Git's.
     run = cmd if os.name != "nt" else (script_cmd(cmd[0]) + cmd[1:] if cmd[0].endswith(".sh")
                                        else [bash(), *cmd[1:]] if cmd[0] == "bash" else cmd)
+    pipe = subprocess.PIPE if keep else None
     try:
-        proc = subprocess.Popen(run, env=env)
+        proc = subprocess.Popen(run, env=env, stdout=pipe, stderr=pipe)
     except OSError as e:
         die(f"cannot run {cmd[0]}: {e.strerror}", 127)
     # A stop sent to jig reaches the command too, so nothing is freed under a run still going.
@@ -3296,9 +3347,13 @@ def run_command(cmd: list[str], env: dict | None = None) -> int:
     for sig in (signal.SIGTERM, getattr(signal, "SIGHUP", None)):
         if sig is not None:
             signal.signal(sig, forward)
+    kept = open(keep, "ab", buffering=0) if keep else None
+    tees = [Tee(proc.stdout, sys.stdout.buffer, kept), Tee(proc.stderr, sys.stderr.buffer, kept)] if kept else []
     while True:
         try:
             rc = proc.wait()
+            for t in tees:
+                t.finish()
             # Git for Windows' sh, killed, exits with the signal in the second byte (15 << 8),
             # which a shell taking the low byte would read as 0, a success.
             if os.name == "nt" and rc > 0 and not rc & 0xFF and (rc >> 8) < 65:
@@ -3308,61 +3363,72 @@ def run_command(cmd: list[str], env: dict | None = None) -> int:
             continue        # the terminal sent it to the command as well; wait for its exit
 
 
-def cmd_queue(root: Path, args) -> int:
-    """Run a command holding one of the machine's slots and its tokens, and return its exit
-    code; with --token, one section of a run holding one token; with no command, the settings
-    and every run. jig holds slots and tokens; it never chooses what runs."""
-    s = queue_settings()
-    qdir = queue_dir()
+def run_section(cmd: list[str]) -> int:
+    """Run CMD, one section of a run, holding one of the run's tokens, and return its exit code."""
+    s, qdir = queue_settings(), queue_dir()
     qdir.mkdir(parents=True, exist_ok=True)
-    cmd = args.command[1:] if args.command[:1] == ["--"] else args.command
-    if args.token:
-        run = os.environ.get("JIG_QUEUE_RUN", "")
-        if not cmd or args.full:
-            die("usage: jig queue --token -- <command…>, inside a `jig queue` run", 2)
-        if not run:
-            die("--token takes one of a run's tokens: run it inside `jig queue -- <command…>`, "
-                "which sets JIG_QUEUE_RUN", 2)
-        # A run whose command asks for tokens gives back the block it took at its start: its
-        # sections take theirs one at a time from here.
-        with PoolLock(qdir):
-            (qdir / f"taking-{run}").touch()
-            # Emptied before it is removed: a block file Windows won't remove yet would still
-            # count its tokens while the run holds its slot, and no token would be granted again.
-            block = qdir / f"block-{run}"
-            if block.exists():
-                write_text(block, "0")
-            remove_file(block)
-        tok = take_token(qdir, run, s)
-        try:
-            return run_command(cmd)
-        finally:
-            tok.close()
-            remove_file(Path(tok.name))
+    run = os.environ.get("JIG_QUEUE_RUN", "")
+    if not run:
+        die("--token takes one of a run's tokens: run it inside `jig queue -- <command…>`, "
+            "which sets JIG_QUEUE_RUN", 2)
+    # A run whose command asks for tokens gives back the block it took at its start: its
+    # sections take theirs one at a time from here.
+    with PoolLock(qdir):
+        (qdir / f"taking-{run}").touch()
+        # Emptied before it is removed: a block file Windows won't remove yet would still
+        # count its tokens while the run holds its slot, and no token would be granted again.
+        block = qdir / f"block-{run}"
+        if block.exists():
+            write_text(block, "0")
+        remove_file(block)
+    tok = take_token(qdir, run, s)
+    try:
+        return run_command(cmd)
+    finally:
+        tok.close()
+        remove_file(Path(tok.name))
 
-    if not cmd:
-        if args.full:
-            die("usage: jig queue --full -- <command…>", 2)
-        with PoolLock(qdir):
-            st = pool_state(qdir)
-        print(f"budget: {s['budget']} tokens ({s['cores']} cores, reserve {s['reserve']})")
-        print(f"width: {s['width']} runs at once")
-        print(f"minimum: {s['minimum']} tokens a run")
-        print(f"settings: {queue_settings_file()}")
-        print(f"running: {len(st['runs'])}")
-        for r, h in st["runs"].items():
-            print(f"  {run_line(h, st['tokens'][r])}")
-        print(f"waiting: {len(st['waiting'])}")
-        for h in st["waiting"]:
-            print(f"  {run_line(h)}")
-        return 0
 
+def show_queue() -> int:
+    """Print the machine's settings and every run, holding a slot or waiting for one."""
+    s, qdir = queue_settings(), queue_dir()
+    qdir.mkdir(parents=True, exist_ok=True)
+    with PoolLock(qdir):
+        st = pool_state(qdir)
+    print(f"budget: {s['budget']} tokens ({s['cores']} cores, reserve {s['reserve']})")
+    print(f"width: {s['width']} runs at once")
+    print(f"minimum: {s['minimum']} tokens a run")
+    print(f"settings: {queue_settings_file()}")
+    print(f"running: {len(st['runs'])}")
+    for r, h in st["runs"].items():
+        print(f"  {run_line(h, st['tokens'][r])}")
+    print(f"waiting: {len(st['waiting'])}")
+    for h in st["waiting"]:
+        print(f"  {run_line(h)}")
+    return 0
+
+
+def children_time() -> float:
+    """The processor seconds of every command this process started and waited for, and of what
+    those waited for in turn."""
+    t = os.times()
+    return t.children_user + t.children_system
+
+
+def run_in_slot(cmd: list[str], full: bool = False, begin=None, keep: Path | None = None) -> dict:
+    """Run CMD holding one of the machine's slots and its tokens, and return its exit code, its
+    seconds, the cores it held at its start and how many it used on average, None where the system
+    doesn't say. BEGIN is called with the cores held once the run has its slot, just before CMD
+    starts, and returns variables to add to its environment. FULL marks the run in the listing.
+    jig holds slots and tokens; it never chooses what runs."""
+    s, qdir = queue_settings(), queue_dir()
+    qdir.mkdir(parents=True, exist_ok=True)
     me = run_id()
     info = {"cmd": shlex.join(cmd), "where": where_run(), "pid": os.getpid(),
-            "since": int(time.time()), "full": args.full, "run": me}
+            "since": int(time.time()), "full": full, "run": me}
     wait = try_lock(qdir / f"wait-{me}.lock")
     stamp(wait, info)
-    slot = skipped = None
+    slot = None
     said = False
     try:
         # Strictly in arrival order: only the earliest waiter looks for a free slot, so a later
@@ -3392,25 +3458,25 @@ def cmd_queue(root: Path, args) -> int:
         # up to its minimum, arrives as they end, and stops arriving once the command asks for
         # tokens itself.
         want, due = take_token(qdir, me, s, block=True, size=True)
-        import threading
         threading.Thread(target=lambda: [take_token(qdir, me, s, block=True) for _ in range(due)],
                          daemon=True).start()
         env = dict(os.environ, JIG_QUEUE_RUN=me, JIG_QUEUE_WIDTH=str(want),
                    JIG_QUEUE_SLOT=str(number))
-        if args.full:
-            skipped = skipped_file().with_name(f"skipped-{me}")
-            skipped.parent.mkdir(parents=True, exist_ok=True)
-            write_text(skipped, "")
-            env["JIG_SKIPPED"] = str(skipped)
-        return run_command(cmd, env)
+        env.update(begin(want) if begin else {})
+        start, busy = time.monotonic(), children_time()
+        rc = run_command(cmd, env, keep)
+        took = time.monotonic() - start
+        busy = children_time() - busy
+        # Windows gives a process no time of its children's: always 0 there.
+        used = None if os.name == "nt" else round(busy / max(took, 0.001), 1)
+        if used is not None and took >= float(os.environ.get("JIG_QUEUE_LONG") or LONG_RUN):
+            print(f"held {want} cores, used {used} on average", file=sys.stderr)
+        return {"exit": rc, "seconds": round(took), "held": want, "used": used}
     finally:
         with PoolLock(qdir):
             for f in (f"block-{me}", f"taking-{me}"):
                 remove_file(qdir / f)
         slot.close()
-        # Last, and only once the run has ended, so what is read there is always a whole run's.
-        if skipped:
-            os.replace(skipped, skipped_file())
 
 
 # ---------------------------------------------------------------- systems/owners
@@ -14666,33 +14732,294 @@ def remove_gate_scratch(name: str, why: str) -> None:
         die(f"{problem}, and {why} again")
 
 
-# ---------------------------------------------------------------- reviews/checks
-# The record of complete checks.
+# ---------------------------------------------------------------- reviews/runs
+# The record of runs: what each run of the tests ran, and on which files.
 
-def checked_log() -> Path:
-    """Where `jig checked` records each complete check: shared by every worktree, so a record
-    made in the gate's checkout is read from trunk's, and never committed."""
-    return Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")) / "jig" / "checked.log"
+# Set or read by jig itself, so they say nothing about what a test saw. Any other JIG_ variable
+# is the repo's own switch for its check, and a pass under one value isn't one under another.
+OWN_VARS = ("JIG_SKIPPED", "JIG_PASSED", "JIG_PYTHON", "JIG_PATHS", "JIG_CONFIG")
 
 
-def checked_records() -> list[dict]:
-    """Every recorded run of the complete check, oldest first, with the optional steps it skipped."""
-    log = checked_log()
-    out = []
-    for line in (read_text(log).splitlines() if log.exists() else []):
-        f = line.split("\t")
-        # A sixth field is a CI run's URL, from when a complete check could run on GitHub Actions.
-        # A seventh is the optional steps that didn't run: that run isn't complete.
-        if len(f) in (5, 6, 7) and all(x.isdigit() for x in f[1:4]):
-            out.append({"commit": f[0], "tier": int(f[1]), "effort": int(f[2]),
-                        "seconds": int(f[3]), "date": f[4], "url": f[5] if len(f) > 5 else "",
-                        "not_run": f[6] if len(f) > 6 else ""})
+def runs_log() -> Path:
+    """Every recorded run, one JSON object a line, appended and never rewritten: a line when a run
+    starts, one when it ends, one when `jig checked` records it. In the git dir every worktree
+    shares, so a run in a gate's checkout is read from trunk's."""
+    return node_dir() / "checks.log"
+
+
+def kept_dir() -> Path:
+    """Where each run's output and passed file stay, named by the run, so none is overwritten."""
+    return node_dir() / "checks"
+
+
+def quick_log() -> Path:
+    """The quick check's results, `<tree> TAB <exit code>` a line, the newest for a tree deciding:
+    shared by every worktree, and read and written by the stop hook (plugin/scripts/check.sh)."""
+    return node_dir() / "quick.log"
+
+
+def append_line(path: Path, line: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8", newline="\n") as f:
+        f.write(line + "\n")
+
+
+def log_event(event: dict) -> None:
+    append_line(runs_log(), json.dumps(event, ensure_ascii=False))
+
+
+def save_quick(tree: str, after: str, rc: int) -> None:
+    """Save the quick check's result on TREE. A pass counts only when the files are the same after
+    it (AFTER): an edit made meanwhile may have been read by some of its steps and not by others."""
+    if tree and (rc or after == tree):
+        append_line(quick_log(), f"{tree}\t{rc}")
+
+
+def jig_vars() -> dict[str, str]:
+    """The JIG_ variables set here that are the repo's own."""
+    return {k: v for k, v in sorted(os.environ.items())
+            if k.startswith("JIG_") and not k.startswith("JIG_QUEUE_") and k not in OWN_VARS}
+
+
+def read_runs() -> list[dict]:
+    """Every recorded run, in the order they started, its end and its `jig checked` joined to it.
+    A line cut short, by a machine that lost power, is no record."""
+    runs: dict[str, dict] = {}
+    log = runs_log()
+    for line in (read_text(log, errors="replace").splitlines() if log.is_file() else []):
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and isinstance(e.get("run"), str):
+            runs.setdefault(e["run"], {}).update(e)
+    return [r for r in runs.values() if "tests" in r]
+
+
+def ended(run: dict) -> bool:
+    return "exit" in run
+
+
+def same_files(run: dict) -> bool:
+    """Whether RUN's files were the same when it ended as when it started."""
+    return bool(run["tree"]) and run.get("tree_after") == run["tree"]
+
+
+def run_passed(run: dict) -> bool:
+    """Whether RUN is a pass of what it ran: it ended, on the files it started on, with exit 0."""
+    return ended(run) and run["exit"] == 0 and same_files(run)
+
+
+def results(run: dict) -> dict[str, bool]:
+    """What RUN says of each test: passed, failed, or, left out, nothing. A run that never ended
+    says nothing here, and one whose files changed says only what failed."""
+    if not ended(run):
+        return {}
+    passed = set(run["passed"])
+    said = {t: True for t in passed} if same_files(run) else {}
+    # With exit 0, a test the runner didn't name was left out by the runner, not failed by it.
+    return said if run["exit"] == 0 else {**said, **{t: False for t in run["tests"] if t not in passed}}
+
+
+def by_tree() -> dict[str, list[dict]]:
+    """The recorded runs by the tree they ran on, those with the JIG_ variables set here."""
+    here = jig_vars()
+    out: dict[str, list[dict]] = {}
+    for r in read_runs():
+        if r["tree"] and r["vars"] == here:
+            out.setdefault(r["tree"], []).append(r)
     return out
 
 
-def complete_records() -> list[dict]:
-    """The recorded runs that ran every step, oldest first: what a gate or a release takes."""
-    return [r for r in checked_records() if not r["not_run"]]
+def newest_complete(runs: list[dict]) -> dict | None:
+    """The newest complete check among RUNS, however it went."""
+    return next((r for r in reversed(runs) if r["kind"] == "complete"), None)
+
+
+def failed_tests(runs: list[dict]) -> list[str]:
+    """The tests whose newest result in RUNS is a failure, from the newest complete check on: that
+    run was one of every test, so what failed before it says nothing now, also of a test its
+    runner didn't name."""
+    whole = max((i for i, r in enumerate(runs) if r["kind"] == "complete"), default=0)
+    last: dict[str, bool] = {}
+    for r in runs[whole:]:
+        last.update(results(r))
+    return [t for t, ok in last.items() if not ok]
+
+
+def tests_of(root: Path, data: dict, entries: list[str], files: list[str]) -> list[str]:
+    """The tests ENTRIES of a system's `tests` name, each once. An entry that names files names
+    those that are code: a page or a fixture is what a test reads, not a test. Any other entry is
+    the test's own name, a section of a suite say."""
+    out: list[str] = []
+    for e in entries:
+        hit = [f for f in files if matches(f, [e])]
+        if hit or any(c in e for c in "*?"):
+            out += [f for f in hit if f.endswith((*code_endings(data), *TOOL_EXT))]
+        else:
+            out.append(e)
+    return list(dict.fromkeys(out))
+
+
+def test_entries(system: dict) -> list[str]:
+    return [t for t in (system.get("tests") if isinstance(system.get("tests"), list) else []) if isinstance(t, str)]
+
+
+def repo_files(root: Path) -> list[str]:
+    """The files git tracks or would add, by their paths from the root."""
+    return [f for f in git_raw("ls-files", "-z", "--cached", "--others", "--exclude-standard",
+                               cwd=str(root)).split("\0") if f]
+
+
+def all_tests(root: Path, data: dict) -> list[str]:
+    """Every test the map names: what a complete check runs, as far as jig can name it."""
+    return tests_of(root, data, [t for _, e in walk_systems(data.get("systems")) for t in test_entries(e)],
+                    repo_files(root))
+
+
+def named_tests(root: Path, data: dict, names: list[str]) -> list[str]:
+    """The tests of NAMES, each a system, a test file, or an entry in a system's `tests`."""
+    systems, files = system_index(data), repo_files(root)
+    entries = {t for e in systems.values() for t in test_entries(e)}
+    out: list[str] = []
+    for n in names:
+        if n in systems:
+            out += tests_of(root, data, test_entries(systems[n]), files)
+        elif n in files or n in entries:
+            out += tests_of(root, data, [n], files)
+        else:
+            die(f"{n} is no system, no file here and no entry in a system's `tests` ({SYSTEMS})", 2)
+    return list(dict.fromkeys(out))
+
+
+def quick_check(root: Path, cmd: list[str]) -> bool:
+    """Whether CMD is the repo's quick check: its check.sh, alone or through a shell, with no
+    argument."""
+    script = cmd[-1]
+    if len(cmd) > 2 or len(cmd) == 2 and Path(cmd[0]).name not in ("bash", "bash.exe", "sh"):
+        return False
+    return Path(script).name == Path(CHECK).name and Path(script).resolve() == (root / CHECK).resolve()
+
+
+def recorded_run(root: Path, kind: str, cmd: list[str], tests: list[str]) -> int:
+    """Run CMD through the queue and record it: a line as it starts and one as it ends, so a run
+    killed half way is one with no end. CMD writes each test that passes to the file JIG_PASSED
+    names, and each optional step it skips to the one JIG_SKIPPED names."""
+    me = run_id()
+    folder = kept_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    out, passed, skipped = (folder / f"{me}.{k}" for k in ("out", "passed", "skipped"))
+    start: dict = {}
+
+    def begin(held: int) -> dict:
+        # Read once the run holds its slot: the files may change while it waits for one.
+        if kind == "complete":
+            refuse_changed(root)
+        start.update(run=me, kind=kind, date=date.today().isoformat(), start=int(time.time()),
+                     cmd=shlex.join(cmd), where=where_run(), commit=git("rev-parse", "HEAD"),
+                     tree=worktree_tree(root), vars=jig_vars(), tests=tests, held=held)
+        for f in (passed, skipped):
+            write_text(f, "")
+        log_event(start)
+        return {"JIG_PASSED": str(passed), "JIG_SKIPPED": str(skipped)}
+
+    ran = run_in_slot(cmd, full=kind == "complete", begin=begin, keep=out)
+    lines = lambda f: list(dict.fromkeys(l.strip() for l in read_text(f, errors="replace").splitlines() if l.strip()))
+    named = lines(passed)
+    after = worktree_tree(root)
+    log_event({"run": me, "end": int(time.time()), "exit": ran["exit"], "seconds": ran["seconds"], "used": ran["used"],
+               "passed": named or (tests if ran["exit"] == 0 else []), "skipped": lines(skipped), "tree_after": after})
+    if kind == "complete":
+        # It ran the quick part first, so its pass is the quick check's too.
+        if ran["exit"] == 0:
+            save_quick(start["tree"], after, 0)
+        elif tests and not named:
+            print("jig can't tell which tests passed, since the test runner named none in $JIG_PASSED: "
+                  "docs/queue.md in jig's own repo shows the few lines it takes", file=sys.stderr)
+    return ran["exit"]
+
+
+def refuse_changed(root: Path) -> None:
+    """Refuse a complete check where a file is changed or untracked: its record would name files no
+    commit holds."""
+    left = [l[3:] for l in git_raw("-c", "core.quotePath=false", "status", "--porcelain", "--ignore-submodules=none",
+                                   cwd=str(root)).splitlines() if l.strip()]
+    if left:
+        die(f"nothing started: {', '.join(left)} changed or untracked here, and a complete check runs on a "
+            "commit's own files")
+
+
+def complete_check(root: Path) -> int:
+    """Run the repo's `check.sh --full` in a checkout made for it, and record it."""
+    data = Board.load(root).data
+    if not (root / CHECK).is_file():
+        if exists_at(trunk := Board.load(root).trunk, CHECK):
+            die(f"nothing started: there is no {CHECK} here, and {trunk} has one")
+        print(NO_CHECK)
+        return 0
+    if not (here_scratch("check") or here_scratch("gate")):
+        die("nothing started: the complete check is the checker's, in the checkout `jig checkout check` makes, "
+            "or the one `jig gate <job>` prints. Here, run the quick check and the tests the change touches")
+    refuse_changed(root)
+    os.chdir(root)
+    return recorded_run(root, "complete", [*script_cmd(f"./{CHECK}"), "--full"], all_tests(root, data))
+
+
+def cmd_queue(root: Path, args) -> int:
+    """Run a command holding one of the machine's slots and its tokens, and return its exit code;
+    with --part, a run of the named tests, recorded; with --full, the complete check, recorded;
+    with --token, one section of a run holding one token; with no command, the settings and every
+    run."""
+    cmd = args.command[1:] if args.command[:1] == ["--"] else args.command
+    if sum(map(bool, (args.token, args.full, args.part))) > 1:
+        die("--token, --full and --part each say what a run is: name one", 2)
+    if args.token:
+        if not cmd:
+            die("usage: jig queue --token -- <command…>, inside a `jig queue` run", 2)
+        return run_section(cmd)
+    if args.full:
+        if cmd:
+            die(f"`jig queue --full` takes no command: it runs `./{CHECK} --full`", 2)
+        return complete_check(root)
+    if args.part:
+        if not cmd:
+            die("usage: jig queue --part <system or test>… -- <command…>", 2)
+        tests = named_tests(root, Board.load(root).data, args.part)
+        if not tests:
+            die(f"nothing started: {', '.join(args.part)} name{'' if len(args.part) > 1 else 's'} no test in {SYSTEMS}")
+        return recorded_run(root, "part", cmd, tests)
+    if not cmd:
+        return show_queue()
+    if not quick_check(root, cmd):
+        return run_in_slot(cmd)["exit"]
+    tree: list[str] = []
+    ran = run_in_slot(cmd, begin=lambda _held: tree.append(worktree_tree(root)) or {})
+    save_quick(tree[0], worktree_tree(root), ran["exit"])
+    return ran["exit"]
+
+
+# ---------------------------------------------------------------- reviews/checks
+# What the recorded complete checks say: which commit one counts for, and what a batch owes.
+
+def complete_checks() -> dict[str, dict]:
+    """The complete check that counts for each tree it counts for, in the order they ran: the
+    newest on those files, recorded by `jig checked`, passed with no step skipped, and with no
+    test failing on them since. It is what a gate or a release takes."""
+    out = {}
+    for tree, runs in by_tree().items():
+        r = newest_complete(runs)
+        if r and r.get("checked") and run_passed(r) and not r["skipped"] and not failed_tests(runs):
+            out[tree] = r
+    return dict(sorted(out.items(), key=lambda e: e[1]["run"]))
+
+
+def check_at(commit: str) -> dict | None:
+    """The complete check that counts for COMMIT's files."""
+    return complete_checks().get(tree_of(commit))
+
+
+def tree_of(commit: str) -> str:
+    return git("rev-parse", "-q", "--verify", f"{commit}^{{tree}}")
 
 
 def check_due(board: Board, name: str) -> bool:
@@ -14714,19 +15041,21 @@ def check_removed(trunk: str, name: str, rev: str) -> str:
 
 
 def steps_not_run(commit: str) -> str:
-    """The steps COMMIT's newest recorded run skipped, when no run of it is complete."""
-    runs = [r["not_run"] for r in checked_records() if r["commit"] == commit]
-    return runs[-1] if runs and all(runs) else ""
+    """The steps the newest complete check of COMMIT's files skipped, when it passed without them and
+    `jig checked` recorded it."""
+    r = newest_complete(by_tree().get(tree_of(commit), []))
+    return "; ".join(r["skipped"]) if r and r.get("checked") and run_passed(r) else ""
 
 
 def last_checked_on(rev: str) -> str | None:
-    """The newest commit on REV's first-parent line that has a complete check recorded."""
-    have = {r["commit"] for r in complete_records()}
+    """The newest commit on REV's first-parent line that a complete check counts for."""
+    have = complete_checks()
     # `--` on every call naming trunk: a branch named like a folder (firmware's main/) is
     # otherwise ambiguous to git, which fails, and git() reads that as nothing found.
-    for c in git("rev-list", "--first-parent", rev, "--").splitlines():
-        if c in have:
-            return c
+    for line in git("-c", "log.showSignature=false", "log", "--first-parent", "--format=%H %T", rev, "--").splitlines():
+        commit, tree = line.split()
+        if tree in have:
+            return commit
     return None
 
 
@@ -14757,8 +15086,9 @@ def gate_job(root: Path) -> None:
 
 
 def cmd_checked(root: Path, args) -> int:
-    """Record that the complete check passed on HEAD, and the steps it skipped; with --trace, how to find the merge that
-    broke trunk since its last recorded one. jig records and prints; it never runs a check."""
+    """Record the newest complete check that ran on HEAD's files, as `jig queue --full` saved it, and
+    say how it went; with --trace, how to find the merge that broke trunk since its last recorded
+    one. It never runs a check, and takes no one's word for one."""
     if args.trace is not None:
         trunk = Board.load(root).trunk
         # A checker runs outside the trunk checkout, in a detached checkout of its tip.
@@ -14786,8 +15116,6 @@ def cmd_checked(root: Path, args) -> int:
         print(f"  git bisect run {cmd}")
         print("  git bisect reset")
         return 0
-    if args.tier is None or args.effort is None or args.seconds is None:
-        die("usage: jig checked --tier N --effort N --seconds S, or jig checked --trace [command]", 2)
     head = git("rev-parse", "HEAD")
     if not head:
         die("no commit to record")
@@ -14797,24 +15125,60 @@ def cmd_checked(root: Path, args) -> int:
         print(f"{NO_CHECK}, so nothing is recorded")
         return 0
     gate_job(root)
-    left = skipped_file()
-    not_run = "; ".join(" ".join(l.split()) for l in read_text(left, errors="replace").splitlines() if l.strip()) \
-        if left.is_file() else ""
-    log = checked_log()
-    log.parent.mkdir(parents=True, exist_ok=True)
-    with log.open("a", encoding="utf-8", newline="\n") as f:
-        f.write(f"{head}\t{args.tier}\t{args.effort}\t{args.seconds}\t{date.today().isoformat()}"
-                + (f"\t\t{not_run}" if not_run else "") + "\n")
-    print(f"checked {head[:12]}: tier {args.tier}, effort {args.effort}, {args.seconds}s"
-          + (f", not complete. Not run: {not_run}" if not_run else ""))
-    step = role_settings(Board.load(root).data)[0]["checker"]
-    if (args.tier, args.effort) != (step["tier"], step["effort"]):
-        print(f"warning: recorded tier {args.tier}, effort {args.effort}; the check step is "
-              f"tier {step['tier']}, effort {step['effort']}", file=sys.stderr)
+    runs = by_tree().get(tree_of(head), [])
+    r = newest_complete(runs)
+    if not r:
+        die(f"nothing recorded: no complete check has run on the files of {head[:12]}: `jig queue --full` here runs it")
+    if not ended(r):
+        die(f"nothing recorded: the complete check of {head[:12]} is still running, or was stopped before its end")
+    log_event({"run": r["run"], "checked": head})
+    where = shown_output(r)
+    if not run_passed(r):
+        why = f"failed (exit {r['exit']})" if r["exit"] else "no pass, since a file changed while it ran"
+        print(f"checked {head[:12]}: {why}, {cost(r)}. Its output: {where}")
+        return 1
+    if bad := failed_tests(runs):
+        print(f"checked {head[:12]}: no pass, since {', '.join(bad)} failed on the same files after it. Its output: {where}")
+        return 1
+    print(f"checked {head[:12]}: passed, {cost(r)}"
+          + (f", not complete. Not run: {'; '.join(r['skipped'])}" if r["skipped"] else ""))
     # A check's checkout is spent once its run is recorded; a gate's waits for `jig mark gated`.
     if co := here_scratch("check"):
         end_scratch(co[0], f"checked {head[:12]}")
     return 0
+
+
+def cost(run: dict) -> str:
+    """What RUN took: its seconds, and the cores it held and used where the system says."""
+    return f"{run['seconds']}s" + (f", held {run['held']} cores, used {run['used']} on average"
+                                   if run["used"] is not None else "")
+
+
+def shown_output(run: dict) -> str:
+    """The path of RUN's kept output, from the primary checkout."""
+    return Path(os.path.relpath(kept_dir() / f"{run['run']}.out", main_root())).as_posix()
+
+
+def check_lines() -> list[str]:
+    """`jig status`'s lines on the complete check: the newest one recorded, when it doesn't count,
+    and the last that does, which is what one costs here."""
+    recorded = [r for runs in by_tree().values() for r in runs if r["kind"] == "complete" and r.get("checked")]
+    last = max(recorded, key=lambda r: r["run"], default=None)
+    out = []
+    if last and ended(last) and not run_passed(last):
+        out.append(f"last check: not a pass, on {last['date']} ({last['checked'][:12]}); its output: {shown_output(last)}")
+    elif last and last["skipped"]:
+        out.append(f"last check: not complete, on {last['date']} ({last['checked'][:12]}); not run: {'; '.join(last['skipped'])}")
+    if good := list(complete_checks().values()):
+        r = good[-1]
+        out.append(f"last complete check: {cost(r)}, on {r['date']} ({r['checked'][:12]})")
+    return out
+
+
+def one_core() -> bool:
+    """Whether the newest two complete checks each held three cores or more and used about one."""
+    last = list(complete_checks().values())[-2:]
+    return len(last) == 2 and all(r["held"] >= 3 and r["used"] is not None and r["used"] < 1.2 for r in last)
 
 
 # ---------------------------------------------------------------- reviews/steps
@@ -15178,7 +15542,7 @@ def chain_step(board: "Board", name: str) -> tuple[str, str, str, str]:
         if left := steps_not_run(head):
             return "gate", "hubnode", hub, (f"Job; its check isn't complete (not run: {left}): install the tool and run it "
                                             f"again, or `jig mark {name} gated --batch`")
-        if not any(r["commit"] == head for r in complete_records()):
+        if not check_at(head):
             return "check", "checker", "new session", f"Job; the complete check in {scratch}"
         return "gate", "hubnode", hub, f"Job; checked: `jig mark {name} gated`"
     return review_step(board, name, branch, chain)
@@ -15467,7 +15831,7 @@ def cmd_gate(root: Path, args) -> int:
         return 1
     holds = f"{scratch} holds {commit[:12]} with {trunk} merged in."
     if (where / CHECK).is_file():
-        say_check(board, where, scratch, holds)
+        say_check(board, scratch, holds)
     else:
         print(f"{holds} {NO_CHECK}\n")
     # The merge closes the job's spec and its `Bug-for:` specs alike (close_specs).
@@ -15495,21 +15859,17 @@ def cmd_gate(root: Path, args) -> int:
     return 0
 
 
-def say_check(board: Board, where: Path, scratch: str, holds: str) -> None:
-    """Print the complete check to run in the gate's checkout WHERE, and the command that records it."""
+def say_check(board: Board, scratch: str, holds: str) -> None:
+    """Print the complete check to run in the gate's checkout SCRATCH, and the command that records it."""
     print(f"{holds} Run the project checks there; jig never runs them:\n")
-    # As the hooks run it: itself when executable (any language), through bash when not.
-    check = f"./{CHECK}"
     # A subshell: a shell left inside the checkout would sit in a deleted folder once it's removed.
     # The complete level: the gate is the check step's, the one place it runs per job.
     # Through the queue: two complete checks at once each run slower than both in turn.
-    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py queue --full -- "
-          f"{'' if runs_itself(where / check) or os.name == 'nt' else 'bash '}{check} --full)")
+    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py queue --full)")
     step = role_settings(board.data)[0]["checker"]
-    print(f"\nThe check step runs it: tier {step['tier']}, effort {step['effort']}. When it passes, "
-          f"record it there, with the seconds it took:")
-    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py checked --tier {step['tier']} "
-          f"--effort {step['effort']} --seconds <s>)")
+    print(f"\nThe check step runs it: tier {step['tier']}, effort {step['effort']}. When it ends, "
+          "record it there:")
+    print(f"  (cd {shell_word(scratch)} && {python()} {DIR}/jig.py checked)")
     print()
 
 
@@ -18464,8 +18824,8 @@ def cmd_mark(root: Path, args) -> int:
         if asked and (left := steps_not_run(head)):
             die(f"the check recorded for {head[:12]} isn't complete (not run: {left}): install the tool and run it again, "
                 f"or `jig mark {args.name} gated --batch`, which leaves a complete one owed on {board.trunk}")
-        if asked and not any(r["commit"] == head for r in complete_records()):
-            die(f"no complete check is recorded for {head[:12]} in {scratch}: run the check "
+        if asked and not check_at(head):
+            die(f"no complete check that passed is recorded for {head[:12]} in {scratch}: run the check "
                 f"`jig gate {args.name}` printed there, then `jig checked` there")
         remove_gate_scratch(args.name, f"`jig mark {args.name} gated`")
         board.jobs[args.name].pop("check", None)
@@ -18758,7 +19118,7 @@ def cmd_release(root: Path, args) -> int:
                 f"{len(owed)} merge{'s' if len(owed) > 1 else ''} since the last complete check on "
                 f"{trunk} owe{'' if len(owed) > 1 else 's'} the batch's check ("
                 + ", ".join(f"{c[:12]} {s}" for c, s in owed)
-                + f"): run `jig queue --full -- ./{CHECK} --full` on {trunk}, then `jig checked`"
+                + f"): `jig checkout check` makes the checkout to run it in, with `jig queue --full`, then `jig checked`"
                 + (f". The one recorded isn't complete (not run: {left_out}): install the tool first" if left_out else ""))
     # Released, a D-?<slug> would be frozen under its version and never get its number.
     problems += [f"{e['file']}:{e['line']} {e['id']} isn't numbered: a merge numbers it (`jig merge "
@@ -19782,6 +20142,7 @@ def cmd_survey(root: Path, args) -> int:
                               for l in read_text(chk, errors="replace").splitlines()))
     report["silent_skips"] = silent_skips(read_text(chk, errors="replace")) if chk.is_file() else []
     report["tests_unrun"] = tests_unrun(root, board)
+    report["one_core"] = one_core()
     # A repo with nothing to check has no check.sh. The spec template and the ledgers are made on first use, so their absence is no gap.
     for name in ("AGENTS.md", "CLAUDE.md", PRODUCT_DIR, PROJECT_DIR, PROCESS_DIR, f"{DIR}/process/scripts/setup.sh",
                  f"{DIR}/jig.py", RULES_DIR, CONFIG, SYSTEMS, JOBS):
@@ -19903,6 +20264,9 @@ def cmd_survey(root: Path, args) -> int:
             print(f"  {e['path']:<40} {e['lines']} lines")
     if report["tests_unrun"]:
         print("\n" + report["tests_unrun"])
+    if report["one_core"]:
+        print("\njig saw about one core in use in the last two complete checks: if the test runner can run "
+              "side by side, pass it `$JIG_QUEUE_WIDTH`")
     if report["silent_skips"]:
         print(f"\nLines of {CHECK} that go on when a tool isn't installed, so the check passes without its step: "
               f"name the tool with `need` ({CHECK_TEMPLATE}), or `need --optional` with the reason it may be skipped:")
@@ -21430,14 +21794,11 @@ def cmd_status(root: Path, args) -> int:
         if isinstance(v, dict) and v.get("pattern"):
             print(f"reserve {k}: next free {next_number(board, k, v)}")
     # What a complete check costs here, so a plan for parallel jobs knows its price.
-    recs, runs = complete_records(), checked_records()
     if not (root / CHECK).is_file():
         print(NO_CHECK)
-    elif runs and runs[-1]["not_run"]:
-        print(f"last check: not complete, on {runs[-1]['date']} ({runs[-1]['commit'][:12]}); not run: {runs[-1]['not_run']}")
-    if recs:
-        print(f"last complete check: {recs[-1]['seconds']}s on {recs[-1]['date']} "
-              f"({recs[-1]['commit'][:12]})" + (f" on CI: {recs[-1]['url']}" if recs[-1]["url"] else ""))
+    else:
+        for line in check_lines():
+            print(line)
     return 0
 
 
@@ -21644,13 +22005,11 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("name")
     m.add_argument("state")
     m.add_argument("--batch", action="store_true", help="gated, its complete check owed by one run on trunk after the batch merges")
-    ck = sub.add_parser("checked", help="record that the complete check passed on HEAD")
-    ck.add_argument("--tier", type=int)
-    ck.add_argument("--effort", type=int)
-    ck.add_argument("--seconds", type=int)
+    ck = sub.add_parser("checked", help="record the newest complete check that ran on HEAD's files, and say how it went")
     ck.add_argument("--trace", nargs="?", const="", metavar="COMMAND", help="on trunk: the merges since the last complete check, and the bisect that finds the one breaking COMMAND")
     qu = sub.add_parser("queue", help="run a command holding one of the machine's slots and its tokens; with none, the settings and every run")
-    qu.add_argument("--full", action="store_true", help="the complete check: marked so in the listing and the record")
+    qu.add_argument("--full", action="store_true", help="run the complete check, `check.sh --full`, in a check's or a gate's checkout, and record it; takes no command")
+    qu.add_argument("--part", nargs="+", metavar="NAME", help="record the run, as one of the tests of these systems or files")
     qu.add_argument("--token", action="store_true", help="inside a run: hold one token while the command runs (one section)")
     qu.add_argument("command", nargs=argparse.REMAINDER, help="-- <command…>")
     mg = sub.add_parser("merge", help="hubnode: merge a job and delete its entry in that commit")

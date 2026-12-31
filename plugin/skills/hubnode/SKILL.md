@@ -315,7 +315,7 @@ this machine through `jig queue`, with the last complete check's time from `jig 
    miss goes back to the worker's session as a note, never as your own fix.
 4. **Do not re-review the diff.** The reviewer's review is the review. You are checking
    that it happened and that the result matches the spec.
-5. `jig mark <name> gated` (where the checkout has a `check.sh` it refuses until `jig checked` recorded its commit,
+5. `jig mark <name> gated` (where the checkout has a `check.sh` it refuses until `jig checked` recorded a pass on its files,
    then removes the checkout and commits the board). A checkout built from an older note than
    the job's newest is stale: `jig next` says gate, and checked and mark refuse it; run `jig
    gate <name>` again. A gated job can't hand off again until you `jig mark <name> ready`.
@@ -372,8 +372,8 @@ Several handoffs waiting at once can share one complete check (`jig flows`, Batc
 them in sequence, `jig sync` in the next one's worktree between merges. Then, unless the repo has no
 `check.sh`, one checker's session,
 from `/jig:checker`'s brief, in the checkout of trunk's tip `jig checkout check` makes, before a
-push or a release: `jig release` refuses until it has run. `jig checked` there records it and
-removes the checkout. A failure is traced to its merge by the checker there (`--trace` removes
+push or a release: `jig release` refuses until it has run. `jig checked` there records it and,
+when it passed, removes the checkout. A failure is traced to its merge by the checker there (`--trace` removes
 nothing), and that job gets Fix.
 
 ## Release, push, publish
