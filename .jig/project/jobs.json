@@ -62,7 +62,7 @@
   },
   "system-check": {
     "spec": ".jig/project/specs/system-check.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
