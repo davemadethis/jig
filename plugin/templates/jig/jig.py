@@ -2059,8 +2059,9 @@ def trunk_said(loc: Path) -> tuple[dict, str]:
     names another that is here leaves it to that one. A branch the origin's default contains is out of
     date, and so is a `master` that `main` contains: a rename leaves one. Every config left must name
     one head and one family, since nothing says which of them is the trunk's; a second flavor's, or a
-    trunk that isn't here, changes nothing by itself. Where no branch is left (two that each name the
-    other), every branch's config is held to that same test."""
+    trunk that isn't here, changes nothing by itself. Where no branch is left, a trunk that is here with
+    no config puts the repo in no family; else (two that each name the other) every branch's config is
+    held to that same test."""
     at, ref = branch_configs(loc), functools.cache(lambda b: newest_copy(loc, b))
     origin = git("symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD", cwd=str(loc)).removeprefix("origin/")
     out = [trunk_of(config_of(read_text(p, errors="replace"))) for f in FLAVORS if (p := loc / f".{f}/process/config.json").is_file()]
@@ -2072,6 +2073,8 @@ def trunk_said(loc: Path) -> tuple[dict, str]:
     live = {b: confs for b, confs in said.items() if not old(b)}
     says = lambda confs: {(entry_of(k.head) or k.head, k.family.casefold()) for k in map(links_of, confs)}
     lost, heard = not live, set()
+    if lost and any(at.values()) and (bare := next((b for b in names if at.get(ref(b)) == []), "")):
+        return {}, f"no jig on its trunk, {bare}: set it up there"
     for r in dict.fromkeys([*map(ref, names), *at]) if lost else ():     # one branch for each answer: a repo can have a hundred
         if says(at.get(r, [])) - heard:
             heard |= says(at[r])

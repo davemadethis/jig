@@ -12158,15 +12158,16 @@ H4|a:jig,master,A b:jig,main,F|main=b origin/main=b master=a|-|main|tamsin-app t
 N1|a:jig,main,H b:jig,dev,H|main=b dev=a|-|main|tamsin-app
 N2|a:jig,dev,H b:jig,main,H|main=a dev=b|-|dev|tamsin-app
 N3|a:jig,main,- b:jig,dev,H|main=b dev=a|-|main|tamsin-app-
+N4|a:jig,main,H|main=site topic=a|-|topic|tamsin-app-
 K1|a:jig,main,H b:jig,main,-|main=a origin/main=b|main|main|tamsin-app-
 K3|a:jig,master,- b:cjig,main,H|main=b origin/main=b master=a|-|main|tamsin-app
 EOF
 msg="privacy: jig repos says why a listed repo's branches or two flavors' configs put it in no family, and nothing where they agree"
 why() { python3 "$T/state.py" "$W" "$@"; $J repos | grep -A2 '^  tamsin-app ' | sed -n 's/.*in no family: //p'; }
 a=$(why "a:jig,main,- b:jig,dev,H" "main=a dev=b" - dev); b=$(why "a:jig,main,H+cjig,main,-" main=a - main); c=$(why "a:jig,main,H+cjig,main,H" main=a - main)
-d=$(why "a:jig,main,- b:jig,dev,H" "main=b dev=a" - main); e=$(why "a:jig,main,H b:jig,dev,H" "main=b dev=a" - main)
-r=$(echo "$a" | grep -c "dev and main don't name the same family.*git remote set-head origin -a")$(echo "$b" | grep -c "the two flavors' configs on main don't")$c$(echo "$d" | grep -c "dev and main don't name the same family, and none can be told to be its trunk")$e
-expect_pass test "$r" = 111; [ "$fail" = 0 ] || echo "$a/$b/$c/$d/$e"
+d=$(why "a:jig,main,- b:jig,dev,H" "main=b dev=a" - main); e=$(why "a:jig,main,H b:jig,dev,H" "main=b dev=a" - main); f=$(why "a:jig,main,H" "main=site topic=a" - topic)
+r=$(echo "$a" | grep -c "dev and main don't name the same family.*git remote set-head origin -a")$(echo "$b" | grep -c "the two flavors' configs on main don't")$c$(echo "$d" | grep -c "dev and main don't name the same family, and none can be told to be its trunk")$e$(echo "$f" | grep -c "no jig on its trunk, main: set it up there")
+expect_pass test "$r" = 1111; [ "$fail" = 0 ] || echo "$a/$b/$c/$d/$e/$f"
 $J repos remove tamsin-app >/dev/null
 msg="privacy: a listed repo whose trunk is no text stops nothing: jig repos names it in one line, and the search runs"
 Q="$PV/zorvil"; cp "$Q/.jig/process/config.json" "$T/zorvil.json"; a=""; out=""

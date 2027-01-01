@@ -46,7 +46,7 @@ What a listed repo's old branches say never costs it its family, and never lets 
    - A branch whose config names another branch that is here leaves it to that one, which is read the same way.
    - A branch the origin's default contains is out of date. So is a `master` that `main` contains.
    - Every config left must name the same head and the same family. If not, the repo is in no family, and `jig repos` says why. Two flavors' configs on one branch, or a config naming a trunk that isn't here, change nothing by themselves.
-   - Where no branch is left, as when two each name the other, every branch's config is held to that same test (`bug-no-branch-left.md`).
+   - Where no branch is left, a trunk that is here with no config puts the repo in no family. Otherwise, as when two each name the other, every branch's config is held to that same test (`bug-no-branch-left.md`).
 4. Every git call about another repo passes `cwd_env`.
 
 ## The states

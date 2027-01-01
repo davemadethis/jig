@@ -34,17 +34,18 @@ A correction: the test that judges the branches left judges every branch when no
 A listed repo is in no family only because its configs say so, and where they disagree `jig repos` says why.
 
 ## The rule
-Where the rules leave no branch, every branch's config is judged, the origin's copies too. When all name the same head and the same family, the repo is in it. When they don't, it is in no family, and `jig repos` names one branch for each answer and says what to do by hand.
+Where the rules leave no branch, a trunk that is here and holds no flavor's config puts the repo in no family, and `jig repos` says so. Otherwise every branch's config is judged, the origin's copies too. When all name the same head and the same family, the repo is in it. When they don't, it is in no family, and `jig repos` names one branch for each answer and says what to do by hand.
 
 | | Branches: what each config's `trunk` is, and what it names | Answer |
 |---|---|---|
 | N1 | `main`, ahead of `dev`: `dev`, this head; `dev`: `main`, this head | in the family |
 | N2 | `dev`, ahead of `main`: `main`, this head; `main`: `dev`, this head | in the family |
 | N3 | `main`, ahead of `dev`: `dev`, this head; `dev`: `main`, nothing | in no family, with the reason |
+| N4 | `main`: no config; `topic`: `main`, this head | in no family, with the reason |
 
 ## Done when
-- [ ] N1 and N2 pass the repo's name and N3 refuses it, each a smoke case by a real commit. Source: The rule.
-- [ ] `jig repos` prints no reason at N1 and one at N3, naming `main` and `dev`. Source: The rule.
+- [ ] N1 and N2 pass the repo's name and N3 and N4 refuse it, each a smoke case by a real commit. Source: The rule.
+- [ ] `jig repos` prints no reason at N1, one at N3, naming `main` and `dev`, and one at N4, naming `main`. Source: The rule.
 - [ ] Over the 2,000 random states of `bug-names-and-trunk.md`, no name some branch gives passes with the repo outside the family, and a family main's `jig.py` gives is lost only with a reason, or where the trunk's config names another or none. Source: the owner, 2026-12-31 (that spec's Decisions).
 - [ ] `bug-names-and-trunk.md` says in rule 3 what happens when no branch is left, and its Givens count the lost families as they are. Source: the review's finding.
 - [ ] `check.sh` passes, and the `privacy`, `repos`, `family`, `families` and `interop` sections do. Source: `AGENTS.md`, Workflow.
@@ -65,7 +66,8 @@ Where the rules leave no branch, every branch's config is judged, the origin's c
 
 ## Decisions
 - `Interpreted:` **Disagreeing branches still put the repo in no family** (N3). Nothing there says which is the trunk, so this is the case the first Bug's spec already refuses with a reason (D7).
-- `Interpreted:` **Unanswered: a trunk that is known and holds no config.** Such a repo is in this family when every config on its other branches names it, so its name passes, where main's `jig.py` refuses it. That takes in a repo that left the family by removing its config from its trunk. The owner decides whether it stays so.
+- The owner, 2026-12-31, on a repo whose trunk holds no jig config while its other branches name this family: "I'd refuse a repo that has no jig flavor (.jig, .cjig, .fjig). If you want it in the family, init it and be done w/ it".
+- `Interpreted:` **A trunk with no jig, whatever the other branches name.** The repo is in no family (N4), and `jig repos` says to set jig up on its trunk. Two branches that each name the other, both with a config, still pass (N1, N2).
 
 ## Roles
 drafter: tier 2, effort 2
