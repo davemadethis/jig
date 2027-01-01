@@ -260,13 +260,18 @@ OBJECT_LINE = re.compile(rb"([0-9a-f]{40,}) (\w+) (\d+)")
 
 def blobs_at(rev: str, paths: list[str], cwd: "str | Path | None" = None) -> dict[str, str]:
     """PATHS' text at REV (':' the index) in one git call: a log of records reads hundreds."""
-    if not paths:
+    names = {f":{p}" if rev == ":" else f"{rev}:{p}": p for p in paths}
+    return {names[n]: text for n, text in blobs_named(list(names), cwd).items()}
+
+
+def blobs_named(names: list[str], cwd: "str | Path | None" = None) -> dict[str, str]:
+    """The text of each of NAMES (`<rev>:<path>`) that is a file, in one git call."""
+    if not names:
         return {}
-    spec = "\n".join(f":{p}" if rev == ":" else f"{rev}:{p}" for p in paths) + "\n"
-    r = subprocess.run(["git", "cat-file", "--batch"], input=spec.encode(), capture_output=True,
+    r = subprocess.run(["git", "cat-file", "--batch"], input=("\n".join(names) + "\n").encode(), capture_output=True,
                        cwd=str(cwd) if cwd else None, env=cwd_env(cwd))
     out, data, i = {}, r.stdout, 0
-    for p in paths:
+    for p in names:
         nl = data.find(b"\n", i)
         if nl < 0:
             break

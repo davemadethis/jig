@@ -12067,108 +12067,26 @@ for r in norvik-fw ostrel-fw pelmar-fw; do $J repos remove $r >/dev/null; done
 msg="privacy: another family's name is refused with its token"
 out=$(printf 'quarfam\n' >> doc.md; git add -A; git commit -qm k 2>&1); a=$?; git reset -q --hard "$BASE"
 expect_pass sh -c "test $a = 1 && echo \"\$0\" | grep -q 'quarfam → $(tok quarfam)'" "$out"
-msg="privacy: another family's name is still refused with that repo on a branch without its config, with a second flavor's folder beside it, with two on its trunk, and on a branch whose other flavor names another trunk or this family's head, or whose .jig can't be read there; so are its own names"
-Q="$PV/quartz-lamp"; qg() { git -C "$Q" -c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null "$@"; }
-qsee() { out="$out$(printf 'see %s\n' $1 >> doc.md; git add -A; git commit -qm k 2>&1)"; a=$a$?; git reset -q --hard "$BASE"; }; a=""; out=""
-qg checkout -q -b bare && qg rm -rq .jig && qg commit -qm bare; qsee quarfam; qg checkout -q main
-mkdir -p "$Q/.fjig/process" && echo '{"name": "quartz-own", "flavor": "fjig", "version": 1, "trunk": "main", "family": "otherfam"}' > "$Q/.fjig/process/config.json"; qsee quarfam; qsee quartz-own
-qg add -A && qg commit -qm two; qsee quarfam; qsee otherfam; qg checkout -q bare; qsee quartz-own; qg checkout -q main; qg reset -q --hard HEAD~1
-qg checkout -q -b next && qg rm -rq .jig && mkdir -p "$Q/.fjig/process" && echo '{"name": "quartz-lamp", "flavor": "fjig", "version": 1, "trunk": "next", "head": "vexaro"}' > "$Q/.fjig/process/config.json" && qg add -A && qg commit -qm next; qsee quarfam; qsee quartz-lamp
-sed -i.bak 's/"next"/"gone"/' "$Q/.fjig/process/config.json"; qsee quarfam; rm -f "$Q/.fjig/process/config.json.bak"; qg checkout -q -f main; qg branch -qD next bare
-mkdir -p "$Q/.fjig/process" && echo '{"name": "quartz-lamp", "flavor": "fjig", "version": 1, "trunk": "main", "head": "vexaro"}' > "$Q/.fjig/process/config.json" && sed -i.bak 's/"main"/"gone"/' "$Q/.jig/process/config.json" && rm "$Q/.jig/process/config.json.bak" && qg add -A && qg commit -qm both; qsee quartz-lamp; qg reset -q --hard HEAD~1
-mkdir -p .fjig/process && echo '{"name": "quartz-lamp", "flavor": "fjig", "version": 1, "trunk": "main"}' > .fjig/process/config.json; echo .fjig/ >> .git/info/exclude; qsee quartz-lamp; rm -rf .fjig
-expect_pass sh -c "test $a = 11111111111 && test \$(echo \"\$0\" | grep -c 'quarfam → $(tok quarfam)') = 5 && test \$(echo \"\$0\" | grep -c 'quartz-lamp → $QT') = 3 && echo \"\$0\" | grep -q 'quartz-own → $QT' && echo \"\$0\" | grep -q 'otherfam → $(tok otherfam)'" "$out"; [ "$fail" = 0 ] || echo "$a$out"
-msg="privacy: jig's own trunk is found on master, or only at the origin, so a branch on another flavor doesn't put that repo in this family"
-a=""; out=""; qg branch -m main master && qg checkout -q -b next && qg rm -rq .jig && mkdir -p "$Q/.fjig/process" && echo '{"name": "quartz-lamp", "flavor": "fjig", "version": 1, "trunk": "next", "head": "vexaro"}' > "$Q/.fjig/process/config.json" && qg add -A && qg commit -qm next; qsee quartz-lamp
-qg update-ref refs/remotes/origin/main master; qg branch -qD master; qsee quartz-lamp; qg branch main refs/remotes/origin/main; qg checkout -q main; qg branch -qD next; qg update-ref -d refs/remotes/origin/main
-expect_pass sh -c "test $a = 11 && test \$(echo \"\$0\" | grep -c 'quartz-lamp → $QT') = 2" "$out"; [ "$fail" = 0 ] || echo "$a$out"
-# One listed repo in each state of .jig/project/specs/bug-names-and-trunk.md, and of bug-no-branch-left.md (N), asked by real commits. A line is: the state;
-# its commits in order, each <name>:<flavor>,<trunk>,<what it names> (H this family's head, A and B other families, F its own, - none; + a
-# second flavor; <parent> after <); its branches; the origin's default; the branch out (site has no config); each word, with - where it is refused.
-W="$PV/tamsin-app"; git init -q "$W"; $J repos add tamsin-app "$W" >/dev/null
-cat > "$T/state.py" <<'PY'
-import json, os, subprocess, sys
-at, commits, refs, default, out = sys.argv[1:]
-env = {**os.environ, **{f"GIT_{w}_{k}": "t" for w in ("AUTHOR", "COMMITTER") for k in ("NAME", "EMAIL")}, "GIT_INDEX_FILE": os.path.join(at, ".git", "state")}
-def git(*a, inp=None): return subprocess.run(["git", "-C", at, *a], input=inp, env=env, capture_output=True, text=True, check=True).stdout.strip()
-NAMES = {"H": {"head": "vexaro"}, "A": {"family": "oldfam"}, "B": {"family": "newfam"}, "F": {"family": "tamfam"}, "-": {}}
-def commit(confs, parent):
-    git("read-tree", "--empty")
-    for f, trunk, who in confs:
-        blob = git("hash-object", "-w", "--stdin", inp=json.dumps({"name": "tamsin-app", "flavor": f, "version": 19, "trunk": trunk, **NAMES[who]}))
-        git("update-index", "--add", "--cacheinfo", f"100644,{blob},.{f}/process/config.json")
-    return git("commit-tree", git("write-tree"), *(["-p", parent] if parent else []), "-m", "c")
-for r in git("for-each-ref", "--format=%(refname)").splitlines(): git("update-ref", "--no-deref", "-d", r)
-done = {"site": commit([], "")}; last = "site"
-for c in commits.split():
-    name, _, confs = c.partition(":"); name, _, parent = name.partition("<")
-    done[name] = commit([x.split(",") for x in confs.split("+")], done[parent or last]); last = name
-for r in refs.split():
-    b, _, c = r.partition("="); git("update-ref", f"refs/remotes/{b}" if b.startswith("origin/") else f"refs/heads/{b}", done[c])
-if default != "-": git("symbolic-ref", "refs/remotes/origin/HEAD", f"refs/remotes/origin/{default}")
-del env["GIT_INDEX_FILE"]; git("symbolic-ref", "HEAD", f"refs/heads/{out}"); git("reset", "-q", "--hard"); git("clean", "-qfdx")
-PY
-# As a member of the listed repo's own family, for the states where that repo is the head.
-python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d.pop('family'); d['head']='tamsin-app'; json.dump(d, open(f,'w'), indent=2)"
-git add -A; git -c core.hooksPath=/dev/null commit -qm member; MEMBER=$(git rev-parse HEAD); git reset -q --hard "$BASE"
-while IFS='|' read -r st cs rs df o words; do
-  msg="privacy: state $st: $words"; python3 "$T/state.py" "$W" "$cs" "$rs" "$df" "$o"; got=""; at=.
-  case $st in H*) git reset -q --hard "$MEMBER";; K*) wt -b state-job "$PV/state-wt"; at="$PV/state-wt";; esac
-  for w in $words; do x=${w%-}
-    if out=$(cd "$at" && echo "see $x" >> doc.md && git add doc.md && git commit -qm k 2>&1); then got="$got $x"; git -C "$at" reset -q --hard HEAD~1
-    else echo "$out" | grep -q "$x → " && got="$got $x-"; git -C "$at" reset -q --hard; fi; done
-  [ "$at" = . ] || { git worktree remove --force "$at"; git branch -qD state-job; }
-  back; expect_pass test "$got" = " $words"; [ "$fail" = 0 ] || echo "$got$out"
-done <<'EOF'
-M2|a:jig,main,H b:cjig,main,H|main=b origin/main=a|-|main|tamsin-app
-M3|a:jig,master,H b:cjig,main,H|main=b origin/main=b master=a|-|main|tamsin-app
-M4|a:jig,master,H b:cjig,main,H|main=b origin/main=b origin/master=a|master|main|tamsin-app
-M5|a:jig,main,H b:cjig,main,H|main=b origin/main=b origin/release=a|release|main|tamsin-app
-M6|a:jig,main,H b:cjig,main,H|main=b old=a|-|old|tamsin-app
-M7|a:jig,main,H b:cjig,main,H|main=a origin/main=b|main|main|tamsin-app
-M9|a:jig,master,- b:cjig,main,H|main=b origin/main=b master=a|-|main|tamsin-app
-M10|a:jig,master,- b:cjig,main,H|main=b origin/main=b origin/master=a|master|main|tamsin-app
-M11|a:jig,main,- b:cjig,main,H|main=b origin/main=b origin/release=a|release|main|tamsin-app
-M13|a:jig,main,H b:jig,main,-|main=a origin/main=b|main|main|tamsin-app-
-M14|a:jig,main,A b:jig,main,B|main=a origin/main=b|main|main|tamsin-app- oldfam- newfam-
-M15|a:jig,main,A b:jig,main,H|main=b topic=a|-|main|tamsin-app oldfam-
-M16|a:jig,main,A b:jig,main,-|main=b topic=a|-|main|tamsin-app- oldfam-
-D1|a:jig,main,H b:cjig,dev,H|origin/main=a origin/dev=b dev=b|dev|dev|tamsin-app
-D2|a:jig,main,H b:cjig,dev,H|main=a origin/main=a origin/dev=b dev=b|dev|dev|tamsin-app
-D4|a:jig,main,H b:cjig,dev,H|main=a dev=b|-|dev|tamsin-app
-D5|a:jig,dev,H b:cjig,dev,H m<a:jig,dev,H|main=m origin/dev=b dev=b|dev|dev|tamsin-app
-D7|a:jig,main,- b:jig,dev,H|main=a dev=b|-|dev|tamsin-app-
-D8|a:jig,main,- b:cjig,dev,H|main=a origin/main=a origin/dev=b dev=b|dev|dev|tamsin-app
-D9|a:jig,main,H b:jig,dev,-|site=site origin/main=a origin/dev=b dev=b|dev|site|tamsin-app-
-D12|a:jig,main,H b:cjig,dev,B|site=site origin/main=a origin/dev=b dev=b|dev|site|tamsin-app- newfam-
-D13|a:jig,main,A b:jig,dev,B|site=site origin/main=a origin/dev=b dev=b|dev|site|tamsin-app- oldfam- newfam-
-D14|a:jig,main,A b:jig,dev,B|main=a origin/main=a origin/dev=b dev=b|dev|main|tamsin-app- oldfam- newfam-
-D15|a:jig,main,A b:cjig,dev,H|main=a origin/main=a origin/dev=b dev=b|dev|dev|tamsin-app oldfam-
-D16|a:jig,main,- b:jig,dev,H|main=a origin/dev=b dev=b|dev|main|tamsin-app
-T2|a:jig,main,A n:jig,next,H|main=a next=n|-|next|tamsin-app- oldfam-
-F1|a:jig,main,H+cjig,main,H|main=a|-|main|tamsin-app
-F2|a:jig,main,H+cjig,main,-|main=a|-|main|tamsin-app-
-W2|a:jig,gone,H|main=a|-|main|tamsin-app
-W3|a:jig,gone,H|main=a site=site|-|site|tamsin-app
-W5|a:cjig,main,H|master=a origin/master=a|master|master|tamsin-app
-H1|a:jig,master,F b:cjig,main,F|main=b origin/main=b master=a|-|main|tamsin-app tamfam
-H2|a:jig,main,F b:cjig,main,F|main=b old=a|-|old|tamsin-app tamfam
-H3|a:jig,main,F b:cjig,dev,F|main=a origin/main=a origin/dev=b dev=b|dev|dev|tamsin-app tamfam
-H4|a:jig,master,A b:jig,main,F|main=b origin/main=b master=a|-|main|tamsin-app tamfam oldfam-
-N1|a:jig,main,H b:jig,dev,H|main=b dev=a|-|main|tamsin-app
-N2|a:jig,dev,H b:jig,main,H|main=a dev=b|-|dev|tamsin-app
-N3|a:jig,main,- b:jig,dev,H|main=b dev=a|-|main|tamsin-app-
-N4|a:jig,main,H|main=site topic=a|-|topic|tamsin-app-
-K1|a:jig,main,H b:jig,main,-|main=a origin/main=b|main|main|tamsin-app-
-K3|a:jig,master,- b:cjig,main,H|main=b origin/main=b master=a|-|main|tamsin-app
-EOF
-msg="privacy: jig repos says why a listed repo's branches or two flavors' configs put it in no family, and nothing where they agree"
-why() { python3 "$T/state.py" "$W" "$@"; $J repos | grep -A2 '^  tamsin-app ' | sed -n 's/.*in no family: //p'; }
-a=$(why "a:jig,main,- b:jig,dev,H" "main=a dev=b" - dev); b=$(why "a:jig,main,H+cjig,main,-" main=a - main); c=$(why "a:jig,main,H+cjig,main,H" main=a - main)
-d=$(why "a:jig,main,- b:jig,dev,H" "main=b dev=a" - main); e=$(why "a:jig,main,H b:jig,dev,H" "main=b dev=a" - main); f=$(why "a:jig,main,H" "main=site topic=a" - topic)
-r=$(echo "$a" | grep -c "dev and main don't name the same family.*git remote set-head origin -a")$(echo "$b" | grep -c "the two flavors' configs on main don't")$c$(echo "$d" | grep -c "dev and main don't name the same family, and none can be told to be its trunk")$e$(echo "$f" | grep -c "no jig on its trunk, main: set it up there")
-expect_pass test "$r" = 1111; [ "$fail" = 0 ] || echo "$a/$b/$c/$d/$e/$f"
+# What a listed repo says is the config in its checkout's one flavor folder: said <flavor>:<its keys>… writes those folders and no other.
+W="$PV/tamsin-app"; git init -q -b main "$W"; $J repos add tamsin-app "$W" >/dev/null; H='"head": "vexaro"'
+said() { rm -rf "$W/.jig" "$W/.cjig" "$W/.fjig"; for x; do f=${x%%:*}; mkdir -p "$W/.$f/process"; echo "{\"name\": \"tamsin-app\", \"flavor\": \"$f\", \"version\": 19, \"trunk\": \"main\", ${x#*:}}" > "$W/.$f/process/config.json"; done; }
+# sees <word>…: 1 in got for each refused with its token, 0 for each that passes.
+sees() { for w; do if out=$(echo "see $w" >> doc.md; git add doc.md; git commit -qm k 2>&1); then got="${got}0"; else echo "$out" | grep -q "$w → " && got="${got}1"; fi; git reset -q --hard "$BASE"; done; }
+msg="privacy: a listed repo whose checkout holds one flavor's folder, whichever it is, is in the family its config names, so its name passes here"
+got=""; for f in jig cjig fjig; do said "$f:$H"; sees tamsin-app; done; expect_pass test "$got" = 000; [ "$fail" = 0 ] || echo "$got$out"
+msg="privacy: its name is refused with no folder, with two, and with one that names another family, whose name is refused too"
+got=""; said; sees tamsin-app; said "jig:$H" "cjig:$H"; sees tamsin-app; said 'fjig:"family": "oldfam"'; sees tamsin-app oldfam; expect_pass test "$got" = 1111; [ "$fail" = 0 ] || echo "$got$out"
+msg="privacy: jig repos says a listed repo with no flavor's folder is in no family, and nothing of one that has it"
+got=""; for x in "" "cjig:$H"; do said ${x:+"$x"}; got=$got$($J repos | grep -A1 '^  tamsin-app ' | grep -c 'in no family: no jig here, run its init'); done; expect_pass test "$got" = 10; [ "$fail" = 0 ] || $J repos
+msg="privacy: a name and a family that only another branch of a listed repo gives are refused"
+said 'jig:"family": "oldfam"'; sed -i.bak 's/tamsin-app/former-app/' "$W/.jig/process/config.json"; rm "$W/.jig/process/config.json.bak"
+( cd "$W"; git add -A; git -c user.name=t -c user.email=t@t -c core.hooksPath=/dev/null commit -qm old; git checkout -q --orphan next; git rm -rqf . )
+got=""; said; sees former-app oldfam; said "jig:$H"; sees tamsin-app oldfam; expect_pass test "$got" = 1101; [ "$fail" = 0 ] || echo "$got$out"
 $J repos remove tamsin-app >/dev/null
+msg="privacy: another flavor's folder in this checkout lets no name through"
+mkdir -p .fjig/process && echo '{"name": "quartz-lamp", "flavor": "fjig", "version": 1, "trunk": "main"}' > .fjig/process/config.json; echo .fjig/ >> .git/info/exclude; got=""; sees quartz-lamp; rm -rf .fjig
+expect_pass test "$got" = 1; [ "$fail" = 0 ] || echo "$out"
+qsee() { out="$out$(printf 'see %s\n' $1 >> doc.md; git add -A; git commit -qm k 2>&1)"; a=$a$?; git reset -q --hard "$BASE"; }
 msg="privacy: a listed repo whose trunk is no text stops nothing: jig repos names it in one line, and the search runs"
 Q="$PV/zorvil"; cp "$Q/.jig/process/config.json" "$T/zorvil.json"; a=""; out=""
 for t in '["main"]' '{"b": 1}'; do sed "s/\"trunk\": \"main\"/\"trunk\": $t/" "$T/zorvil.json" > "$Q/.jig/process/config.json"; r=$($J repos 2>&1); a=$a$?$(echo "$r" | grep -c '`trunk` isn.t text'); qsee zorvil; done; cp "$T/zorvil.json" "$Q/.jig/process/config.json"

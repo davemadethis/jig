@@ -19,19 +19,9 @@ dropped.
 `jig repos` reads what each listed repo [declares](interoperability.md#declaration), and prints its
 flavor. `dotfolder` finds the folder that says it, whichever flavor's it is, and writes nothing there.
 
-What a repo says to its family and to the privacy search is read from its commits, whatever is checked out:
-
-- **Names.** The search refuses every name that a config on any branch gives, for each repo outside this
-  family. Inside it, only another family's name is refused.
-- **Family.** The trunk's config says it. The trunk may be the origin's default branch, the branch a
-  checked-out config names, or `main` (else `master`). One whose config names another branch that is here
-  leaves it to that one, and one the origin's default contains is out of date, as is a `master` that
-  `main` contains.
-- **More than one left, or none.** The repo is in the family when every config left names the same head and family. Two flavors' configs on one
-  branch, or a trunk that isn't here, change nothing by themselves. Where they differ, the repo is in no
-  family, and `jig repos` says why. Where none is left, a trunk that is here with
-  no config puts the repo in no family: set jig up there. Otherwise, as when two branches each name the
-  other, every branch's config is held to the same test.
+Another repo's family is what the config in its checkout's flavor folder says. A repo with no such folder is
+in no family, and its name is refused like any outsider's: run its flavor's init there. The privacy search
+also refuses each name and family that a config on any of that repo's branches gives.
 
 A repo whose config can't be read or lacks a required key, or that has two flavors' dotfolders, is marked in the list
 with what to do by hand. `jig repos add` refuses it. A repo with no config is listed and added all the

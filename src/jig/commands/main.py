@@ -21,7 +21,7 @@ from jig.registry.registry import (
     refuse_own_names, refuse_taken, repo_matches, repo_names, repo_path, repos_alias, repos_file, repos_which,
     save_repos, shown_path, stored_path, unknown_repo, warn_near_duplicates)
 from jig.family.family import (
-    family_heads, family_line, family_record, kind_of, links_of, listed_config, trunk_said)
+    family_heads, family_line, family_record, kind_of, links_of, listed_config)
 from jig.family.names import with_names
 from jig.items.attachments import feedback_dir
 from jig.workflows.roles import cmd_flows, cmd_roles, setting_pair
@@ -224,8 +224,8 @@ def cmd_repos(root: Path, args) -> int:
             print(f"  {'':<24} flavor: {conf['flavor']}")
         for w in wrong:
             print(f"  {'':<24} refused: {w}")
-        if os.path.isdir(checkout_of(e)) and (why := trunk_said(checkout_of(e))[1]):
-            print(f"  {'':<24} in no family: {why}")
+        if not conf and not wrong and checkout_of(e).is_dir():
+            print(f"  {'':<24} in no family: no jig here, run its init")
         if repo_names(e):
             print(f"  {'':<24} aliases: {', '.join(sorted(repo_names(e)))}")
         if tok := repo_token(name):
