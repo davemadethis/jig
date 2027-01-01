@@ -238,9 +238,9 @@ fbj() { fb "$@" && sed -i.bak 's/^target: this$/target: jig/' "$1/$2" && rm "$1/
 sec_rules() {
 cd "$T" && git init -q -b main && git config user.email t@t && git config user.name t
 tjig && cp "$P/AGENTS.md" "$P/CLAUDE.md" . && chmod +x .jig/process/scripts/*.sh
-mkdir -p docs/alpha src
+mkdir -p docs src
 printf 'x=1\n' > src/a.py
-printf '# A\n\n## 28 Alpha\ntext\n\n## 29 Beta\ntext\n' > docs/alpha/alpha.md
+printf '# A\n\n## 28 Alpha\ntext\n\n## 29 Beta\ntext\n\n## Invariants\n' > docs/alpha.md
 git add -A && git commit -qm init
 $J init --visibility private >/dev/null
 python3 - <<'EOF'
@@ -254,20 +254,20 @@ git add -A && git commit -qm "open L1"
 cd .git/jig/worktrees/L1
 
 msg="R6: editing an existing heading's text takes nothing"
-sed -i.bak 's/## 29 Beta/## 29 Beta renamed/' docs/alpha/alpha.md && rm docs/alpha/alpha.md.bak
+sed -i.bak 's/## 29 Beta/## 29 Beta renamed/' docs/alpha.md && rm docs/alpha.md.bak
 git add -A; expect_pass git commit -qm e1
 
 msg="R6: moving a page takes nothing"
-mkdir -p docs/beta && git mv docs/alpha/alpha.md docs/beta/beta.md; expect_pass git commit -qm mv
+git mv docs/alpha.md docs/beta.md; expect_pass git commit -qm mv
 
 msg="R6: adding ## 31 while holding 30 is refused"
-printf '\n## 31 Gamma\n' >> docs/beta/beta.md; git add -A; expect_refuse git commit -qm e2; undo
+printf '\n## 31 Gamma\n' >> docs/beta.md; git add -A; expect_refuse git commit -qm e2; undo
 
 msg="R6: adding ## 30 (held) is accepted"
-printf '\n## 30 Delta\n' >> docs/beta/beta.md; git add -A; expect_pass git commit -qm e3
+printf '\n## 30 Delta\n' >> docs/beta.md; git add -A; expect_pass git commit -qm e3
 
 msg="R7: WORKAROUND: in Markdown is accepted"
-printf 'quote WORKAROUND: here\n' >> docs/beta/beta.md; git add -A; expect_pass git commit -qm md
+printf 'quote WORKAROUND: here\n' >> docs/beta.md; git add -A; expect_pass git commit -qm md
 
 # The marker is built from a variable, so this file carries no workaround comment of its own.
 W="WORK""AROUND:"
@@ -1476,12 +1476,12 @@ msg="staging: a new spec whose path exists is refused"
 stage a.md this spec new a.md; expect_refuse $J staging resolve a.md; rm .jig/project/staging/a.md
 
 msg="staging: an update to a doc waits for a trunk commit to the page naming the item's id"
-mkdir -p docs/x && printf '# X\n' > docs/x/x.md && stage d.md this doc update docs/x/x.md
+mkdir -p docs && printf '# X\n\n## Invariants\n' > docs/x.md && stage d.md this doc update docs/x.md
 expect_refuse $J staging resolve d.md
-printf '\nnew text\n' >> docs/x/x.md && git add docs/x/x.md && git commit -qm "x: new text"
+printf '\nnew text\n' >> docs/x.md && git add docs/x.md && git commit -qm "x: new text"
 msg="staging: a commit to the page that doesn't name the id isn't provenance"
 expect_refuse $J staging resolve d.md
-printf 'more\n' >> docs/x/x.md && git commit -qam "x: more ($(sid d))"
+printf 'more\n' >> docs/x.md && git commit -qam "x: more ($(sid d))"
 msg="staging: once one names it, the update resolves"
 expect_pass sh -c "$J staging resolve d.md && test ! -e .jig/project/staging/d.md"
 
@@ -1509,8 +1509,8 @@ git add GEMINI.md && git commit -qm "gemini ($(sid m))"
 expect_pass sh -c "$J staging resolve m.md && test ! -e .jig/project/staging/m.md && ! grep -q 'm.md' GEMINI.md"
 
 msg="staging: a new doc is written as its body, with nothing added"
-stage n.md this doc new docs/n/n.md; $J staging resolve n.md >/dev/null
-expect_pass sh -c "grep -qx '# Title' docs/n/n.md && ! grep -q 'n.md\|^id:' docs/n/n.md"
+stage n.md this doc new docs/n.md '# Title\n\nbody\n\n## Invariants\n'; $J staging resolve n.md >/dev/null
+expect_pass sh -c "grep -qx '# Title' docs/n.md && ! grep -q 'n.md\|^id:' docs/n.md"
 
 msg="staging: a destination outside the repo is refused"
 stage e.md this doc new /tmp/jig-escape.md; expect_refuse $J staging resolve e.md
@@ -3294,7 +3294,7 @@ printf '# Screen\n\nThe display. [ds](datasheets/st7789.pdf)\n' > docs/watch/scr
 printf '%%PDF-fake\n' > docs/datasheets/qx-9.pdf && printf '%%PDF-fake\n' > docs/datasheets/unused.pdf
 printf '# Band\n\nThe strap. [ds](../datasheets/qx-9.pdf)\n' > docs/band/band.md
 printf '| Clasp | QX-9 | latch | [ds](../datasheets/qx-9.pdf) |\n' >> docs/watch/watch.md
-git add -A && git commit -qm "subsystem and shared datasheets"
+git add -A && git -c core.hooksPath=/dev/null commit -qm "subsystem and shared datasheets"
 msg="datasheets: accepted in a subsystem's folder and at docs/datasheets/, their linked files no strays"
 expect_pass hrsurvey "assert r['homeless'] == [], r['homeless']
 assert r['datasheets_orphan'] == [] and r['datasheets_misplaced'] == [], r
@@ -3310,7 +3310,7 @@ printf '# Band\n\nThe strap. [ds](../datasheets/qx-9.pdf)\n' > docs/band/band.md
 msg="survey: a page-shaped file beside its system's page is a flat part page, at home; a note there is a linked file"
 printf '# Power\n\nThe rails.\n\n## Invariants\n- `promises.md` I1\n' > docs/watch/power.md
 printf '# Bring-up\n' > docs/watch/bringup.md && printf '[bring-up](bringup.md)\n' >> docs/watch/watch.md
-git add -A && git commit -qm "candidate"
+git add -A && git -c core.hooksPath=/dev/null commit -qm "candidate"
 expect_pass hrsurvey "assert r['homeless'] == [], r['homeless']
 assert [(e['path'], e['to']) for e in r['page_shapes']] == [('docs/band/band.md', 'docs/band.md')], r['page_shapes']"
 mkdir -p docs/watch/img && printf 'png' > docs/watch/img/scope.png && printf '![scope](img/scope.png)\n' >> docs/watch/bringup.md
@@ -3376,8 +3376,8 @@ expect_pass hrsurvey "assert r['boards_unpaged'] == [{'path': 'sdkconfig', 'page
 expect_pass sh -c "$J survey | grep -q '^  sdkconfig: write the board.s page with /jig:hardware'"
 $J open G1 --spec t --owns platformio.ini 'docs/**' >/dev/null 2>&1 && $J open G2 --spec t --owns 'sdkconfig' >/dev/null 2>&1 \
   && $J open GA --spec t --owns 'src/**' >/dev/null 2>&1 && git add -A && git commit -qm "open G1 G2 GA"
-(cd .git/jig/worktrees/G1 && mkdir -p docs/prod/devkit && printf '[env:dev]\n' > platformio.ini && printf '# Prod\n\nThe product.\n' > docs/prod/prod.md \
-  && printf '# Devkit\n\nThe dev board. [schematic](schematic.pdf)\n' > docs/prod/devkit/devkit.md && printf 'pdf\n' > docs/prod/devkit/schematic.pdf \
+(cd .git/jig/worktrees/G1 && mkdir -p docs/prod/devkit && printf '[env:dev]\n' > platformio.ini && printf '# Prod\n\nThe product.\n\n## Invariants\n' > docs/prod/prod.md \
+  && printf '# Devkit\n\nThe dev board. [schematic](schematic.pdf)\n\n## Invariants\n' > docs/prod/devkit/devkit.md && printf 'pdf\n' > docs/prod/devkit/schematic.pdf \
   && git add -A && git commit -qm "pio and its page") && hwnote G1
 (cd .git/jig/worktrees/G2 && printf 'CONFIG_A=n\n' > sdkconfig && git add -A && git commit -qm cfg) && hwnote G2
 (cd .git/jig/worktrees/GA && printf 'int y;\n' > src/x.c && git add -A && git commit -qm src) && hwnote GA
@@ -3448,7 +3448,7 @@ assert r['boards_missing'] == [] and r['boards_unmapped'] == [] and r['boards_un
 # ---------------------------------------------------------------- entry files are every page under docs/; merge --subject
 sec_entry_globs() {
 # A metarepo's entry files are jig's fixed set: its records, its ideas and every page under docs/.
-EM="$T/em"; pcnew "$EM" && mkdir -p docs/products/x && printf '# a\n' > docs/products/a.md && printf '# b\n' > docs/products/x/b.md && printf 'n\n' > notes.md
+EM="$T/em"; pcnew "$EM" && mkdir -p docs/products/x && printf '# a\n' > docs/products/a.md && printf '# b\n' > docs/products/x/b.md && printf 'n\n' > notes.md && printf '# Decisions\n' > DECISIONS.md
 tometa em >/dev/null && cfgset held true && git add -A && git commit -qm meta-init && $JREL $(mf) >/dev/null
 printf 'more\n' >> docs/products/a.md && ulog '- a'
 msg="entry globs: a change to docs/products/a.md releases the next minor"
@@ -3670,7 +3670,7 @@ expect_pass sh -c "CLAUDE_PROJECT_DIR='$FH' bash '$P/../scripts/check.sh' && CLA
 # R6 "unique" with no job open, and the edit and move cases under a dotted counter.
 FU="$T/fu-r6"; pcnew "$FU" && printf 'SCHEMA_VERSION = 17\n' > storage.py && git add -A && git commit -qm init && $J init --visibility private >/dev/null
 board "b['reserve'] = {'schema': {'pattern': r'SCHEMA_VERSION\s*=\s*(\d+)', 'files': ['**/*.py'], 'unique': True}, 'section': {'pattern': r'^### (\d+)\.\d+', 'files': ['docs/**']}}"
-mkdir -p docs/a && printf '# A\n\n### 1.1 One\n\n### 2.1 Two\n' > docs/a/a.md && git add -A && git commit -qm board
+mkdir -p docs/a && printf '# A\n\n### 1.1 One\n\n### 2.1 Two\n\n## Invariants\n' > docs/a/a.md && git add -A && git commit -qm board
 git switch -q -c feat
 msg="R6 unique: no job open, a second SCHEMA_VERSION = 17 on a branch is refused"
 printf 'SCHEMA_VERSION = 17\n' > other.py; git add -A; expect_refuse git commit -qm s2; undo
@@ -4155,9 +4155,9 @@ expect_pass sh -c "echo \"\$0\" | sed -n '/^  docs\/e\/f\/g\/g.md: below a subsy
 
 # The commit hook's half of homes: a new file with no home is refused; what a repo had is survey's.
 HK="$T/homes-hook"; pcnew "$HK" && mkdir -p docs && printf '# Old\n' > docs/old.md && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
-msg="homes: the hook refuses a new report under docs/ and a new note at the root, naming where each goes"
-mkdir -p docs/research && printf '# Audit\n\nx\n' > docs/research/audit.md && printf '# Notes\n\nx\n' > OWNER-NOTES.md && git add -A; out=$(git commit -qm strays 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && for f in docs/research/audit.md OWNER-NOTES.md; do echo \"\$0\" | grep -qF \"\$f has no home: a note for the owner goes in .jig/project/notes/, a report in .jig/project/documents/\" || exit 1; done" "$out"; undo
+msg="homes: the hook refuses a new report under docs/, in a folder named for it or beside a page too, and a new note at the root, naming where each goes"
+mkdir -p docs/research docs/audit && printf '# Audit\n\nx\n' | tee docs/research/audit.md docs/audit/audit.md > docs/audit/more.md && printf '# Notes\n\nx\n' > OWNER-NOTES.md && git add -A; out=$(git commit -qm strays 2>&1); rc=$?
+expect_pass sh -c "test $rc != 0 && for f in docs/research/audit.md docs/audit/audit.md docs/audit/more.md OWNER-NOTES.md; do echo \"\$0\" | grep -qF \"\$f has no home: a note for the owner goes in .jig/project/notes/, a report in .jig/project/documents/\" || exit 1; done; echo \"\$0\" | grep -q not_docs" "$out"; undo
 msg="homes: it passes a page with its sections, one the map names, a vendor file, a note, a document, a LICENSE.md, and a move or an edit of an old stray"
 mkdir -p docs/datasheets .jig/project/notes .jig/project/documents && printf '# M\n\nIt is.\n' > docs/m.md && printf '# P\n\nIt is.\n\n## Invariants\n' > docs/p.md && printf '# V\n' > docs/datasheets/v.md
 printf '# N\n' > .jig/project/notes/n.md && printf '# D\n' > .jig/project/documents/d.md && printf 'MIT\n' > LICENSE.md && git mv docs/old.md docs/older.md && board "b['docmap'] = {'docs/m.md': ['src/m.py']}"; git add -A
@@ -4243,7 +4243,7 @@ msg="flat: docs/a/b.md (docmap names it) and docs/a/c.md (Invariants) are flat p
 expect_pass homes "assert not h and r['page_shapes'] == [] and r['datasheets_unlinked'] == [], (h, r['page_shapes'], r['datasheets_unlinked'])"
 msg="flat: reading-list for a flat part page's file prints it, then its system's page marked as the parent"
 expect_pass test "$(rl src/c/c.rs)" = "$(printf '  docs/a/c.md\n  docs/a/a.md   (parent of docs/a/c.md)')"
-mkdir -p docs/a/d && printf '# D\n\nThe d part.\n' > docs/a/d/d.md && git add -A && git commit -qm "d alone"
+mkdir -p docs/a/d && printf '# D\n\nThe d part.\n' > docs/a/d/d.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "d alone"
 msg="flat: a folder page alone in its folder is reported flat at docs/a/d.md, in --json and in print"
 out=$($J survey 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^  docs/a/d/d.md: flat at docs/a/d.md' && python3 -c \"
@@ -4335,7 +4335,7 @@ out=$($UP 2>&1)
 expect_pass sh -c "for w in 'git mv docs/crates/s/store.md docs/store.md' 'git mv docs/crates/s/lib.md docs/lib.md' '.jig/product/systems.json page: docs/crates/s/store.md' '.jig/product/systems.json page: docs/crates/s/lib.md'; do echo \"\$0\" | grep -q \"^      \$w\" || { echo \"missing \$w\"; exit 1; }; done" "$out"
 
 HL="$T/homes-nolead"; pcnew "$HL" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
-mkdir -p docs/s && printf '# S\n\n## Part\n\nText.\n' > docs/s/s.md && git add -A && git commit -qm page
+mkdir -p docs/s && printf '# S\n\n## Part\n\nText.\n' > docs/s/s.md && git add -A && git -c core.hooksPath=/dev/null commit -qm page
 msg="house: a page at home with no lead paragraph sends a jig repo to /jig:update, not /jig:adopt"
 expect_pass sh -c "$J survey | tail -1 | grep -q 'run /jig:update to review each in place' && test \$($J survey | tail -1 | grep -o '/jig:update' | wc -l) = 1"
 msg="house: on a current repo, update is up to date, exits 0, and still lists the page with its problem"
@@ -4404,8 +4404,8 @@ ipage docs/a/e/e.md && git add -A && git -c core.hooksPath=/dev/null commit -qm 
 printf 'one more\n' >> docs/a/e/e.md && git add -A && expect_pass git commit -qm edit
 printf 'y\n' > src/x.py && git add -A && expect_pass git commit -qm src
 expect_pass sh -c "$J survey | grep -q '^  docs/a/e/e.md: flat at docs/a/e.md'"
-msg="form: a lone unnamed folder page isn't refused; survey says name it in docmap"
-mkdir -p docs/g && printf '# G\n\nNotes.\n' > docs/g/g.md && git add -A && expect_pass git commit -qm unnamed
+msg="form: a change to a lone unnamed folder page trunk has isn't refused; survey says name it in docmap"
+mkdir -p docs/g && printf '# G\n\nNotes.\n' > docs/g/g.md && git add -A && git -c core.hooksPath=/dev/null commit -qm planted && printf 'more\n' >> docs/g/g.md && expect_pass git commit -qam unnamed
 expect_pass sh -c "$J survey | grep -q '^  docs/g/g.md: flat at docs/g.md: .*make it a system.s page in .jig/product/systems.json'"
 msg="form: an exception the owner recorded for a page's shape lets a change put it back"
 ipage docs/n/n.md && board "b['docmap']['docs/n/n.md'] = ['src/n/**']; b['findings'] = {'shape:docs/n/n.md': 'exception: schematics land next month'}"
@@ -4782,7 +4782,7 @@ board "b['not_docs'] = ['docs/vendor/**']" && git add -A && git commit -qm not_d
 mkdir -p docs/vendor && printf '# Vendor\n\nSee README.md for setup.\n' > docs/vendor/v.md && git add -A
 expect_pass git commit -qm vendor
 msg="glossary hook: a page's link to its own folder's README.md passes"
-mkdir -p docs/x && printf '# x notes\n\nNotes for x.\n' > docs/x/README.md && printf '# X\n\nThe x system. See [its notes](README.md).\n' > docs/x/x.md && git add -A
+mkdir -p docs/x && printf '# x notes\n\nNotes for x.\n' > docs/x/README.md && git add -A && git -c core.hooksPath=/dev/null commit -qm planted && printf '# X\n\nThe x system. See [its notes](README.md).\n\n## Invariants\n' > docs/x/x.md && git add -A
 expect_pass git commit -qm x
 msg="glossary hook: and a backticked README.md § y in it is refused: a pointer is from the root"
 printf '\nSee `README.md § y`.\n' >> docs/x/x.md && git add -A
@@ -6426,13 +6426,13 @@ msg="decisions: reading-list of a file the page covers lists the page's record i
 out=$($J reading-list src/shared/db.py 2>&1)
 expect_pass sh -c "echo \"\$0\" | sed -n '/^  docs\/shared.md\$/,/^  [^ ]/p' | grep -qx '      record D-0002: ids are strings   ($RD/0002-ids-are-strings.md)' && ! echo \"\$0\" | grep -q 'D-0001' && ! echo \"\$0\" | grep -q 'D-0003'" "$out"; [ "$fail" = 0 ] || echo "$out"
 git reset -q --hard "$h0"
-mkdir -p docs/store && printf '# Store\n\nThe store.\n' > docs/store/store.md && git add -A && git commit -qm "docs: store"
+mkdir -p docs/store && printf '# Store\n\nThe store.\n' > docs/store/store.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "docs: store"
 $J open st >/dev/null && git add -A && git commit -qm "open st"
 cd .git/jig/worktrees/st
 ulog '### D-?store-ro the store opens read-only
 Accepted (owner, 2026-11-04).
 Touches: docs/shared.md' && printf '\nIt opens read-only (.jig/product/decisions/new-store-ro.md).\n' >> docs/store/store.md \
-  && printf 'A placeholder shape, D-?not-a-record, with no record.\n' > docs/store/notes.md && git add -A
+  && printf 'A placeholder shape, D-?not-a-record, with no record.\n\n## Invariants\n' > docs/store/notes.md && git add -A
 msg="decisions: a job opened with no --shares commits a record new-store-ro.md and a page citing it"
 expect_pass git commit -qm "D-?store-ro: read-only"
 msg="decisions: a job's record over one page is refused"
@@ -7902,7 +7902,7 @@ out=$($J survey 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -q '^Remap rows that keep a page where survey moves it' && echo \"\$0\" | grep -q '^  docs/a/c/c.md: survey moves it to docs/a/c.md' && echo \"\$0\" | tail -1 | grep -q '1 remap row keeping a page survey moves'" "$out"
 
 msg="findings: an exception the remap check asked for outlives update --apply while the remap stands"
-printf '# Z\n\nz notes\n' > docs/a/c/z.md && git add -A && git commit -qm "z beside c"
+printf '# Z\n\nz notes\n' > docs/a/c/z.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "z beside c"
 board "b['findings'] = {'shape:docs/a/c/c.md': 'exception: the generator reads folder paths'}" && git add -A && git -c core.hooksPath=/dev/null commit -qm "findings: c"
 remap same '| 2 | `docs/a/c/z.md` | `docs/a/z.md` | move | |\n' && git add .jig/project/redocument.md && git commit -qm "remap: z out" >/dev/null 2>&1
 $UP --apply >/dev/null 2>&1
@@ -7958,7 +7958,7 @@ msg="findings: a carried-out move never renames an entry onto an id already reco
 out=$($UP --apply 2>&1)
 expect_pass sh -c "python3 -c \"import json; b = json.load(open('.jig/process/config.json')); assert b['findings'] == {'contract:docs/a/b/b.md': 'exception: NEW', 'contract:docs/a/b.md': 'exception: OLD'}, b['findings']\" && echo \"\$0\" | grep -q 'contract:docs/a/b/b.md: left at its old id, since contract:docs/a/b.md is already recorded'" "$out"
 fpages "$T/findings-merge"
-printf 'n\n' > docs/a/notes.md && printf '[notes](notes.md)\n' >> docs/a/a.md && git add -A && git commit -qm "a has notes"
+printf 'n\n' > docs/a/notes.md && printf '[notes](notes.md)\n' >> docs/a/a.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "a has notes"
 printf "$H| 1 | \`docs/a/a.md\` | same | rewrite | |\n| 2 | \`docs/a/b/b.md\` | \`docs/a/a.md\` | merge | into a |\n" > .jig/project/redocument.md && git add -A && git commit -qm remap
 git rm -q docs/a/b/b.md && board "b['docmap'].pop('docs/a/b/b.md')" && git add -A && git -c core.hooksPath=/dev/null commit -qm "b merged into a"
 msg="findings: a merge keeps b's exception, and survey holds back the unused list while the remap is on trunk"
@@ -8097,7 +8097,7 @@ expect_pass git commit -qm "STORE: rename"
 printf '\n## Schema\n' >> docs/kv.md && git add -A
 msg="headings: a third copy on that page is refused"
 expect_refuse git commit -qm "KV: third"; git reset -q --hard
-mkdir -p docs/x && printf '# X\n' > docs/x/x.md && printf '# Changes\n\n## v2\n\n### Fixed\n\n## v1\n\n### Fixed\n' > docs/x/CHANGELOG.md && git add -A
+mkdir -p docs/x && printf '# X\n' > docs/x/x.md && printf '# Changes\n' > docs/x/CHANGELOG.md && git add -A && git -c core.hooksPath=/dev/null commit -qm planted && printf '# Changes\n\n## v2\n\n### Fixed\n\n## v1\n\n### Fixed\n' > docs/x/CHANGELOG.md && git add -A
 msg="headings: a CHANGELOG.md under docs/ repeats its headings freely"
 expect_pass git commit -qm "X: changelog"
 printf '# Arch\n\nThe arch.\n\n## Sync\n\n### Errors\n\n## Store\n\n### Errors\n' > ARCH.md && git add -A && git -c core.hooksPath=/dev/null commit -qm "old arch"

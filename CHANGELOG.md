@@ -36,7 +36,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - `jig stage <file> --to <repo>` copies a file written anywhere, with its attachments, into another repo's staging folder, whichever flavor of jig that repo runs. A repo on `cjig` or `fjig` takes it in through its own launcher. `jig staging resolve` forwards a file the same way.
 - `jig delegate <repo> -- <command>…` runs a command in another repo through that repo's own launcher, so its hooks judge the change.
 - `/jig:rig`, `/jig:decide` and `/jig:stage` work in a repo on `cjig` or `fjig`, through its launcher.
-- **Breaking:** the commit hook refuses a new Markdown file with no home under `docs/` or at the repo's root, such as a report or a note for you. Put a note in `.jig/project/notes/` and a report in `.jig/project/documents/`. Files already there aren't refused.
+- **Breaking:** the commit hook refuses a new Markdown file with no home under `docs/` or at the repo's root, such as a report or a note for you. Put a note in `.jig/project/notes/` and a report in `.jig/project/documents/`. A new page under `docs/` that the systems map doesn't name needs an `## Invariants` section. Files already there aren't refused.
 - **Breaking:** a file staged for another repo is refused when that repo has no `.jig`, `.cjig` or `.fjig` with a config, or no staging folder in it. Run its flavor's update there.
 
 ### Changed

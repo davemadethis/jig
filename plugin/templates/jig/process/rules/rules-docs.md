@@ -234,8 +234,8 @@ Invariants section or a retired Undefined one, or any file a system names
 as its page, whatever its format — goes flat beside
 the nearest page that has a folder, as a subsystem at most (into that page, where it would be
 deeper), or to `docs/<name>.md`, even when it quotes this file;
-anything else is a stray. The hook refuses a new stray, rulebook or copy under `docs/`, and a new `.md` at
-the root with no home, naming where notes and reports go. A package's own rules file stays only on the owner's word. A
+anything else is a stray. The hook refuses a new `.md` under `docs/` the map doesn't
+name and with no Invariants section, and one at the root with no home. A package's own rules file stays only on the owner's word. A
 file names a document by its path, or by its bare name only when no other tracked file has
 that name.
 

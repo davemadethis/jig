@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from jig.base.paths import (
-    DECISIONS, DEFERRED_DIR, DIR, DOCUMENTS, GLOSSARY, IDEAS, NOTES, PROMISES, RETROS, RULES_DIR, TEMPLATES,
+    CONFIG, DECISIONS, DEFERRED_DIR, DIR, DOCUMENTS, GLOSSARY, IDEAS, NOTES, PROMISES, RETROS, RULES_DIR, TEMPLATES,
     WORKAROUNDS)
 from jig.base.git import at_rev, base, cat_files, diff_names, git, in_index, matches, renames, tracked
 from jig.base.files import read_text
@@ -443,22 +443,21 @@ def heading_rules(trunk: str, staged: bool, paths: list[str], not_docs: list[str
 
 
 def stray_rules(root: Path, data: dict, trunk: str, staged: bool) -> list[str]:
-    """A new Markdown file under docs/ or at the root that has no home there, as survey judges one.
-    One the base has already, moved or not, is survey's to list. DATA is the config with the systems
-    map this change leaves."""
-    new = {f for f in diff_names("--diff-filter=A", "-M", base(trunk), *(["--cached"] if staged else []))
-           if f.endswith(".md") and (f.startswith("docs/") or "/" not in f and not f.startswith("LICENSE"))}
+    """A new Markdown file under docs/ or at the root that isn't a page or a root document. One the base
+    has already, moved or not, is survey's to list. DATA is the config with the systems map this change
+    leaves. A job can't edit the map, so a new page under docs/ shows it is one by its sections."""
+    new = [f for f in diff_names("--diff-filter=A", "-M", base(trunk), *(["--cached"] if staged else []))
+           if f.endswith(".md") and (f.startswith("docs/") or "/" not in f and not f.startswith("LICENSE"))]
     if not new:
         return []
-    deep = data.get("deep_subsystems")
-    pages = named_pages(data)
-    homeless = doc_homes(root, tracked(root), data.get("not_docs") or [], lambda f: in_index(f, staged and f in new),
-                         deep, pages, new, names=False)
-    # A page in the wrong place is a page still: page_form_rules and survey say where it goes.
-    return [f"{e['path']} has no home: a note for the owner goes in {NOTES}/, a report in {DOCUMENTS}/, and a page "
-            f"has an Invariants section or its system names it in {SYSTEMS} ({RULES_DIR}/rules-docs.md, Homes)"
-            for e in homeless if e["kind"] in ("stray", "genre", "rules", "copy")
-            or "/" not in e["path"] and e["path"] not in pages]
+    load_genres(root)
+    home = {*ROOT_DOCS, GLOSSARY, *guide_paths(root), *named_pages(data)}
+    return [f"{f} has no home: a note for the owner goes in {NOTES}/, a report in {DOCUMENTS}/, a page under docs/ has "
+            f"an Invariants section or its system names it in {SYSTEMS}, and a file {CONFIG} lists in `not_docs` stays "
+            f"({RULES_DIR}/rules-docs.md, Homes)"
+            for f in new if f not in home and not matches(f, data.get("not_docs") or []) and not reference_file(f)
+            and not genre_dir("/".join(f.split("/")[:2]))
+            and not (f.startswith("docs/") and page_shaped(in_index(f, staged)))]
 
 
 def form_entries(root: Path, files: list[str], board: dict, read, only: set[str]) -> list[dict]:

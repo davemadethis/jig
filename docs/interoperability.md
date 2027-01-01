@@ -410,8 +410,8 @@ jig meets the contract except for these points.
   repo of another flavor only when something read here ties it to this one, and with the count say how
   many they didn't ask.
   `jig links` prints this repo's own ties. `jig links --all` prints those of every repo it reaches.
-- **Docs boundary.** A new flat page the map doesn't name passes when it has an Invariants section: a
-  job can't edit the map.
+- **Docs boundary.** A new file under `docs/` that the map doesn't name passes when it has an Invariants
+  section: a job can't edit the map, so the section shows it is a page.
 - **Read-only JSON.** `waves` lists the roadmap scopes whose specs could start on one yes. `jig roadmap
   --json --id <id>` prints the records named and nothing else. A member that
   jig itself runs is read on its trunk, not asked.

@@ -13,7 +13,7 @@ so a branch can't weaken the rules it's judged by.
   (once `jig privacy identity` has saved them), then run the rules on what's staged. The [privacy search](privacy.md) runs on what is staged. A commit outside the
   [job](glossary.md#job)'s files, a scarce number the branch doesn't hold, a [workaround](glossary.md#workaround) with
   no workaround record, or a code file no [system](glossary.md#system) claims is refused, with the reason.
-  So is a new Markdown file under `docs/` or at the root with no [home](pages.md#homes): the refusal says where a note
+  So is a new Markdown file under `docs/` or at the root with no [home](pages.md#homes); under `docs/`, one the systems map doesn't name needs an Invariants section. The refusal says where a note
   and a report go. One the repo already had is listed by `jig survey` and never refused.
   So is a change to a file under a `.jig/product/cites.json` row's `guards` that the row's stamp
   doesn't answer (C1), and, in a repo whose config sets `held`, a changed page with no line in the
