@@ -46,7 +46,7 @@ SYSTEMS_DEFAULTS = {
 # `test_files` says where the repo's test files are and the command that runs them (`jig check`).
 SYSTEMS_KEYS = ("systems", "not_docs", "deep_subsystems", "boards", "genres", "guides", "code_endings", "test_files")
 # A system's own keys. `depends` names the systems whose change can break this one, so a change
-# to them runs its tests too; `subsystems` nests the same shape one level down; `tables` lists the
+# to them ends its tests' kept passes; `subsystems` nests the same shape one level down; `tables` lists the
 # database tables and views the system owns, each with its shape and spec (rules-data.md, D10);
 # `frozen` refuses a change to its code without the owner's waiver (R9); `check` is a command that
 # guards the system and isn't a test file, a firmware build say.
@@ -74,6 +74,11 @@ def test_runners(data: dict) -> list[Runner]:
     """The runners DATA's `test_files` declares; an entry the hook would refuse is none."""
     entries = data.get("test_files")
     return [] if test_files_problems(entries) else [Runner(e["files"], e["run"], e.get("timeout")) for e in entries]
+
+
+def test_globs(data: dict) -> list[str]:
+    """The globs of every file some runner takes."""
+    return [g for r in test_runners(data) for g in r.files]
 
 
 def system_checks(data: dict) -> dict[str, SystemCheck]:

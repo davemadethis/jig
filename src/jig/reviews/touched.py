@@ -8,7 +8,7 @@ from typing import Iterable, NamedTuple
 from jig.base.paths import CHANGELOG, CITES, DECISIONS, DEFERRED_DIR, HANDOFFS, IDEAS, PROJECT_DIR, RETROS
 from jig.base.git import blobs_at, git_raw, matches, show_at
 from jig.board.board import config_of
-from jig.board.map import SYSTEMS, Runner, SystemCheck, system_checks, test_runners
+from jig.board.map import SYSTEMS, Runner, SystemCheck, system_checks, test_globs, test_runners
 from jig.cites.cites import cites_of
 from jig.systems.owners import (
     C_EXT, JS_EXT, PY_EXT, TOOL_EXT, code_endings, import_edges, system_files, system_index)
@@ -61,7 +61,7 @@ def handed(data: dict, tests: Iterable[str]) -> Handed:
 def left_over(data: dict, entry: str, files: Iterable[str]) -> list[str]:
     """The code files ENTRY of a system's `tests` matches that no runner takes, where one takes others
     it matches: helpers, as far as jig can tell, so no test to run."""
-    globs = [g for r in test_runners(data) for g in r.files]
+    globs = test_globs(data)
     hit = [f for f in files if matches(f, [entry])] if globs else []
     left = [f for f in hit if not matches(f, globs)]
     return [f for f in left if f.endswith((*code_endings(data), *TOOL_EXT))] if len(left) < len(hit) else []
@@ -82,7 +82,7 @@ def tests_of(data: dict, entries: list[str], files: Iterable[str]) -> list[str]:
     entry's files, those alone are its tests. Any other entry is the test's own name, a section of a
     suite say."""
     out, code = [], (*code_endings(data), *TOOL_EXT)
-    globs = [g for r in test_runners(data) for g in r.files]
+    globs = test_globs(data)
     for e in entries:
         hit = [e] if e in files else [f for f in files if matches(f, [e])]
         if hit or any(c in e for c in "*?"):
@@ -96,8 +96,7 @@ def runner_gaps(data: dict, files: list[str]) -> dict:
     """Where `test_files` and the systems' `tests` don't meet, among FILES: the test files no system names,
     the globs that match no file, the entries no runner takes, and those it takes in part, each with the
     files left over. Nothing in a repo that declares no runner."""
-    runners = test_runners(data)
-    globs = [g for r in runners for g in r.files]
+    globs = test_globs(data)
     entries = {n: test_entries(e) for n, e in system_index(data).items()} if globs else {}
     named = {t for es in entries.values() for t in tests_of(data, es, files)}
     return {
@@ -125,7 +124,7 @@ class Ties:
     def __init__(self, data: dict, also: Iterable[str] = ()):
         self.data, self.also, self.index = data, set(also), system_index(data)
         self.checks = {c.system: name for name, c in system_checks(data).items()}
-        self._globs = [g for r in test_runners(data) for g in r.files]
+        self._globs = test_globs(data)
         self._unnamed: dict[str, list[str]] = {}
         self._files: dict[str, dict[str, None]] = {}
         self._diffs: dict[tuple[str, str], list[str] | None] = {}

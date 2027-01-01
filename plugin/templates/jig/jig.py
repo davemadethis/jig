@@ -1458,7 +1458,7 @@ SYSTEMS_DEFAULTS = {
 # `test_files` says where the repo's test files are and the command that runs them (`jig check`).
 SYSTEMS_KEYS = ("systems", "not_docs", "deep_subsystems", "boards", "genres", "guides", "code_endings", "test_files")
 # A system's own keys. `depends` names the systems whose change can break this one, so a change
-# to them runs its tests too; `subsystems` nests the same shape one level down; `tables` lists the
+# to them ends its tests' kept passes; `subsystems` nests the same shape one level down; `tables` lists the
 # database tables and views the system owns, each with its shape and spec (rules-data.md, D10);
 # `frozen` refuses a change to its code without the owner's waiver (R9); `check` is a command that
 # guards the system and isn't a test file, a firmware build say.
@@ -1486,6 +1486,11 @@ def test_runners(data: dict) -> list[Runner]:
     """The runners DATA's `test_files` declares; an entry the hook would refuse is none."""
     entries = data.get("test_files")
     return [] if test_files_problems(entries) else [Runner(e["files"], e["run"], e.get("timeout")) for e in entries]
+
+
+def test_globs(data: dict) -> list[str]:
+    """The globs of every file some runner takes."""
+    return [g for r in test_runners(data) for g in r.files]
 
 
 def system_checks(data: dict) -> dict[str, SystemCheck]:
@@ -14934,7 +14939,7 @@ def handed(data: dict, tests: Iterable[str]) -> Handed:
 def left_over(data: dict, entry: str, files: Iterable[str]) -> list[str]:
     """The code files ENTRY of a system's `tests` matches that no runner takes, where one takes others
     it matches: helpers, as far as jig can tell, so no test to run."""
-    globs = [g for r in test_runners(data) for g in r.files]
+    globs = test_globs(data)
     hit = [f for f in files if matches(f, [entry])] if globs else []
     left = [f for f in hit if not matches(f, globs)]
     return [f for f in left if f.endswith((*code_endings(data), *TOOL_EXT))] if len(left) < len(hit) else []
@@ -14955,7 +14960,7 @@ def tests_of(data: dict, entries: list[str], files: Iterable[str]) -> list[str]:
     entry's files, those alone are its tests. Any other entry is the test's own name, a section of a
     suite say."""
     out, code = [], (*code_endings(data), *TOOL_EXT)
-    globs = [g for r in test_runners(data) for g in r.files]
+    globs = test_globs(data)
     for e in entries:
         hit = [e] if e in files else [f for f in files if matches(f, [e])]
         if hit or any(c in e for c in "*?"):
@@ -14969,8 +14974,7 @@ def runner_gaps(data: dict, files: list[str]) -> dict:
     """Where `test_files` and the systems' `tests` don't meet, among FILES: the test files no system names,
     the globs that match no file, the entries no runner takes, and those it takes in part, each with the
     files left over. Nothing in a repo that declares no runner."""
-    runners = test_runners(data)
-    globs = [g for r in runners for g in r.files]
+    globs = test_globs(data)
     entries = {n: test_entries(e) for n, e in system_index(data).items()} if globs else {}
     named = {t for es in entries.values() for t in tests_of(data, es, files)}
     return {
@@ -14998,7 +15002,7 @@ class Ties:
     def __init__(self, data: dict, also: Iterable[str] = ()):
         self.data, self.also, self.index = data, set(also), system_index(data)
         self.checks = {c.system: name for name, c in system_checks(data).items()}
-        self._globs = [g for r in test_runners(data) for g in r.files]
+        self._globs = test_globs(data)
         self._unnamed: dict[str, list[str]] = {}
         self._files: dict[str, dict[str, None]] = {}
         self._diffs: dict[tuple[str, str], list[str] | None] = {}
