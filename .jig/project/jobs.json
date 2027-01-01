@@ -1,1 +1,41 @@
-{}
+{
+  "cross-flavor-interop": {
+    "spec": ".jig/project/specs/cross-flavor-interop.md",
+    "state": "claimed",
+    "after": [],
+    "owns": [],
+    "shares": [
+      "docs/interoperability.md",
+      "docs/commands.md",
+      "docs/registry.md",
+      "docs/staging.md",
+      "docs/hooks.md",
+      "docs/pages.md",
+      "docs/survey.md",
+      "CHANGELOG.md",
+      "tests/smoke.sh",
+      "plugin/templates/jig/jig.py",
+      "scripts/build_jig.py",
+      "src/jig/registry/registry.py",
+      "src/jig/commands/main.py",
+      "src/jig/hooks/rules.py",
+      "src/jig/family/ask.py",
+      "src/jig/family/family.py",
+      "src/jig/staging/staging.py",
+      "src/jig/staging/items.py",
+      "src/jig/pages/homes.py",
+      "src/jig/pages/checks.py",
+      "src/jig/survey/survey.py",
+      "src/jig/privacy/search.py",
+      "plugin/templates/jig/process/rules/rules-docs.md",
+      "plugin/templates/jig/process/rules/rules-staging.md",
+      "plugin/templates/jig/process/rules/rules-repos.md",
+      "plugin/skills/hubnode/SKILL.md",
+      "plugin/skills/repos/SKILL.md",
+      "plugin/skills/stage/SKILL.md",
+      "plugin/skills/rig/SKILL.md",
+      "plugin/skills/decide/SKILL.md"
+    ],
+    "reserved": {}
+  }
+}
