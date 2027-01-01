@@ -44,9 +44,8 @@ changes, but from that old form to a ULID. An item keeps
 its id through a rename, every edit and the move into `.jig/project/specs/`; a split or join writes new ones
 (`rules-roadmap.md`, Items).
 
-A staged doc `x.md` may carry its attachments (screenshots, a report) in a folder `x/` beside it,
-as a page holding other files sits in a folder named for it. The folder is no item, and nothing
-in it is read as one: it goes where its doc goes, in the same commit. `jig roadmap hold` tracks it
+A staged doc `x.md` may carry its attachments (screenshots, a report) in a folder `x/` beside it.
+The folder is no item: it goes where its doc goes, in the same commit. `jig roadmap hold` tracks it
 with the doc and `unhold` lets it go; `resolve` moves it beside where the doc lands, a spec's into
 `.jig/project/specs/x/` and a new page's into a folder named for the page, each link in the doc into it
 made to point there; `drop` and a forward take it too. A resolve that lands no doc (an update, a
@@ -66,9 +65,10 @@ story, request or report a spec already names that way (one spec for several inp
 keeps each such line on the note that completes the spec, where `resolve` finds it. A doc,
 decision records or a roadmap change ends there: a new doc or new records are written, an
 update waits until the work is done, and what it writes carries no id. A file for another repo moves
-into that repo's staging, found through `jig repos`; a held one leaves this trunk by one commit,
+into that repo's staging, found through `jig repos`, by its launcher when it runs another flavor; `jig stage <file> --to <repo>`
+sends one written elsewhere the same way. A held one leaves this trunk by one commit,
 `forward <file> to <repo> (<id>)`, which ends nothing: the roadmap keeps holding its id, read there. `jig staging drop <file>` deletes it and records
-nothing: it was never committed. A held file leaves by one trunk commit and its entry is never
+nothing. A held file leaves by one trunk commit and its entry is never
 rewritten: `resolve` moves it into the specs folder with `git mv`, the same item, or removes it with
 `git rm` where it ends, the commit's message naming `(<id>)`; `drop <file> --reason "<the owner's
 words>"` removes the file, its entry and each wait on it, the reason and the id in the commit's
@@ -105,7 +105,7 @@ wait on it. A waited-for file is gone once no trunk item or folder has it and no
 refuses a file while one it waits for is still staged, naming the cycle if there is one.
 `jig staging check <file>…` checks a batch's headers before it is staged, from outside any repo,
 and fails on an unknown kind, a missing key, a destination outside the target (absolute, or
-climbing out with `..`, as `resolve` judges it), a target `jig repos` doesn't list, an `after` naming no file in the batch or the target's staging, or a cycle.
+climbing out with `..`, as `resolve` judges it), a target `jig repos` doesn't list or with no staging folder, an `after` naming no file in the batch or the target's staging, or a cycle.
 A spec resolved new, whose `## Roles` is empty or missing, gets
 `jig roles`' lines, as `/jig:drafter` writes them; while `jig roles` refuses, so does `resolve`. `jig repos`, `repos add`
 and `repos rename` warn when two names are equal once case and punctuation are dropped, printing

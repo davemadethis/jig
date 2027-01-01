@@ -95,7 +95,8 @@ page of the part of jig it belongs to:
 | `glossary` | [Pages](pages.md#commands) |
 | `decision`, `ideas`, `reading-list` | [Decisions](decisions.md#commands) |
 | `roadmap` | [Roadmap](roadmaps.md#commands) |
-| `staging`, `item` | [Staging](staging.md#commands) |
+| `staging`, `stage`, `item` | [Staging](staging.md#commands) |
+| `delegate` | [Interoperability](interoperability.md#read-only-json) |
 | `cites`, `links` | [Cites](cites.md#commands) |
 | `send`, `watch`, `inbox` | [Messages](messages.md#commands) |
 | `designer`, `sketcher` | [Designers](designers.md#commands) |
@@ -171,6 +172,8 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `survey` | 0.3.0 | checker | Inventory the repo against the jig shape |
 | `release` | 0.3.0 | hubnode, on the owner's word | Run this repo's release protocol, then tag vX.Y.Z |
 | `staging` | 0.3.0 | hubnode | List staged files, resolve or drop one, or check headers |
+| `stage` | next | anyone (`/jig:stage`) | Copy a file written anywhere into the staging folder of the repo it is for, whichever flavor that repo runs |
+| `delegate` | next | hubnode | Run a command in another repo through its own launcher: `jig delegate <repo> -- <command>…` |
 | `item` | 0.21.0 | hubnode, drafter | Items (staged files and specs): give ids, show, split or join them |
 | `inbox` | 0.15.0 | hubnode, a hook | Print unread messages and mark them read, or check headers |
 | `designer` | 0.17.0 | owner (`/jig:designer`) | Make this session the designer for a repo: its folder, the pointer, the facts |
@@ -282,6 +285,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `release` | `--patch` | 0.3.0 | Z, the default: nothing the product offers changes |
 | `release` | `--version` | 0.3.0 | X.Y.Z: the first release, or a jump |
 | `release` | `--force` | 0.3.0 | Release though files are staged or a hazard's gate refuses; the release commit records it |
+| `stage` | `--to` | next | The repo, by its name or alias in `jig repos` |
 | `staging` | `resolve` | 0.3.0 | Land a staged file in its target |
 | `staging` | `drop` | 0.3.0 | Delete one, with the owner's reason |
 | `staging` | `check` | 0.11.0 | Check headers |

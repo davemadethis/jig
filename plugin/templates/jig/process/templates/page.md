@@ -26,7 +26,8 @@ page or contract where one exists. Calls inside the system stay in the body.>
 
 ## Invariants
 
-<Optional; delete the section if the system has none. Only pointers: the invariants themselves
+<Optional; delete the section if the system has none: the hubnode then names a new page in
+.jig/product/systems.json on trunk before the job commits it. Only pointers: the invariants themselves
 are one list in .jig/product/promises.md, under this system's heading, each with its why and its
 holder.>
 

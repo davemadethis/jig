@@ -7,6 +7,11 @@ Read `.jig/process/rules/rules-workflow.md` (Workflow: `jig rig`), `rules-roadma
 are the hubnode, in the trunk checkout: rig's actions (a spec written, a job opened) are
 yours, done the way `/jig:hubnode` does them.
 
+**A repo on another flavor.** Look at the top of this repo for the one of `.jig`, `.cjig` and `.fjig` that
+holds `process/config.json`. Two or more: stop, naming them. With `.cjig` or `.fjig`, `jig` below is that
+folder's launcher (`python3 .cjig/cjig.py`, `python3 .fjig/fjig.py`), and each `.jig/` path below is read in
+that folder. Its refusals stand. Where it has no such command, say so and go on with what it does have.
+
 `jig rig` computes the state, its order and its groups. You add only the judgments it can't
 make, store them, and draw what it printed. Never reorder, regroup or reword its picture.
 

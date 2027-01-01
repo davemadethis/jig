@@ -19,7 +19,7 @@ from jig.family.family import family_problems, kind_of, links_of, load_meta, unm
 from jig.workflows.roles import role_settings
 from jig.systems.owners import coverage_rules, frozen_rules, frozen_systems
 from jig.pages.homes import homes_rules
-from jig.pages.checks import heading_rules, page_form_rules
+from jig.pages.checks import heading_rules, page_form_rules, stray_rules
 from jig.pages.findings import REMAP, contradiction_fix, remap_contradictions
 from jig.pages.glossary import term_owners
 from jig.pages.tuneup import snooze_problems
@@ -119,6 +119,7 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
         out += gone_key_rules(staged)
     out += boundary_rules(trunk, branch, staged, paths, meta, board.data.get("not_docs") or [])
     out += page_form_rules(root, board, trunk, staged, guarded)
+    out += stray_rules(root, with_map(dict(board.data), in_index(SYSTEMS, staged)), trunk, staged)
     out += heading_rules(trunk, staged, paths, board.data.get("not_docs") or [])
     if CONFIG in paths and (raw := in_index(CONFIG, staged)):
         try:

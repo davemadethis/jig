@@ -234,7 +234,8 @@ Invariants section or a retired Undefined one, or any file a system names
 as its page, whatever its format — goes flat beside
 the nearest page that has a folder, as a subsystem at most (into that page, where it would be
 deeper), or to `docs/<name>.md`, even when it quotes this file;
-anything else is a stray. A package's own rules file stays only on the owner's word. A
+anything else is a stray. The hook refuses a new `.md` under `docs/` the map doesn't
+name and with no Invariants section, and one at the root with no home. A package's own rules file stays only on the owner's word. A
 file names a document by its path, or by its bare name only when no other tracked file has
 that name.
 
@@ -310,13 +311,11 @@ page it draws on.
 
 *Notes.* A note outlasts a turn: the hubnode writes it in `.jig/project/notes/` and points to it
 in chat. A `Waits on:` line says what it waits on (the owner, by default). `jig rig` lists each
-under Waiting on you, and counts it. `jig survey` lists a note anywhere else (an
-`OWNER-SETUP.md` at a root, say) as a stray, with `.jig/project/notes/` as where it goes.
+under Waiting on you, and counts it. A note anywhere else is a stray.
 
 *Documents.* A document is committed when it lands, so its full text is always somewhere in
-git; `jig survey` lists one not yet committed. Survey neither calls a document a stray nor reads
-it as a page, and lists a report or its data anywhere else as a stray, with
-`.jig/project/documents/` as where it goes. A spec whose output is a report names its document
+git; `jig survey` lists one not yet committed. A document is no stray and no
+page; a report or its data anywhere else is a stray. A spec whose output is a report names its document
 in Touches. A document may be taken in at any time: it is deleted, data and all, in the commit
 that adds its entry to `.jig/project/documents/documents.json`, a list of
 `{"slug", "commit", "parts": [{"part", "to"}]}`: its slug, the last commit holding it, and each

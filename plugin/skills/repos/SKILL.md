@@ -41,5 +41,5 @@ The list, `add`, `rename` and `alias` warn when two names are equal once case an
 (`NorthStar`, `north-star`), printing both paths. Show the warning: ask whether both are meant,
 and offer a `rename` so the two read apart.
 
-Report the entry as it now stands. If the repo has no `.jig/project/staging/`, say so: `/jig:update`
-adds it.
+Report the entry as it now stands. If the repo has no `project/staging/` in its `.jig`, `.cjig` or `.fjig`, say so:
+its own flavor's update adds it.

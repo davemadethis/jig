@@ -33,6 +33,11 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 - `jig check --changed` runs the tests a job's gate asks for, by commands the repo names once. In `.jig/product/systems.json`, `test_files` holds the globs of your test files and the command that runs them, and a system can have a `check`, a command that isn't a test file. Each run has a time limit, two hours unless you set one, and what passed isn't run again until something touches it. `jig check --system <name>` does it for the systems you name. `/jig:update` offers to draft the keys from your `check.sh` (`docs/reviews.md`).
 - `jig check` and `jig check --full` run the repo's `check.sh` at its two levels.
 - `jig survey` lists what your tests leave open: systems with no tests and no check, and, with `test_files` set, test files no system names, globs that match nothing, and `tests` entries no runner takes.
+- `jig stage <file> --to <repo>` copies a file written anywhere, with its attachments, into another repo's staging folder, whichever flavor of jig that repo runs. A repo on `cjig` or `fjig` takes it in through its own launcher. `jig staging resolve` forwards a file the same way.
+- `jig delegate <repo> -- <command>…` runs a command in another repo through that repo's own launcher, so its hooks judge the change.
+- `/jig:rig`, `/jig:decide` and `/jig:stage` work in a repo on `cjig` or `fjig`, through its launcher.
+- **Breaking:** the commit hook refuses a new Markdown file with no home under `docs/` or at the repo's root, such as a report or a note for you. Put a note in `.jig/project/notes/` and a report in `.jig/project/documents/`. A new page under `docs/` that the systems map doesn't name needs an `## Invariants` section. Files already there aren't refused.
+- **Breaking:** a file staged for another repo is refused when that repo has no `.jig`, `.cjig` or `.fjig` with a config, or no staging folder in it. Run its flavor's update there.
 
 ### Changed
 

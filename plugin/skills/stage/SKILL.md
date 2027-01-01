@@ -52,15 +52,22 @@ the date: `The owner, <YYYY-MM-DD>: "<exact words>"`. Everything else is plain i
 with no headings about whose words they are. Resolving, the hubnode sorts what is settled from
 what is open, as below; only the quoted words are the owner's.
 
+**A repo on another flavor.** Look at the top of this repo for the one of `.jig`, `.cjig` and `.fjig` that
+holds `process/config.json`. Two or more: stop, naming them. With `.cjig` or `.fjig`, `jig` here is that
+folder's launcher (`python3 .cjig/cjig.py`, `python3 .fjig/fjig.py`), and each `.jig/` path here is read in
+that folder. Its refusals stand. Where it has no such command, say so and go on with what it does have.
+
 The file goes into the target's `.jig/project/staging/`, found with `jig repos`, which reads
-`~/.config/jig/`. Draft it first and write it there only after the Second reader (A batch): one
+`~/.config/jig/` and prints each repo's flavor: a repo on another flavor has its staging folder under `.cjig/` or `.fjig/`. Send it with
+`python3 "${CLAUDE_PLUGIN_ROOT}/templates/jig/jig.py" stage <file> --to <repo>`, which finds that folder, goes through that repo's launcher and
+refuses a repo with none. Draft it first and write it there only after the Second reader (A batch): one
 file is a batch of one. Request access to each folder you need with the host's folder-access tool (in
 the Claude desktop app, `request_directory`): `~/.config/jig/` first if you can't read it, then
-exactly `<repo>/.jig/project/staging/`, and to read its `.jig/product/decisions/` and its metarepo's
+`<repo>/.jig/`, or the whole repo where it runs another flavor (the staging folder alone is not enough:
+`stage --to` also reads the repo's config and roadmap, and another flavor's launcher from git); and to read its metarepo's `.jig/product/decisions/`
 (`jig repos` names the head). If the host has no such tool, ask the owner to add the folder to
 the session. Never stop at "no access": the folder is the owner's to grant. If the repo has no
-`.jig/project/staging/` yet, there is nothing to grant: say so and suggest `/jig:update` in that repo;
-don't create the folder. Say `new` or `update`, and make `destination` as precise as you can,
+staging folder yet, say so and suggest its flavor's update in that repo; don't create the folder. Say `new` or `update`, and make `destination` as precise as you can,
 never an absolute path.
 
 **Attachments.** A file the staged doc relies on (a screenshot, a report, a log) goes in a folder
@@ -86,7 +93,7 @@ names the request's id.
   `${CLAUDE_PLUGIN_ROOT}/templates/jig/process/rules/rules-staging.md` (The second reader) says, and
   show the owner what it found. That copy is there in a chat with no repo open. Its tier and effort
   are mapped by `${CLAUDE_PLUGIN_ROOT}/tiers.json`; hand the worker that section with the drafts and the decisions folders' paths.
-  Only then write the files into staging, none while a clash waits.
+  Only then write the files into staging, with `stage --to` and in `after:` order, none while a clash waits.
 - **A move from another repo.** Two specs, by the same page's Moving between repos: the one staged
   here carries `moved-from:`, and the sender's waits on it. Both are drafted in the sender's staging
   folder before the read, as that page says; nothing goes to the receiver's until after it.

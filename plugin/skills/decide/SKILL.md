@@ -11,6 +11,11 @@ exception, and only this one: when the owner asks for a grant in plain words, or
 its run card at once (A run card, below). A subnode's questions go to the hubnode, never onto a card. The card only fills the
 reply; the owner's sent reply is the answer.
 
+**A repo on another flavor.** Look at the top of this repo for the one of `.jig`, `.cjig` and `.fjig` that
+holds `process/config.json`. Two or more: stop, naming them. With `.cjig` or `.fjig`, `jig` below is that
+folder's launcher (`python3 .cjig/cjig.py`, `python3 .fjig/fjig.py`), and each `.jig/` path below is read in
+that folder. Its refusals stand. Where it has no such command, say so and go on with what it does have.
+
 ## Is it open?
 
 Before a question goes to the owner, try to answer it yourself from the owner's words, the

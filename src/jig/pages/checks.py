@@ -7,9 +7,9 @@ import re
 from pathlib import Path
 
 from jig.base.paths import (
-    DECISIONS, DEFERRED_DIR, DIR, GLOSSARY, IDEAS, PROMISES, RETROS, RULES_DIR, TEMPLATES,
+    CONFIG, DECISIONS, DEFERRED_DIR, DIR, DOCUMENTS, GLOSSARY, IDEAS, NOTES, PROMISES, RETROS, RULES_DIR, TEMPLATES,
     WORKAROUNDS)
-from jig.base.git import at_rev, base, cat_files, git, in_index, matches, renames
+from jig.base.git import at_rev, base, cat_files, diff_names, git, in_index, matches, renames, tracked
 from jig.base.files import read_text
 from jig.base.markdown import clip, heading_lines, link_targets, page_sections, sentences
 from jig.board.board import Board
@@ -440,6 +440,24 @@ def heading_rules(trunk: str, staged: bool, paths: list[str], not_docs: list[str
                            f"is the address `{f} § {copies[0][1]}` cites, so a page "
                            f"holds each once. Rename one or join the sections ({RULES_DIR}/rules-docs.md, Documentation)")
     return out
+
+
+def stray_rules(root: Path, data: dict, trunk: str, staged: bool) -> list[str]:
+    """A new Markdown file under docs/ or at the root that isn't a page or a root document. One the base
+    has already, moved or not, is survey's to list. DATA is the config with the systems map this change
+    leaves. A job can't edit the map, so a new page under docs/ shows it is one by its sections."""
+    new = [f for f in diff_names("--diff-filter=A", "-M", base(trunk), *(["--cached"] if staged else []))
+           if f.endswith(".md") and (f.startswith("docs/") or "/" not in f and not f.startswith("LICENSE"))]
+    if not new:
+        return []
+    load_genres(root)
+    home = {*ROOT_DOCS, GLOSSARY, *guide_paths(root), *named_pages(data)}
+    return [f"{f} has no home: a note for the owner goes in {NOTES}/, a report in {DOCUMENTS}/. A page under docs/ "
+            f"has an Invariants section; one with no invariants needs its system to name it in {SYSTEMS} first, which "
+            f"the hubnode does on trunk. A file {CONFIG} lists in `not_docs` stays ({RULES_DIR}/rules-docs.md, Homes)"
+            for f in new if f not in home and not matches(f, data.get("not_docs") or []) and not reference_file(f)
+            and not (f.count("/") > 1 and genre_dir("/".join(f.split("/")[:2])))
+            and not (f.startswith("docs/") and page_shaped(in_index(f, staged)))]
 
 
 def form_entries(root: Path, files: list[str], board: dict, read, only: set[str]) -> list[dict]:
