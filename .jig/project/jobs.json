@@ -100,7 +100,8 @@
       "docs/reviews.md",
       "docs/queue.md",
       "docs/survey.md",
-      "docs/glossary.md"
+      "docs/glossary.md",
+      "src/jig/board/map.py"
     ],
     "reserved": {}
   }
