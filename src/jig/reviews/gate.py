@@ -25,7 +25,7 @@ from jig.reviews.sync import changed_since, merge_trunk
 from jig.reviews.handoff import handoff_notes
 from jig.reviews.checkouts import (
     abandon_gate_merge, gate_scratch, remove_checkout, remove_gate_scratch)
-from jig.reviews.checks import check_removed, gate_commands, gate_owed, left_line, owed_lines, tree_of
+from jig.reviews.checks import check_removed, gate_commands, gate_owed, left_line, owed_lines, tree_of, users_line
 from jig.reviews.runs import quick_result
 from jig.reviews.steps import last_review, read_blocking
 
@@ -265,7 +265,7 @@ def say_check(board: Board, where: Path, scratch: str, holds: str) -> None:
     if todo:
         step = role_settings(board.data)[0]["checker"]
         print(f"\nA checker runs them, in the gate step: tier {step['tier']}, effort {step['effort']}.")
-    for line in filter(None, [*owed_lines(owed), left_line(owed.change)]):
+    for line in filter(None, [*owed_lines(owed), users_line(owed.change, board.trunk), left_line(owed.change)]):
         print(line)
     print("The list holds only what the systems map and the tests' own imports show.\n")
 

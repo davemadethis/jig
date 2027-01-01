@@ -10,7 +10,7 @@ A handoff has to answer for every
 page whose system's code its change touched: still true, or updated.
 `jig reading-list` prints [what to read](decisions.md#commands) before a change. List test files, not the helpers they share. A page or a fixture listed among a system's tests is something they read, never a test to run, and a change to it runs those tests. The map also decides [which tests a change runs](reviews.md#what-a-gate-asks-for).
 
-A test file that imports a changed file runs whatever the map says. Write `depends` where one system can break another in a way no import shows: a program a test starts, a path a build tool shortens, a name loaded while running.
+A test file that imports a changed file runs whatever the map says. Write `depends` where one system can break another in a way no import shows, so that a change to the first ends the second's [kept passes](reviews.md#what-a-gate-asks-for): a program a test starts, a path a build tool shortens, a name loaded while running.
 
 ## What the map must cover
 

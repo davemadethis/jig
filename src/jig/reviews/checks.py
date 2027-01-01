@@ -28,7 +28,7 @@ QUICK = f"{python()} {DIR}/jig.py queue -- {CHECK}"
 
 
 class Owed(NamedTuple):
-    """The tests a change touches, by what the record says of each on its files."""
+    """The tests of what a change changed, by what the record says of each on its files."""
     change: Change
     run: list[str]            # no pass that counts: the ones to run
     failed: list[str]         # of those, the ones whose newest run that counts failed
@@ -66,9 +66,9 @@ def unchecked_since(commit: str, branch: str, board: Board) -> list[str]:
 
 
 def owed_tests(ties: Ties, old: str, new: str) -> Owed:
-    """The one list `jig next` and `jig gate` name: the tests the change from OLD to NEW touches, less
-    those with a pass that counts on NEW's files."""
-    change = ties.change(old, new) or Change([], [], [], [], [], [])
+    """The one list `jig next` and `jig gate` name: the tests of the parts the change from OLD to NEW
+    changed, less those with a pass that counts on NEW's files."""
+    change = ties.change(old, new) or Change([], set(), [], [], [], [], [])
     got = newest_results(ties, runs_here(), new, change.tests)
     kept = {t: got[t][1] for t in change.tests if t in got and got[t][0]}
     return Owed(change, [t for t in change.tests if t not in kept], [t for t in change.tests if t in got and not got[t][0]], kept)
@@ -83,8 +83,7 @@ def owed_lines(owed: Owed) -> list[str]:
     change, out = owed.change, []
     if change.systems or change.tests:
         out.append("tests: " + (", ".join(owed.run) or ("none left to run" if change.tests else "none listed"))
-                   + f" (changed: {', '.join(change.systems) or 'files in no system'}"
-                   + (f"; depend on it: {', '.join(change.users)}" if change.users else "") + ")")
+                   + f" (changed: {', '.join(change.systems) or 'files in no system'})")
     if owed.failed:
         out.append(f"failed when last run: {', '.join(owed.failed)}")
     if owed.kept:
@@ -96,6 +95,12 @@ def owed_lines(owed: Owed) -> list[str]:
     if change.bare:
         out.append(f"no tests listed for {', '.join(change.bare)}: list them in {SYSTEMS}")
     return out
+
+
+def users_line(change: Change, trunk: str) -> str:
+    """The systems that depend on what CHANGE changed, whose tests no gate runs, or ""."""
+    return (f"left to the complete check on {trunk}, since they only depend on what changed: {', '.join(change.users)}"
+            if change.users else "")
 
 
 def left_line(change: Change) -> str:

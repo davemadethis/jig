@@ -43,12 +43,13 @@ which optional step a run skipped. A checkout with no `.jig/process/scripts/chec
 
 ### What a gate asks for
 
-The quick check, and the tests the job's change touches. Those are the tests of each system it changes, the
-tests of each system whose `depends` names one of them, and each test file that imports a changed file. It
-never asks for the complete suite. It names what no test covers, such as a changed file in no system, and
-leaves that to trunk's next complete check.
+The quick check, and the tests of the parts the job changed: those of each system it changes, and each
+test file that imports a changed file. It never asks for the complete suite. It names the systems that only
+depend on the change, and leaves their tests to trunk's check, where a break in one shows after the merge. It
+names what no test covers, such as a changed file in no system, and leaves that to trunk's next complete check.
 
-A test that passed stays passed until something touches it. So after a failure, the fix's gate asks for
+A test that passed stays passed until something touches it: a change to its own system, to a file it
+imports, or to a system its system's `depends` names. So after a failure, the fix's gate asks for
 what failed and what the fix touches, and after a sync, for the job's tests that the incoming code touches.
 
 You can accept a job without one of its tests: `python3 .jig/jig.py checked --owner "<your words>"`, run in the

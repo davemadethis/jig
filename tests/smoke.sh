@@ -987,17 +987,17 @@ expect_pass sh -c "cd .git/jig/worktrees/p && mkdir -p src/pay && printf 'p=1\n'
 msg="systems: once it has, survey no longer lists the system"
 (cd .git/jig/worktrees/p && expect_pass sh -c "! $J survey 2>&1 | grep -q '^System pages covering no code'")
 
-msg="systems: next names a job's tests in one list: its changed systems' first, then those of the systems that depend on them"
+msg="systems: next names a job's tests in one list: its changed systems', and none of a system that only depends on them"
 $J open n --owns 'src/net/**' >/dev/null && git add -A && git commit -qm "open n"
 (cd .git/jig/worktrees/n && printf 'x=2\n' > src/net/b.py && git commit -qam net)
 out=$($J next n 2>&1)
 expect_pass test "$out" = "n: review-work — reviewer, fresh context, the worker starts it (Job; once the work's checks pass)
-  tests: tests/test_net.py, watch (changed: net; depend on it: watch)"
-msg="systems: a change inside a subsystem runs its system's tests too, then those of the systems depending on the system"
+  tests: tests/test_net.py (changed: net)"
+msg="systems: a change inside a subsystem runs its system's tests too"
 $J open m --owns 'docs/net/x/y/**' >/dev/null && git add -A && git commit -qm "open m"
 (cd .git/jig/worktrees/m && printf 'fig3\n' > docs/net/x/y/fig.png && git commit -qam fig)
 out=$($J next m 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qx '  tests: tests/test_net.py, y, watch (changed: net, net/y; depend on it: watch)'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qx '  tests: tests/test_net.py, y (changed: net, net/y)'" "$out"
 msg="systems: a change touching every system names every system's tests"
 (cd .git/jig/worktrees/n && printf 'int y;\n' > main/app.c && printf 'fig2\n' > docs/net/x/y/fig.png)
 out=$(cd .git/jig/worktrees/n && $J next 2>&1)
@@ -8624,12 +8624,14 @@ def jig_blob(text):
         blobs[text] = subprocess.run(["git", "hash-object", "-w", "--stdin"], input=text, text=True, capture_output=True, check=True).stdout.strip()
     return blobs[text]
 B = tree()
+W = lambda c, old=B: jig.Ties(data).change(old, tree(c))
 def touch(change, old=B):
     c = jig.Ties(data).change(old, tree(change)); return c.tests
 APP, FAR = ["tests/test_app.py", "suite"], data["systems"]["far"]["tests"]
-case("touched: a system's code: its tests, never the page or fixture it lists, and those of each system whose depends names it", touch({"src/app/core.py": "a=2\n"}), [*APP, "tests/test_web.py"])
+case("touched: a system's code: its tests, never the page or fixture it lists, nor those of a system whose depends names it, which it names", (touch({"src/app/core.py": "a=2\n"}), W({"src/app/core.py": "a=2\n"}).users), (APP, ["web"]))
+case("touched: and that system's passes end all the same", W({"src/app/core.py": "a=2\n"}).ended, {*APP, "tests/test_web.py"})
 case("touched: its subsystems, when only its own code changed, are named as left", jig.Ties(data).change(B, tree({"src/app/core.py": "a=2\n"})).subs, ["app/ui", "app/db"])
-case("touched: a subsystem's code: its own tests and its system's, never its siblings'", touch({"src/app/ui/a.py": "a=2\n"}), [*APP, "tests/test_ui.py", "tests/test_web.py"])
+case("touched: a subsystem's code: its own tests and its system's, never its siblings'", touch({"src/app/ui/a.py": "a=2\n"}), [*APP, "tests/test_ui.py"])
 case("touched: a code file in no system: the test file that imports it, with no depends anywhere (Python)", touch({"lib/shared.py": "x=2\n"}), ["far/test_imp.py"])
 case("touched: the same in TypeScript, by the .js name its import gives it", touch({"lib/t.ts": "export const x = 2\n"}), ["far/imp.test.js"])
 case("touched: the same in JavaScript, with no ending in the import", touch({"lib/j.js": "y\n"}), ["far/imp.test.js"])
@@ -8676,7 +8678,7 @@ def owed(old, new): o = jig.owed_tests(jig.Ties(data), g("rev-parse", f"{old}^{{
 def start(at): t = g("rev-parse", f"{at}^{{tree}}"); return jig.complete_start(jig.Ties(data), t, at)
 def rest(*out): return [t for t in ALL if t not in out]
 WEB, C0 = "tests/test_web.py", commit({})
-job = {"src/app/core.py": "a=2\n"}
+job = {"src/app/core.py": "a=2\n", "src/web/w.py": "a=0\n"}
 J = commit(job, C0); fresh()
 case("kept: with nothing run, a job owes each test it touches", owed(C0, J), ([*APP, WEB], []))
 run("part", J, APP, [WEB])
@@ -8690,6 +8692,10 @@ S0, S1 = commit(sync, C0), commit({**job, **sync}, F)
 case("kept: after a sync, only what the incoming code touches", owed(S0, commit({**job, **sync, "src/web/w.py": "a=2\n"}, F)), ([WEB], []))
 case("kept: a test listed later has no pass until it runs", (data["systems"]["web"]["tests"].append("late"), owed(C0, F))[1], (["late"], []))
 data["systems"]["web"]["tests"].remove("late")
+near = {"src/web/w.py": "a=0\n"}
+fresh(); N = commit(near, C0); run("part", N, [WEB])
+case("kept: a sync that changes a system the test's system depends on reruns it, and nothing more", (owed(C0, N), owed(commit({"src/app/core.py": "a=2\n"}, C0), commit({**near, "src/app/core.py": "a=2\n"}, N))), (([], []), ([WEB], [])))
+run("part", F, ALL)
 other = commit({**job, "src/web/w.py": "bad\n"}, C0); run("part", other, [], [WEB])
 case("kept: a failure on another job's code that touches the test says nothing here", owed(C0, F), ([], []))
 run("part", commit({**job, "package-lock.json": "[]\n"}, C0), [], [WEB])
@@ -8711,6 +8717,7 @@ fresh(); run("complete", C0, rest(WEB), [WEB])
 carries("after a failure and its fix, all but what failed and what the fix touches", C1, rest(WEB))
 case("carry: each with the commit it passed at", set(start(C1).values()), {C0})
 carries("a fix that touches a test that had passed reruns it too", commit({"src/web/w.py": "a=2\n", "lib/shared.py": "x=2\n"}, C0), rest(WEB, "far/test_imp.py"))
+carries("a fix to a system another depends on reruns that one's tests too", commit({"src/app/core.py": "a=2\n"}, C0), rest(WEB, *APP))
 run("part", C1, [WEB]); carries("a fix whose test passed at its gate, on trunk's very files, leaves nothing to run", C1, ALL)
 run("part", C1, [WEB], skipped=["ui: no display"]); carries("not when that run skipped a step", C1, rest(WEB))
 fresh(); run("complete", C0, rest(WEB), [WEB]); run("complete", C1, rest(WEB), [WEB], carried={t: C0 for t in rest(WEB)})
@@ -8775,19 +8782,19 @@ oneach() {  # oneach <checkout> <test>…: run them there as the gate says, thro
 oquick() { ( cd "$1" && $J queue -- $OC 2>&1 ); }
 out=$(ojob A "printf 'x=2\n' > src/a.py; printf 'y\n' > lock.json" --shares src/a.py lock.json docs/c.md)
 msg="gate: prints the quick check and one list, the job's tests by the map, and what no test covers"
-expect_pass sh -c "echo \"\$0\" | grep -qF '(cd $W/gate-A && $(jprint) queue -- $OC)' && echo \"\$0\" | grep -qF 'queue --part tests/a.py firmware tests/b.py -- ' && echo \"\$0\" | grep -qx 'tests: tests/a.py, firmware, tests/b.py (changed: a; depend on it: b)' && echo \"\$0\" | grep -q '^left to the next complete check .*: lock.json (in no system' && echo \"\$0\" | grep -q '^The list holds only what'" "$out"
-touch "$CTL/fail.b"; oquick $W/gate-A >/dev/null; oneach $W/gate-A tests/a.py firmware tests/b.py >/dev/null
+expect_pass sh -c "echo \"\$0\" | grep -qF '(cd $W/gate-A && $(jprint) queue -- $OC)' && echo \"\$0\" | grep -qF 'queue --part tests/a.py firmware -- ' && echo \"\$0\" | grep -qx 'tests: tests/a.py, firmware (changed: a)' && echo \"\$0\" | grep -qx 'left to the complete check on main, since they only depend on what changed: b' && echo \"\$0\" | grep -q '^left to the next complete check .*: lock.json (in no system' && echo \"\$0\" | grep -q '^The list holds only what'" "$out"
+touch "$CTL/fail.firmware"; oquick $W/gate-A >/dev/null; oneach $W/gate-A tests/a.py firmware >/dev/null
 msg="mark: gated is refused while one of the job's tests has no pass, naming it and the command"
 out=$($J mark A gated 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF '1 of the 3 tests the job touches has no pass: tests/b.py (tests/b.py failed) in $W/gate-A: ' && echo \"\$0\" | grep -qF 'queue --part tests/b.py -- '" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF '1 of the 2 tests the job touches has no pass: firmware (firmware failed) in $W/gate-A: ' && echo \"\$0\" | grep -qF 'queue --part firmware -- '" "$out"
 msg="gate and next: name what is left alone, and the commit each other test passed at; a slow step in tests is left out like a test"
 out=$($J next A 2>&1); at=$(git -C $W/gate-A rev-parse --short=12 HEAD)
-expect_pass sh -c "echo \"\$0\" | grep -q '^A: gate — checker, ' && echo \"\$0\" | grep -qx '  tests: tests/b.py (changed: a; depend on it: b)' && echo \"\$0\" | grep -qx '  passed already, and nothing since touches them: tests/a.py, firmware (at $at)'" "$out"
-rm "$CTL/fail.b"
+expect_pass sh -c "echo \"\$0\" | grep -q '^A: gate — checker, ' && echo \"\$0\" | grep -qx '  tests: firmware (changed: a)' && echo \"\$0\" | grep -qx '  passed already, and nothing since touches them: tests/a.py (at $at)'" "$out"
+rm "$CTL/fail.firmware"
 msg="queue --part: starts with the tests that count, so one failure among them runs one"
-out=$(oneach $W/gate-A tests/a.py firmware tests/b.py)
-expect_pass test "$(echo "$out" | grep '^ran')" = "ran tests/b.py"
-msg="mark: with every test passed, next is the mark and gated passes"
+out=$(oneach $W/gate-A tests/a.py firmware)
+expect_pass test "$(echo "$out" | grep '^ran')" = "ran firmware"
+msg="mark: with every test on the list passed, and none run of the system that only depends on the change, next is the mark and gated passes"
 out=$($J next A 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^A: gate — hubnode' && $J mark A gated >/dev/null 2>&1" "$out"
 
 msg="merge: a page the job added after its gate is refused until the quick check passes on the tip, naming the command and where"

@@ -1,4 +1,4 @@
-"""Which tests a change touches: the one answer a job's list, a kept pass and a complete check share."""
+"""What a change touches: which tests a job's gate runs, and which earlier passes it ends."""
 from __future__ import annotations
 
 import subprocess
@@ -24,10 +24,11 @@ DATA_EXT = (".json", ".yaml", ".yml", ".toml", ".txt", ".csv", ".xml", ".html")
 
 class Change(NamedTuple):
     """What a change touches, and what it leaves with no test."""
-    tests: list[str]     # in the map's order, then the test files only an import ties to it
+    tests: list[str]     # what a gate runs, in the map's order, then the test files only an import ties to it
+    ended: set[str]      # the tests whose earlier pass it ends: those, and the users' tests
     systems: list[str]   # whose code or tests it changes, a subsystem's parents included
-    users: list[str]     # whose `depends` names one of those
-    bare: list[str]      # systems and users that name no tests
+    users: list[str]     # whose `depends` names one of those, with a test `tests` leaves out
+    bare: list[str]      # of the systems, those changed in more than a test that name no tests
     loose: list[str]     # changed files in no system, that no test imports
     subs: list[str]      # subsystems of a system changed only in its own code
 
@@ -131,9 +132,9 @@ class Ties:
         return self._changes[old, new]
 
     def touched(self, old: str, new: str) -> set[str] | None:
-        """The tests the change from tree OLD to tree NEW touches; None where git no longer has one."""
+        """The tests whose pass on tree OLD the change to tree NEW ends; None where git no longer has one."""
         change = self.change(old, new)
-        return None if change is None else set(change.tests)
+        return None if change is None else change.ended
 
     def _change(self, old: str, new: str, files: list[str]) -> Change:
         have = self.files(new)
@@ -172,10 +173,13 @@ class Ties:
         users = [n for n, e in self.index.items() if n not in up
                  and names.intersection(e["depends"] if isinstance(e.get("depends"), list) else [])]
         own = [n for n in self.index if n in up | tested]
-        for n in [*own, *users]:
+        for n in own:
             tests.update(self.tests_in(n, new))
-        ordered = [t for n in [*own, *users] for t in self.tests_in(n, new)] + self.tests(new) + sorted(tests)
+        # A gate leaves these to trunk's complete check; a pass kept from before the change still ends.
+        ended = tests.union(*(self.tests_in(n, new) for n in users))
+        ordered = [t for n in own for t in self.tests_in(n, new)] + self.tests(new) + sorted(tests)
         systems = [n for n in self.index if n in up | claimed]
-        return Change(tests=[t for t in dict.fromkeys(ordered) if t in tests], systems=systems, users=users,
-                      bare=[n for n in [*own, *users] if not self.tests_in(n, new)], loose=loose,
+        return Change(tests=[t for t in dict.fromkeys(ordered) if t in tests], ended=ended, systems=systems,
+                      users=[n for n in users if not tests.issuperset(self.tests_in(n, new))],
+                      bare=[n for n in own if not self.tests_in(n, new)], loose=loose,
                       subs=[n for n in self.index if "/" in n and n not in up and n.rpartition("/")[0] in coded])

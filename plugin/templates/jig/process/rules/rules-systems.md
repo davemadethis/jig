@@ -68,10 +68,9 @@ system without `page`, `code` and `tests`, and a page two systems claim.
   it depends on and what depends on it, or the systems claiming a path.
 - `jig reading-list <files>` prints the systems those files belong to, with their pages and
   tests, then the pages to read first.
-- `jig next` and `jig gate` name the tests a job's change touches and has no pass for: the changed
-  systems' tests first, then those of the systems that depend on them, then each test file that
-  imports a changed file. A change to a subsystem changes its system too. The complete suite is
-  trunk's (`rules-workflow.md`, Two levels of check).
+- `jig next` and `jig gate` name the tests of the parts a job changed that have no pass: the changed
+  systems' tests, then each test file that imports a changed file. A change to a subsystem changes its
+  system too. What only `depends` on them, and the complete suite, are trunk's (`rules-workflow.md`, Two levels of check).
 - The handoff's fold-in asks each page whose system's code the change touched
   (`rules-handoff.md`).
 
@@ -79,8 +78,8 @@ system without `page`, `code` and `tests`, and a page two systems claim.
 
 jig reads the imports of the test files alone: Python's, a relative path in JavaScript and TypeScript,
 and a quoted include in C. A test counts as importing each `conftest.py` above it. An import jig can't
-read adds nothing and stops nothing. So write `depends`, or list the test in the system it guards, where
-a test leans on code by any of these:
+read adds nothing and stops nothing. So list the test in the system it guards, and a gate runs it, or
+write `depends`, and a change ends its kept pass, where a test leans on code by any of these:
 
 - a shortened path a build tool resolves (`@/x`);
 - a name loaded while the program runs;

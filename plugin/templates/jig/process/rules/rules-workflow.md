@@ -279,29 +279,31 @@ run holds up nothing but a release: the stop hook, the gate, the merge and trunk
 each says what was skipped and why. `jig survey` lists each line of `check.sh` that goes on without its
 tool and doesn't use `need`.
 
-**What each step owes.** A gate asks for what the job can have broken, trunk for one complete check of
+**What each step owes.** A gate asks for the parts the job changed, trunk for one complete check of
 every merge since its last, and a release alone for a run of everything:
 
-- **A gate** owes the quick `check.sh`, passed on the files of the gate's checkout, and the tests the
-  job's change touches (below), less those with a pass that counts. `jig next` and `jig gate <job>`
+- **A gate** owes the quick `check.sh`, passed on the files of the gate's checkout, and the tests of
+  the parts the job changed (below), less those with a pass that counts. `jig next` and `jig gate <job>`
   name that one list, and `jig mark <job> gated` refuses until both have a pass on record. It never
-  owes the complete check. `jig gate` names what the list has no test for, as left to the next complete
-  check that starts empty, or to the release: a changed system with no tests, a changed file in no
-  system that no test imports, and the subsystems of a system changed only in its own code.
+  owes the complete check. `jig gate` names the systems that only depend on the change, left to trunk's
+  check, and what has no test, left to the next one that starts empty, or the release: a changed system
+  with no tests, a changed file in no system that no test imports, and the subsystems of a system changed only in its own code.
 - **Trunk** owes one complete check while any merge since its last is unchecked: `jig next` names it as
   one step, with how many merges it covers. It runs in the checkout `jig checkout check` makes.
 - **A release** owes a complete check that ran everything: passed, no test carried over, no step
   skipped, at trunk's tip. `--force`, on the owner's word, releases without it, and the commit says so.
 
-**What a change touches.** One rule answers for a gate's list, a kept pass and what a complete check
-carries. A change touches:
+**What a change touches.** A gate's list holds:
 
-- for a system's code: its tests, those of each system whose `depends` names it, and each test file
-  that imports the changed file. A subsystem's code is its system's too, never its siblings';
+- for a system's code: its tests, and each test file that imports the changed file. A subsystem's code
+  is its system's too, never its siblings';
 - for a code file in no system: each test file that imports it;
 - for a test file or a test helper: itself where it is a test, and each test file that imports it;
 - for a page or a fixture a system's `tests` lists: that system's tests;
 - for a moved pin in `.jig/product/cites.json`: what a change to the files its `guards` name would.
+
+A kept pass, and what a complete check carries, end on all of these and on one more: a change to a
+system's code touches the tests of each system whose `depends` names it.
 
 Imports are read in the test files alone, one step deep: what a helper or a `conftest.py` imports in
 turn is left to a later complete check. `rules-systems.md` says what they don't show.

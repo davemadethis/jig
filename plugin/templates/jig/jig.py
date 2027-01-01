@@ -14710,7 +14710,7 @@ def remove_gate_scratch(name: str, why: str) -> None:
 
 
 # ---------------------------------------------------------------- reviews/touched
-# Which tests a change touches: the one answer a job's list, a kept pass and a complete check share.
+# What a change touches: which tests a job's gate runs, and which earlier passes it ends.
 
 # Nothing here is read by a test, unless a system's `code` or `tests` claims it: jig's own
 # records, then a repo's pages and pictures. Any other file under docs/ counts, a schema a test
@@ -14725,10 +14725,11 @@ DATA_EXT = (".json", ".yaml", ".yml", ".toml", ".txt", ".csv", ".xml", ".html")
 
 class Change(NamedTuple):
     """What a change touches, and what it leaves with no test."""
-    tests: list[str]     # in the map's order, then the test files only an import ties to it
+    tests: list[str]     # what a gate runs, in the map's order, then the test files only an import ties to it
+    ended: set[str]      # the tests whose earlier pass it ends: those, and the users' tests
     systems: list[str]   # whose code or tests it changes, a subsystem's parents included
-    users: list[str]     # whose `depends` names one of those
-    bare: list[str]      # systems and users that name no tests
+    users: list[str]     # whose `depends` names one of those, with a test `tests` leaves out
+    bare: list[str]      # of the systems, those changed in more than a test that name no tests
     loose: list[str]     # changed files in no system, that no test imports
     subs: list[str]      # subsystems of a system changed only in its own code
 
@@ -14832,9 +14833,9 @@ class Ties:
         return self._changes[old, new]
 
     def touched(self, old: str, new: str) -> set[str] | None:
-        """The tests the change from tree OLD to tree NEW touches; None where git no longer has one."""
+        """The tests whose pass on tree OLD the change to tree NEW ends; None where git no longer has one."""
         change = self.change(old, new)
-        return None if change is None else set(change.tests)
+        return None if change is None else change.ended
 
     def _change(self, old: str, new: str, files: list[str]) -> Change:
         have = self.files(new)
@@ -14873,12 +14874,15 @@ class Ties:
         users = [n for n, e in self.index.items() if n not in up
                  and names.intersection(e["depends"] if isinstance(e.get("depends"), list) else [])]
         own = [n for n in self.index if n in up | tested]
-        for n in [*own, *users]:
+        for n in own:
             tests.update(self.tests_in(n, new))
-        ordered = [t for n in [*own, *users] for t in self.tests_in(n, new)] + self.tests(new) + sorted(tests)
+        # A gate leaves these to trunk's complete check; a pass kept from before the change still ends.
+        ended = tests.union(*(self.tests_in(n, new) for n in users))
+        ordered = [t for n in own for t in self.tests_in(n, new)] + self.tests(new) + sorted(tests)
         systems = [n for n in self.index if n in up | claimed]
-        return Change(tests=[t for t in dict.fromkeys(ordered) if t in tests], systems=systems, users=users,
-                      bare=[n for n in [*own, *users] if not self.tests_in(n, new)], loose=loose,
+        return Change(tests=[t for t in dict.fromkeys(ordered) if t in tests], ended=ended, systems=systems,
+                      users=[n for n in users if not tests.issuperset(self.tests_in(n, new))],
+                      bare=[n for n in own if not self.tests_in(n, new)], loose=loose,
                       subs=[n for n in self.index if "/" in n and n not in up and n.rpartition("/")[0] in coded])
 
 
@@ -15237,7 +15241,7 @@ QUICK = f"{python()} {DIR}/jig.py queue -- {CHECK}"
 
 
 class Owed(NamedTuple):
-    """The tests a change touches, by what the record says of each on its files."""
+    """The tests of what a change changed, by what the record says of each on its files."""
     change: Change
     run: list[str]            # no pass that counts: the ones to run
     failed: list[str]         # of those, the ones whose newest run that counts failed
@@ -15275,9 +15279,9 @@ def unchecked_since(commit: str, branch: str, board: Board) -> list[str]:
 
 
 def owed_tests(ties: Ties, old: str, new: str) -> Owed:
-    """The one list `jig next` and `jig gate` name: the tests the change from OLD to NEW touches, less
-    those with a pass that counts on NEW's files."""
-    change = ties.change(old, new) or Change([], [], [], [], [], [])
+    """The one list `jig next` and `jig gate` name: the tests of the parts the change from OLD to NEW
+    changed, less those with a pass that counts on NEW's files."""
+    change = ties.change(old, new) or Change([], set(), [], [], [], [], [])
     got = newest_results(ties, runs_here(), new, change.tests)
     kept = {t: got[t][1] for t in change.tests if t in got and got[t][0]}
     return Owed(change, [t for t in change.tests if t not in kept], [t for t in change.tests if t in got and not got[t][0]], kept)
@@ -15292,8 +15296,7 @@ def owed_lines(owed: Owed) -> list[str]:
     change, out = owed.change, []
     if change.systems or change.tests:
         out.append("tests: " + (", ".join(owed.run) or ("none left to run" if change.tests else "none listed"))
-                   + f" (changed: {', '.join(change.systems) or 'files in no system'}"
-                   + (f"; depend on it: {', '.join(change.users)}" if change.users else "") + ")")
+                   + f" (changed: {', '.join(change.systems) or 'files in no system'})")
     if owed.failed:
         out.append(f"failed when last run: {', '.join(owed.failed)}")
     if owed.kept:
@@ -15305,6 +15308,12 @@ def owed_lines(owed: Owed) -> list[str]:
     if change.bare:
         out.append(f"no tests listed for {', '.join(change.bare)}: list them in {SYSTEMS}")
     return out
+
+
+def users_line(change: Change, trunk: str) -> str:
+    """The systems that depend on what CHANGE changed, whose tests no gate runs, or ""."""
+    return (f"left to the complete check on {trunk}, since they only depend on what changed: {', '.join(change.users)}"
+            if change.users else "")
 
 
 def left_line(change: Change) -> str:
@@ -16258,7 +16267,7 @@ def say_check(board: Board, where: Path, scratch: str, holds: str) -> None:
     if todo:
         step = role_settings(board.data)[0]["checker"]
         print(f"\nA checker runs them, in the gate step: tier {step['tier']}, effort {step['effort']}.")
-    for line in filter(None, [*owed_lines(owed), left_line(owed.change)]):
+    for line in filter(None, [*owed_lines(owed), users_line(owed.change, board.trunk), left_line(owed.change)]):
         print(line)
     print("The list holds only what the systems map and the tests' own imports show.\n")
 

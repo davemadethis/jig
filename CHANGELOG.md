@@ -31,6 +31,7 @@ A breaking change is one that a reader taking the release must act on: a `**Brea
 ### Changed
 
 - **Breaking:** a job's gate no longer runs the complete suite. `jig gate <job>` asks for the quick check and the tests the job touches: those of the systems it changes, of the systems that depend on them, and each test file that imports a changed file. `jig mark <job> gated` reads the runs `jig queue` recorded. The complete suite runs on trunk, once for every merge since the last, and `jig next` says when. `jig mark --batch` and the `Check: batch` line are gone: take them out of the repo's own text.
+- A job's gate runs the tests of the parts the job changed. It names the systems that only depend on those, and leaves their tests to the complete check on trunk.
 - **Breaking:** `jig release` always asks for a complete check that ran everything on trunk's tip. `--force`, on your word, releases without one, and the release commit says so.
 - After a failure, a fix or a sync, only the tests that failed or that the new code touches run again. A complete check after a failed one carries over what still counts, and `jig queue --full --again` runs everything. The test runner has to say which tests passed (`docs/queue.md`); one that doesn't reruns them all.
 - A check that skipped an optional step holds up only a release. The gate, the merge and trunk's check go on and say what was skipped.
