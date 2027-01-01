@@ -103,7 +103,8 @@
       "docs/survey.md",
       "docs/glossary.md",
       "src/jig/board/map.py",
-      "src/jig/reviews/runners.py"
+      "src/jig/reviews/runners.py",
+      "docs/board.md"
     ],
     "reserved": {}
   }
