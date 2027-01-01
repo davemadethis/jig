@@ -35,7 +35,9 @@
       "plugin/skills/stage/SKILL.md",
       "plugin/skills/rig/SKILL.md",
       "plugin/skills/decide/SKILL.md",
-      "src/jig/family/delegate.py"
+      "src/jig/family/delegate.py",
+      "plugin/templates/jig/process/templates/page.md",
+      "src/jig/board/map.py"
     ],
     "reserved": {}
   }
