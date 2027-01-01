@@ -1,7 +1,7 @@
 {
   "cross-flavor-interop": {
     "spec": ".jig/project/specs/cross-flavor-interop.md",
-    "state": "claimed",
+    "state": "ready",
     "after": [],
     "owns": [],
     "shares": [
