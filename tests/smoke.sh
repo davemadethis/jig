@@ -2655,7 +2655,7 @@ out=$($J repos 2>&1)
 expect_pass sh -c "echo \"\$0\" | grep -qx 'family zed: head zed-docs, members zed-app' && echo \"\$0\" | grep -qE '^  zed-app +para ' && echo \"\$0\" | grep -qE '^  zed-docs +meta '" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="repos: the hook compares a member's data.schema with the one its head of another flavor sets"
 cfgset head '"zed-docs"' && cfgset data '{"schema": "shop"}' && git add -A; out=$($J rules --staged 2>&1); git reset -q --hard
-expect_pass sh -c "echo \"\$0\" | grep -q '.data.schema. is \"shop\", and zed-docs.s on its trunk is \"zed_1\"'" "$out"; [ "$fail" = 0 ] || echo "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '.data.schema. is \"shop\", and zed-docs.s is \"zed_1\"'" "$out"; [ "$fail" = 0 ] || echo "$out"
 msg="repos: a repo on another flavor keeps its old names as aliases through two renames, its config untouched, and add refuses one that calls itself another's name"
 was=$(cat "$T/three/zed-app/.cjig/process/config.json" "$T/three/zed-app/.fjig/process/config.json" 2>/dev/null); $J repos rename zed-app zed-one >/dev/null; $J repos rename zed-one zed-two >/dev/null
 Z=$(cd "$T/three/zed-app" && pwd -P); a="$($J repos which zed-app) $($J repos which zed-one)"; now=$(cat "$T/three/zed-app/.cjig/process/config.json" "$T/three/zed-app/.fjig/process/config.json" 2>/dev/null)
@@ -13052,7 +13052,7 @@ msg="data: a member with no database, its head naming a schema, commits with no 
 expect_pass sh -c "git log -1 --format=%s | grep -qx para-init && ! grep -q '\"data\"' .jig/process/config.json"
 msg="data: in a pararepo the hook refuses a schema name other than its metarepo's, naming both"
 dset "c['data'] = {'schema': 'shop'}" "own schema"; out=$($J rules --staged 2>&1); undo
-expect_pass sh -c "echo \"\$0\" | grep -q '.data.schema. is \"shop\", and dmeta.s on its trunk is \"acme\"'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -q '.data.schema. is \"shop\", and dmeta.s is \"acme\"'" "$out"
 msg="data: in a pararepo its metarepo's schema name commits"
 expect_pass dset "c['data'] = {'schema': 'acme'}" "family schema"
 

@@ -24,7 +24,7 @@ from jig.cites.cites import CITE, cites_of, cites_raw, cites_report
 
 # What ties this repo to others (rules-roadmap.md, Links): a repo is tied to another by a cite, a wait,
 # a `head` or a `moved-from:` that names it, or by the same head, whichever of the two holds the name.
-# Every repo is read at its trunk, and in its folders for a staged file or spec no commit has yet.
+# Every repo is read at its trunk, and in its checkout for its `head` and for a staged file or spec no commit has yet.
 # Nothing here refuses anything.
 LINK_KINDS = {"cite": "Cited text to re-read", "wait": "Waits", "ring": "Rings of waits",
               "no item": "Waits on nothing", "half move": "Moves left half done",

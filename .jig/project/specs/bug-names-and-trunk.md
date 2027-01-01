@@ -60,6 +60,7 @@ The owner, 2026-12-31: "why [...] does it not get as simple as "is there a .jig,
 - `plugin/templates/jig/jig.py` (built)
 - `docs/registry.md`
 - `docs/interoperability.md`
+- `docs/data.md`, `src/jig/data/data.py`, `src/jig/cites/links.py`, `plugin/templates/jig/process/rules/rules-repos.md` and `rules-roadmap.md` (where another repo's config is read)
 - `CHANGELOG.md`
 - `tests/smoke.sh`
 - `.jig/project/specs/cross-flavor-interop.md`
