@@ -1,7 +1,7 @@
 {
   "cross-flavor-interop": {
     "spec": ".jig/project/specs/cross-flavor-interop.md",
-    "state": "ready",
+    "state": "gated",
     "after": [],
     "owns": [],
     "shares": [
@@ -62,6 +62,7 @@
       "plugin/templates/jig/process/rules/rules-export.md",
       "src/jig/jobs/merge.py"
     ],
-    "reserved": {}
+    "reserved": {},
+    "check": "batch"
   }
 }
