@@ -2645,9 +2645,8 @@ conf_repo() {  # conf_repo <name> <folder> <trunk> <config>: a committed repo ho
   mkdir -p "$T/three/$1/$2/process" && (cd "$T/three/$1" && git init -q -b "$3" && git config user.email t@t && git config user.name t \
     && printf '%s\n' "$4" > "$2/process/config.json" && git add -A && git commit -qm init) && $J repos add "$T/three/$1" >/dev/null; }
 conf_repo brint-fw .cjig dev '{"name": "brint-fw", "flavor": "cjig", "version": 3, "trunk": "dev", "head": "brint-docs"}'
-git -C "$T/three/brint-fw" switch -q -c side && echo '{}' > "$T/three/brint-fw/.cjig/process/config.json" && git -C "$T/three/brint-fw" commit -qam side
-msg="repos: a member of another flavor is in its family's line, read on the trunk its own config names"
-echo '{"name": "brint-fw", "flavor": "cjig", "version": 3, "trunk": "dev"}' > "$T/three/brint-fw/.cjig/process/config.json"; out=$($J repos 2>&1); out2=$($J status 2>&1); out3=$($J roadmap 2>&1); rc=$?
+msg="repos: a member of another flavor is in its family's line"
+out=$($J repos 2>&1); out2=$($J status 2>&1); out3=$($J roadmap 2>&1); rc=$?
 expect_pass sh -c "echo \"\$0\" | grep -qx 'family brint: head brint-docs, members brint-app, brint-fw, brint-kit' && echo \"\$1\" | grep -q 'members brint-app, brint-fw, brint-kit' && test $rc = 0" "$out" "$out2"; [ "$fail" = 0 ] || echo "$out$out2$out3"
 conf_repo zed-docs .fjig main '{"name": "zed-docs", "flavor": "fjig", "version": 1, "trunk": "main", "docs_only": true, "family": "zed", "data": {"schema": "zed_1"}}'
 conf_repo zed-app .cjig main '{"name": "zed-app", "flavor": "cjig", "version": 3, "trunk": "main", "head": "zed-docs"}'

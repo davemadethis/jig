@@ -53,7 +53,7 @@ The owner, 2026-12-31: "why [...] does it not get as simple as "is there a .jig,
 - What a repo's other branches say of its family.
 
 ## Touches
-- `src/jig/family/family.py` (`config_said`, `every_config`, `repo_trunk`, `family_names_here`)
+- `src/jig/family/family.py` (`config_said`, `listed_config`, `every_config`, `repo_trunk`, `family_names_here`)
 - `src/jig/base/git.py` (`blobs_named`)
 - `src/jig/privacy/search.py` (`privacy_terms`)
 - `src/jig/commands/main.py` (the `jig repos` line)

@@ -54,20 +54,17 @@ def every_config(loc: Path) -> list[dict]:
     return [declared(loc)[0], *map(config_of, set(texts))]
 
 
-own_root = functools.cache(main_root)   # asked of each listed repo
-
-
-def config_said(loc: Path) -> dict:
-    """What the repo checked out at LOC says of itself: this one on its trunk, another in the flavor's
-    folder its checkout holds. {} where it holds none, or two: that repo is in no family."""
-    return config_of(trunk_show(loc, CONFIG) or "") if loc.resolve() == own_root().resolve() else declared(loc)[0]
-
-
 @functools.cache
 def listed_config(name: str) -> dict | None:
-    """The config (config_said) of the repo a family key names, None when it isn't on this machine."""
+    """The config in the one flavor's folder of the repo a family key names: {} where its checkout holds
+    none, or two, and that repo is in no family; None when it isn't on this machine."""
     loc = family_loc(name)
-    return None if loc is None else config_said(loc)
+    return None if loc is None else declared(loc)[0]
+
+
+def config_said(loc: Path, here: Path) -> dict:
+    """What the repo checked out at LOC says of itself: this one, at HERE, on its trunk; another in its folder."""
+    return config_of(trunk_show(loc, CONFIG) or "") if loc.resolve() == here.resolve() else declared(loc)[0]
 
 
 def kind_of(conf: dict) -> str:
@@ -215,9 +212,10 @@ def head_key(conf: dict, own: str) -> str:
 
 @functools.cache
 def family_heads() -> dict[str, str]:
-    """{`jig repos` name: its family's head_key}, by what each listed repo says: the one place
-    that says which repos are a family."""
-    return {n: head_key(listed_config(n) or {}, n) for n in load_repos()}
+    """{`jig repos` name: its family's head_key}, by each listed repo's config, this one's
+    from its trunk: the one place that says which repos are a family."""
+    here = main_root()
+    return {n: head_key(config_said(loc, here) if (loc := family_loc(n)) else {}, n) for n in load_repos()}
 
 
 def family_record(loc: Path | None = None, conf: dict | None = None) -> FamilyRecord:
@@ -225,7 +223,7 @@ def family_record(loc: Path | None = None, conf: dict | None = None) -> FamilyRe
     machine whose config names it. Every question about other repos filters it. CONF, where given,
     is this repo's config in place of its trunk's: a commit's, or one not yet committed."""
     loc = loc or main_root()
-    conf = config_said(loc) if conf is None else conf
+    conf = config_said(loc, main_root()) if conf is None else conf
     me = my_entry(loc) or conf.get("name") or loc.name
     links, key = links_of(conf), head_key(conf, me)
     others = [n for n, k in family_heads().items() if k == key and n not in (key, me)]
