@@ -10411,12 +10411,12 @@ expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'warning: moved-from: 
 # A file written in a chat, with its attachments, sent to the other flavor's repo and to this one.
 far() { mkdir -p "$T/chat/far" && printf 'PNG' > "$T/chat/far/shot.png" && printf -- '---\ntarget: x\nkind: spec\nchange: new\ndestination: .jig/project/specs/far.md\nsource: chat\n---\n# far\n\n[shot](far/shot.png) %s\n' "${1:-}" > "$T/chat/far.md"; }
 FS="$OF/.cjig/project/staging"; : > "$FS/.gitignore"; sent() { out=$(cd "$T" && python3 "$P/jig/jig.py" stage "$T/chat/far.md" --to "$1" 2>&1); rc=$?; }
-landed() { test $rc = 0 && grep -qx 'target: of' "$FS/far.md" && grep -qx 'destination: .cjig/project/specs/far.md' "$FS/far.md" && grep -q '^id: 01' "$FS/far.md" && test -f "$FS/far/shot.png" && test ! -e "$T/chat/far.md" && test ! -e "$T/chat/far"; }
+landed() { test $rc = 0 && grep -qx 'target: of' "$FS/far.md" && grep -qx 'destination: .cjig/project/specs/far.md' "$FS/far.md" && grep -q '^id: 01' "$FS/far.md" && test -f "$FS/far/shot.png"; }
 ( cd "$OF" && oplain staging )
 msg="stage: --to a repo on another flavor goes through its launcher, outside any repo, the destination under its own folder and the attachments with it"
 printf '[ "$1 $2" = "staging intake" ] || exit 9\ncp "$3" .cjig/project/staging/ && cp -r "${3%%.md}" .cjig/project/staging/\n' > "$OF/hook.sh"; far; : > "$ASKLOG"; sent of
 expect_pass sh -c "grep -q '^of staging intake .*/far.md asked=None' '$ASKLOG'"; expect_pass landed; [ "$fail" = 0 ] || echo "$out"; rm -rf "$FS"/far*
-msg="stage: that launcher's refusal stands, and nothing is written there or taken from here"
+msg="stage: that launcher's refusal stands, and nothing is written there"
 printf 'echo "no thanks" >&2; exit 2\n' > "$OF/hook.sh"; far; sent of
 expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'staging intake far.md. (exit 2): no thanks' && test ! -e '$FS/far.md' && test -f '$T/chat/far/shot.png'" "$out"; rm "$OF/hook.sh"
 msg="stage: with no launcher on that repo's trunk, it is written into the staging folder itself"
@@ -12352,7 +12352,7 @@ msg="privacy: the commit that joins a family names its head in the config, and p
 python3 -c "import json; f='.jig/process/config.json'; d=json.load(open(f)); d.pop('family'); d['head']='zorvil'; json.dump(d, open(f,'w'), indent=2)"; git add -A
 expect_pass git commit -qm "zorvil heads this repo"; back
 msg="privacy: text already committed never blocks a commit: only the lines it adds and its message are read"
-addc "see quartz-lamp, from before"; printf 'other\n' > other.md; git add -A; git commit -qm "unrelated" >/dev/null 2>&1; a=$?
+addc "see quartz-lamp, from before"; printf 'other\n' > other.txt; git add -A; git commit -qm "unrelated" >/dev/null 2>&1; a=$?
 printf 'and more\n' >> doc.md; git add -A; git commit -qm "the same file" >/dev/null 2>&1; b=$?; back
 expect_pass test "$a$b" = 00
 # splits <before> <after>: <after> committed over <before> through the hooks, then without them and pushed; prints

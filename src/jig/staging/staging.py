@@ -727,7 +727,8 @@ def send(path: Path, target: str, finds, changes: dict | None = None) -> Path:
 
 
 def cmd_stage(args) -> int:
-    """A file written outside any staging folder, moved into the staging folder of the repo it is for."""
+    """A copy of a file written outside any staging folder, in the staging folder of the repo it is for.
+    The file stays: a folder that shares its name may hold more than attachments."""
     path = Path(args.file).expanduser().resolve()
     if not path.is_file():
         die(f"no file {args.file}", 2)
@@ -736,10 +737,7 @@ def cmd_stage(args) -> int:
     name = repo_matches(args.to)[0] if repo_entry(args.to) else args.to
     att, given = attachments_of(path), item_id_of(read_text(path, errors="replace"))
     dest = send(path, name, args.finds, {"target": name, "id": given or new_item_id()})
-    path.unlink()
-    if att:
-        shutil.rmtree(att)
-    print(f"moved {path.name}" + (f" and {att.name}/" if att else "") + f" to {dest.parent.as_posix()}/; resolve it in a session there.")
+    print(f"staged {path.name}" + (f" and {att.name}/" if att else "") + f" in {dest.parent.as_posix()}/; resolve it in a session there.")
     return 0
 
 

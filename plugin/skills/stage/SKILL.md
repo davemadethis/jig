@@ -93,7 +93,7 @@ names the request's id.
   `${CLAUDE_PLUGIN_ROOT}/templates/jig/process/rules/rules-staging.md` (The second reader) says, and
   show the owner what it found. That copy is there in a chat with no repo open. Its tier and effort
   are mapped by `${CLAUDE_PLUGIN_ROOT}/tiers.json`; hand the worker that section with the drafts and the decisions folders' paths.
-  Only then send the files with `stage --to`, in `after:` order, none while a clash waits.
+  Only then write the files into staging, with `stage --to` and in `after:` order, none while a clash waits.
 - **A move from another repo.** Two specs, by the same page's Moving between repos: the one staged
   here carries `moved-from:`, and the sender's waits on it. Both are drafted in the sender's staging
   folder before the read, as that page says; nothing goes to the receiver's until after it.

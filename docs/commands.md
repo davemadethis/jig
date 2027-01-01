@@ -172,7 +172,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `survey` | 0.3.0 | checker | Inventory the repo against the jig shape |
 | `release` | 0.3.0 | hubnode, on the owner's word | Run this repo's release protocol, then tag vX.Y.Z |
 | `staging` | 0.3.0 | hubnode | List staged files, resolve or drop one, or check headers |
-| `stage` | next | anyone (`/jig:stage`) | Move a file written anywhere into the staging folder of the repo it is for, whichever flavor that repo runs |
+| `stage` | next | anyone (`/jig:stage`) | Copy a file written anywhere into the staging folder of the repo it is for, whichever flavor that repo runs |
 | `delegate` | next | hubnode | Run a command in another repo through its own launcher: `jig delegate <repo> -- <command>…` |
 | `item` | 0.21.0 | hubnode, drafter | Items (staged files and specs): give ids, show, split or join them |
 | `inbox` | 0.15.0 | hubnode, a hook | Print unread messages and mark them read, or check headers |

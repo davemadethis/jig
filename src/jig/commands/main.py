@@ -440,7 +440,7 @@ def main(argv: list[str] | None = None) -> int:
     bump.add_argument("--patch", action="store_true", help="Z, the default: nothing the product offers changes")
     bump.add_argument("--version", help="X.Y.Z: the first release, or a jump")
     rl_.add_argument("--force", action="store_true", help="release though files are staged or a hazard's gate refuses; the release commit records it")
-    sg = sub.add_parser("stage", help="move a file written anywhere into the staging folder of the repo it is for")
+    sg = sub.add_parser("stage", help="copy a file written anywhere into the staging folder of the repo it is for")
     sg.add_argument("file")
     sg.add_argument("--to", required=True, metavar="REPO", help="the repo, as `jig repos` names it, on any flavor of jig")
     dg = sub.add_parser("delegate", help="run a command in another repo, through its own launcher: jig delegate <repo> -- <command>…")
