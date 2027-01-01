@@ -61,7 +61,8 @@
         "families",
         "kinds",
         "metarepo",
-        "pararepo"
+        "pararepo",
+        "interop"
       ]
     },
     "items": {
@@ -421,7 +422,8 @@
         "rig_speed",
         "close",
         "wave",
-        "decide"
+        "decide",
+        "interop"
       ]
     },
     "grants": {
@@ -686,7 +688,8 @@
         "cites",
         "links",
         "export",
-        "data"
+        "data",
+        "interop"
       ]
     }
   }
