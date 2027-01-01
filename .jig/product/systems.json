@@ -366,7 +366,9 @@
         "check_levels",
         "report_fixes",
         "no_check",
-        "owed"
+        "owed",
+        "check",
+        "check_gate"
       ]
     },
     "export": {

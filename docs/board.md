@@ -50,6 +50,7 @@ Each job on the board has:
 | `page` | the system's page |
 | `code` | globs of its files |
 | `tests` | its test files or smoke sections |
+| `check` | a command that guards it and [isn't a test file](systems.md#what-runs-the-tests) |
 | `depends` | the systems it uses |
 | `subsystems` | systems inside it, in the same shape |
 | `tables` | its database [tables](data.md#tables-in-the-systems-map) |
@@ -57,5 +58,5 @@ Each job on the board has:
 
 Beside `systems` the map holds `not_docs` (Markdown that is code), `guides`, `boards` (the pages of
 circuit boards), `genres` (a metarepo's page folders), `deep_subsystems` (folders allowed to sit deeper,
-each with why) and `code_endings`. The hook refuses any other key, a value of the wrong shape, two
-systems naming one page, and a `depends` on a system that isn't there.
+each with why), `code_endings` and [`test_files`](systems.md#what-runs-the-tests). The hook refuses any other key, a value of the wrong shape, two
+systems naming one page, a `depends` on a system that isn't there, and `test_files` or `check` in a repo with no `check.sh`.

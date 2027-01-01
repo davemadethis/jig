@@ -12,7 +12,7 @@ from jig.base.paths import ADD_CHECK, CHECK, DIR, RULES_DIR
 from jig.base.git import at_rev, base, git, git_raw, in_index, matches, show_at
 from jig.base.markdown import unfenced
 from jig.board.board import Board
-from jig.board.map import SYSTEMS, systems_docmap, walk_systems
+from jig.board.map import SYSTEMS, system_checks, systems_docmap, walk_systems
 from jig.items.specs import spec_key
 from jig.systems.forms import page_forms, same_page
 
@@ -126,9 +126,9 @@ def coverage_rules(trunk: str, staged: bool, paths: list[str]) -> list[str]:
             code = e.get("code") if isinstance(e.get("code"), list) else []
             if e.get("page") in old_pages or full in old_names or old_globs.intersection(g for g in code if isinstance(g, str)):
                 continue
-            if isinstance(e.get("tests"), list) and not e["tests"]:
+            if isinstance(e.get("tests"), list) and not e["tests"] and not e.get("check"):
                 out.append(f"{SYSTEMS}: new system `{full}` has no tests: list its test files or "
-                           "smoke sections under `tests`")
+                           "smoke sections under `tests`, or the command that guards it as its `check`")
     return out
 
 
@@ -221,6 +221,8 @@ def cmd_systems(root: Path, args) -> int:
                 vals = e.get(key) if isinstance(e.get(key), list) else []
                 print(f"  {label}: " + (", ".join(vals) if vals else
                                        "none" + (": list its test files or smoke sections" if key == "tests" else "")))
+            if own := system_checks(data).get(f"{name} check"):
+                print(f"  check: {own.cmd}")
             subs = e.get("subsystems") if isinstance(e.get("subsystems"), dict) else {}
             if subs:
                 print("  subsystems: " + ", ".join(f"{name}/{s}" for s in subs))
@@ -344,7 +346,7 @@ def listing_ending(e: str, board: dict) -> str:
 
 def systems_findings(board: dict, files: list[str], src: list[str]) -> dict:
     """What the systems map leaves out (rules-systems.md): a code file in no system, a system
-    with no tests, a page covering no code. A repo with no systems yet has none of these: its
+    with no tests and no `check`, a page covering no code. A repo with no systems yet has none of these: its
     finding is that it has no map."""
     systems = board.get("systems") if isinstance(board.get("systems"), dict) else {}
     if not systems:
@@ -352,7 +354,7 @@ def systems_findings(board: dict, files: list[str], src: list[str]) -> dict:
     claimed = system_files(systems)
     return {
         "code_unclaimed": [f for f in src if not matches(f, claimed)],
-        "systems_untested": [n for n, e in walk_systems(systems) if not e.get("tests")],
+        "systems_untested": [n for n, e in walk_systems(systems) if not (e.get("tests") or e.get("check"))],
         "pages_no_code": [{"system": n, "page": e.get("page") or ""} for n, e in walk_systems(systems)
                           if not any(matches(f, e.get("code") if isinstance(e.get("code"), list) else [])
                                      for f in files)],

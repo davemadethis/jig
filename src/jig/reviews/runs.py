@@ -15,8 +15,8 @@ from jig.base.paths import CHECK, NO_CHECK, node_dir
 from jig.base.git import die, exists_at, git, git_raw, worktree_tree
 from jig.base.files import read_text, script_cmd, write_text
 from jig.board.board import Board
-from jig.board.map import SYSTEMS
-from jig.queue.queue import run_id, run_in_slot, run_section, show_queue, where_run
+from jig.board.map import SYSTEMS, system_checks
+from jig.queue.queue import in_a_run, run_here, run_id, run_in_slot, run_section, show_queue, where_run
 from jig.systems.owners import system_index
 from jig.reviews.checkouts import here_scratch
 from jig.reviews.touched import Ties, test_entries, tests_of
@@ -225,13 +225,17 @@ def repo_files(root: Path) -> list[str]:
 
 
 def named_tests(root: Path, data: dict, names: list[str]) -> list[str]:
-    """The tests of NAMES, each a test file, an entry in a system's `tests`, or a system. A name that is
+    """The tests of NAMES, each a test file, an entry in a system's `tests`, a system, or a system's own
+    `check` by its recorded name, which a system's name alone leaves out. A name that is
     both an entry and a system is the entry, so what a gate prints reads back as itself."""
     systems, files = system_index(data), repo_files(root)
     entries = {t for e in systems.values() for t in test_entries(e)}
+    checks = system_checks(data)
     out: list[str] = []
     for n in names:
-        if n in files or n in entries:
+        if n in checks:
+            out.append(n)
+        elif n in files or n in entries:
             out += tests_of(data, [n], files)
         elif n in systems:
             out += tests_of(data, test_entries(systems[n]), files)
@@ -250,8 +254,8 @@ def quick_check(root: Path, cmd: list[str]) -> bool:
 
 
 def recorded_run(root: Path, kind: str, cmd: list[str], tests: list[str],
-                 start_with: Callable[[str], dict[str, str]]) -> int:
-    """Run CMD through the queue and record it: a line as it starts and one as it ends, so a run
+                 start_with: Callable[[str], dict[str, str]], run: Callable[..., dict] = run_in_slot) -> dict:
+    """Run CMD through the queue and record it, and return the record: a line as it starts and one as it ends, so a run
     killed half way is one with no end. CMD leaves out each test the file JIG_PASSED names holds,
     which starts with what START_WITH gives for the tree, and adds each that passes. It writes each
     optional step it skips to the one JIG_SKIPPED names."""
@@ -275,13 +279,15 @@ def recorded_run(root: Path, kind: str, cmd: list[str], tests: list[str],
         log_event(start)
         return {"JIG_PASSED": str(passed), "JIG_SKIPPED": str(skipped)}
 
-    ran = run_in_slot(cmd, full=kind == "complete", begin=begin, keep=out)
+    ran = run(cmd, full=kind == "complete", begin=begin, keep=out)
     # What the file held at the start stays passed, whatever the runner did to it.
     named, left_out = list(dict.fromkeys([*start["carried"], *lines_of(passed)])), lines_of(skipped)
     after = worktree_tree(root)
-    log_event({"run": me, "end": int(time.time()), "exit": ran["exit"], "seconds": ran["seconds"], "used": ran["used"],
-               "passed": named or (tests if ran["exit"] == 0 else []), "written": bool(named), "skipped": left_out,
-               "tree_after": after})
+    # A bounded run past its time limit says so, with the limit.
+    end = {"run": me, "end": int(time.time()), **{k: ran[k] for k in ("exit", "seconds", "used", "timeout") if k in ran},
+           "passed": named or (tests if ran["exit"] == 0 else []), "written": bool(named), "skipped": left_out,
+           "tree_after": after}
+    log_event(end)
     if kind == "complete":
         # It ran the quick part first, so its pass is the quick check's too.
         if ran["exit"] == 0:
@@ -289,7 +295,36 @@ def recorded_run(root: Path, kind: str, cmd: list[str], tests: list[str],
         elif tests and not named:
             print("jig can't tell which tests passed, since the test runner named none in $JIG_PASSED: "
                   "docs/queue.md in jig's own repo shows the few lines it takes", file=sys.stderr)
+    return {**start, **end, "stopped": ran.get("stopped", False)}
+
+
+def quick_run(root: Path, cmd: list[str], run: Callable[..., dict]) -> int:
+    """Run CMD, the repo's quick check, by RUN, and save its result for the files it ran on."""
+    tree, left_out = [], kept_dir() / f"{run_id()}.skipped"
+
+    def begin(_held: int) -> dict:
+        tree.append(worktree_tree(root))
+        left_out.parent.mkdir(parents=True, exist_ok=True)
+        write_text(left_out, "")
+        return {"JIG_SKIPPED": str(left_out)}
+
+    ran = run(cmd, begin=begin)
+    save_quick(tree[0], worktree_tree(root), ran["exit"], lines_of(left_out))
+    left_out.unlink(missing_ok=True)
     return ran["exit"]
+
+
+def check_script(root: Path, full: bool, again: bool) -> int:
+    """`jig check` and `jig check --full`: the repo's check.sh at its two levels, as `jig queue` runs and
+    saves them. Inside a queued run it takes no second slot."""
+    run = run_here if in_a_run() else run_in_slot
+    if full:
+        return complete_check(root, again, run)
+    if not (root / CHECK).is_file():
+        print(NO_CHECK)
+        return 0
+    os.chdir(root)
+    return quick_run(root, script_cmd(f"./{CHECK}"), run)
 
 
 def refuse_changed(root: Path) -> None:
@@ -302,7 +337,7 @@ def refuse_changed(root: Path) -> None:
             "commit's own files")
 
 
-def complete_check(root: Path, again: bool) -> int:
+def complete_check(root: Path, again: bool, run: Callable[..., dict] = run_in_slot) -> int:
     """Run the repo's `check.sh --full` in trunk's check checkout, and record it. AGAIN: with nothing
     carried, for a release whose check failed."""
     board = Board.load(root)
@@ -318,7 +353,7 @@ def complete_check(root: Path, again: bool) -> int:
     os.chdir(root)
     ties = Ties(board.data)
     return recorded_run(root, "complete", [*script_cmd(f"./{CHECK}"), "--full"], ties.tests(worktree_tree(root)),
-                        lambda tree: {} if again else complete_start(ties, tree, board.trunk))
+                        lambda tree: {} if again else complete_start(ties, tree, board.trunk), run)["exit"]
 
 
 def cmd_queue(root: Path, args) -> int:
@@ -346,20 +381,9 @@ def cmd_queue(root: Path, args) -> int:
         tests = named_tests(root, ties.data, args.part)
         if not tests:
             die(f"nothing started: {', '.join(args.part)} name{'' if len(args.part) > 1 else 's'} no test in {SYSTEMS}")
-        return recorded_run(root, "part", cmd, tests, lambda tree: part_start(ties, tree, tests))
+        return recorded_run(root, "part", cmd, tests, lambda tree: part_start(ties, tree, tests))["exit"]
     if not cmd:
         return show_queue()
     if not quick_check(root, cmd):
         return run_in_slot(cmd)["exit"]
-    tree, left_out = [], kept_dir() / f"{run_id()}.skipped"
-
-    def begin(_held: int) -> dict:
-        tree.append(worktree_tree(root))
-        left_out.parent.mkdir(parents=True, exist_ok=True)
-        write_text(left_out, "")
-        return {"JIG_SKIPPED": str(left_out)}
-
-    ran = run_in_slot(cmd, begin=begin)
-    save_quick(tree[0], worktree_tree(root), ran["exit"], lines_of(left_out))
-    left_out.unlink(missing_ok=True)
-    return ran["exit"]
+    return quick_run(root, cmd, run_in_slot)

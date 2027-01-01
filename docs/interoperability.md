@@ -399,9 +399,9 @@ jig meets the contract except for these points.
   check runs. `jig staging check` refuses a report whose target isn't
   registered, as it does any staged file, so a report waiting in `feedback/` for that reason is listed
   but doesn't pass it.
-- **Product folder.** Of the four keys, jig has only `frozen`, which covers a system's subsystems too. The
-  commit hook refuses a key it doesn't know in the repo's own map, `layers`, `layer` and `check`
-  included. No jig command reads another repo's map.
+- **Product folder.** Of the four keys, jig has `check` and `frozen`, which covers a system's subsystems too. The
+  commit hook refuses a key it doesn't know in the repo's own map, `layers` and `layer`
+  included. In jig a system's `check` runs beside its test files, not in place of them. No jig command reads another repo's map.
 - **Cites.** `jig cites stamp <cite>` writes a row's `hash` and `at`. It also writes `guarded`, the blob
   id of each file under the row's `guards`, and jig refuses a row with any other key. `behind` counts
   release tags only. A heading that is in the file more than once is `missing`.
@@ -415,8 +415,7 @@ jig meets the contract except for these points.
 - **Read-only JSON.** `waves` lists the roadmap scopes whose specs could start on one yes. `jig roadmap
   --json --id <id>` prints the records named and nothing else. A member that
   jig itself runs is read on its trunk, not asked.
-- **Command surface.** jig has no `delegate` or `check`. The complete check is the
-  repo's own check script, run with `--full`. `jig staging` with no action word is the list, and
+- **Command surface.** jig has no `delegate`. `jig staging` with no action word is the list, and
   `forward` is part of `resolve`. The three skills don't dispatch to another flavor's launcher. One
   decision card is drawn without a command: a grant's run card, when the owner asks for a grant in plain words
   or jig refuses the line they typed for one. jig also has commands and skills the surface doesn't list.

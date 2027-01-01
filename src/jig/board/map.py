@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from typing import NamedTuple
 
 from jig.base.paths import DIR
 from jig.base.files import read_text, write_text
@@ -42,15 +43,52 @@ SYSTEMS_DEFAULTS = {
 }
 # `guides` lists the guides that span systems, `docs/<name>.md` each: apart from `systems`,
 # since a guide covers no code and draws on pages' sections instead (its `Draws on:` line).
-SYSTEMS_KEYS = ("systems", "not_docs", "deep_subsystems", "boards", "genres", "guides", "code_endings")
+# `test_files` says where the repo's test files are and the command that runs them (`jig check`).
+SYSTEMS_KEYS = ("systems", "not_docs", "deep_subsystems", "boards", "genres", "guides", "code_endings", "test_files")
 # A system's own keys. `depends` names the systems whose change can break this one, so a change
-# to them runs its tests too; `subsystems` nests the same shape one level down; `tables` lists the
+# to them ends its tests' kept passes; `subsystems` nests the same shape one level down; `tables` lists the
 # database tables and views the system owns, each with its shape and spec (rules-data.md, D10);
-# `frozen` refuses a change to its code without the owner's waiver (R9).
-SYSTEM_FIELDS = ("page", "code", "tests", "depends", "subsystems", "tables", "frozen")
+# `frozen` refuses a change to its code without the owner's waiver (R9); `check` is a command that
+# guards the system and isn't a test file, a firmware build say.
+SYSTEM_FIELDS = ("page", "code", "tests", "depends", "subsystems", "tables", "frozen", "check")
 # A system's `tables` entry: the shape the owner gave the table (D10) and the spec that added it,
 # or "adopted" for a table the database held when the repo took the standard.
 TABLE_SHAPES = ("table", "dataset")
+
+
+class Runner(NamedTuple):
+    """An entry of `test_files`: a test runner, and the files it is handed."""
+    files: list[str]       # globs
+    run: str               # its command, with `{files}` where their paths go
+    timeout: int | None    # seconds, None where the map leaves it to jig
+
+
+class SystemCheck(NamedTuple):
+    """A system's own `check`."""
+    system: str
+    cmd: str
+    timeout: int | None
+
+
+def test_runners(data: dict) -> list[Runner]:
+    """The runners DATA's `test_files` declares; an entry the hook would refuse is none."""
+    entries = data.get("test_files")
+    return [] if test_files_problems(entries) else [Runner(e["files"], e["run"], e.get("timeout")) for e in entries]
+
+
+def test_globs(data: dict) -> list[str]:
+    """The globs of every file some runner takes."""
+    return [g for r in test_runners(data) for g in r.files]
+
+
+def system_checks(data: dict) -> dict[str, SystemCheck]:
+    """Each system's own `check`, by the name its runs are recorded under: `<system> check`."""
+    out = {}
+    for n, e in walk_systems(data.get("systems")):
+        if "check" in e and not check_problems(n, e["check"]):
+            c = e["check"] if isinstance(e["check"], dict) else {"cmd": e["check"]}
+            out[f"{n} check"] = SystemCheck(n, c["cmd"], c.get("timeout"))
+    return out
 
 
 def board_systems(data: dict) -> dict:
@@ -148,6 +186,8 @@ def systems_problems(raw: str) -> list[str]:
     }
     out += [f"{SYSTEMS}: `{k}` must be {why}" for k, (ok, why) in shape.items()
             if k in sm and not ok(sm[k])]
+    if "test_files" in sm:
+        out += test_files_problems(sm["test_files"])
     if not isinstance(sm.get("systems", {}), dict):
         return out
 
@@ -169,6 +209,8 @@ def systems_problems(raw: str) -> list[str]:
                 out.append(f"{SYSTEMS}: system `{full}`: `depends` must be a list of system names")
             if "tables" in e:
                 out.extend(table_entry_problems(full, e["tables"]))
+            if "check" in e:
+                out.extend(check_problems(full, e["check"]))
             if "frozen" in e and e["frozen"] is not True:
                 out.append(f"{SYSTEMS}: system `{full}`: `frozen` must be true; a system that isn't frozen has no `frozen` key")
             if "subsystems" in e:
@@ -192,6 +234,52 @@ def systems_problems(raw: str) -> list[str]:
                            "a page is one system's")
             seen.setdefault(page, full)
     return out
+
+
+def command_problems(at: str, entry: dict, key: str) -> list[str]:
+    """Why ENTRY, named AT, can't be run: its KEY is no command, or its `timeout` no time."""
+    out = []
+    if not isinstance(entry.get(key), str) or not entry[key].strip():
+        out.append(f"{at}: `{key}` must be a command")
+    if "timeout" in entry and (type(entry["timeout"]) is not int or entry["timeout"] < 1):
+        out.append(f"{at}: `timeout` must be a whole number of seconds from 1 up")
+    return out
+
+
+def test_files_problems(entries) -> list[str]:
+    """Why `test_files` can't be committed."""
+    at = f"{SYSTEMS}: `test_files`"
+    form = '{"files": ["<glob>", …], "run": "<command with {files}>"}, with an optional `timeout` in seconds'
+    if not isinstance(entries, list):
+        return [f"{at} must be a list, one entry for each test runner: {form}"]
+    out = []
+    for i, e in enumerate(entries, 1):
+        files = e.get("files") if isinstance(e, dict) else None
+        if not (isinstance(files, list) and files and all(isinstance(g, str) and g for g in files)
+                and set(e) <= {"files", "run", "timeout"}):
+            out.append(f"{at}: entry {i} must be {form}")
+            continue
+        out += command_problems(f"{at}: entry {i}", e, "run")
+        if isinstance(e.get("run"), str) and e["run"].strip() and "{files}" not in e["run"]:
+            out.append(f"{at}: entry {i}: `run` needs {{files}} where the test files' paths go")
+    return out
+
+
+def check_problems(full: str, check) -> list[str]:
+    """Why system FULL's `check` can't be committed."""
+    at = f"{SYSTEMS}: system `{full}`: `check`"
+    if isinstance(check, dict) and set(check) <= {"cmd", "timeout"}:
+        return command_problems(at, check, "cmd")
+    if isinstance(check, str):
+        return [] if check.strip() else [f"{at} is empty: give it a command, or take the key out"]
+    return [f'{at} must be a command, or {{"cmd": "<command>", "timeout": <seconds>}}']
+
+
+def checks_need_script(data: dict) -> list[str]:
+    """The keys of DATA that only a repo with a check script may hold: a gate asks for no check where
+    there is none, so what they name would never be asked for."""
+    return [*(["`test_files`"] if "test_files" in data else []),
+            *(f"system `{n}`'s `check`" for n, e in walk_systems(data.get("systems")) if "check" in e)]
 
 
 def table_entry_problems(full: str, tables) -> list[str]:

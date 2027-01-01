@@ -265,12 +265,11 @@ asks for none, refuses nothing for the lack of one and records nothing as passed
 checkout it makes, so a job that adds the first `check.sh` runs it. It refuses a job that removes the
 one trunk has: the owner decides that a repo has no check.
 
-It has two levels. With no argument it runs the quick part: what runs
-on every stop and while working (lint, type-check, unit tests). With `--full` it runs the
-quick part, then the complete one (the full suite, slow and end-to-end tests). A quick part alone
-is a whole check. While working, the worker runs `check.sh` and the parts its change touched, never `--full`. Review
-reruns no check the builder's report shows for the same commit. Only the checker runs
-`--full`.
+It has two levels. With no argument it is the quick part, run on every stop and while working
+(lint, type-check, unit tests). With `--full` it runs the quick part, then the complete one (the full
+suite, slow and end-to-end tests). A quick part alone is a whole check. The worker runs `check.sh` and
+the parts its change touched; only the checker runs `--full`. Review reruns no check the builder's
+report shows for the same commit.
 
 A step whose tool is missing fails the check, saying how to install it: the template's `need` does
 that. A step the repo marks optional, `if need --optional "<step>: <reason>" …`, may be skipped, and
@@ -279,32 +278,33 @@ run holds up nothing but a release: the stop hook, the gate, the merge and trunk
 each says what was skipped and why. `jig survey` lists each line of `check.sh` that goes on without its
 tool and doesn't use `need`.
 
-**What each step owes.** A gate asks for what the job can have broken, trunk for one complete check of
+**What each step owes.** A gate asks for the parts the job changed, trunk for one complete check of
 every merge since its last, and a release alone for a run of everything:
 
-- **A gate** owes the quick `check.sh`, passed on the files of the gate's checkout, and the tests the
-  job's change touches (below), less those with a pass that counts. `jig next` and `jig gate <job>`
+- **A gate** owes the quick `check.sh`, passed on the files of the gate's checkout, and the tests of
+  the parts the job changed (below), less those with a pass that counts. `jig next` and `jig gate <job>`
   name that one list, and `jig mark <job> gated` refuses until both have a pass on record. It never
-  owes the complete check. `jig gate` names what the list has no test for, as left to the next complete
-  check that starts empty, or to the release: a changed system with no tests, a changed file in no
-  system that no test imports, and the subsystems of a system changed only in its own code.
+  owes the complete check. `jig gate` names the systems that only depend on the change, left to trunk's
+  check, and what has no test, left to the next one that starts empty, or the release: a changed system
+  with no tests, a changed file in no system that no test imports, and the subsystems of a system changed only in its own code.
 - **Trunk** owes one complete check while any merge since its last is unchecked: `jig next` names it as
   one step, with how many merges it covers. It runs in the checkout `jig checkout check` makes.
 - **A release** owes a complete check that ran everything: passed, no test carried over, no step
   skipped, at trunk's tip. `--force`, on the owner's word, releases without it, and the commit says so.
 
-**What a change touches.** One rule answers for a gate's list, a kept pass and what a complete check
-carries. A change touches:
+**What a change touches.** A gate's list holds:
 
-- for a system's code: its tests, those of each system whose `depends` names it, and each test file
-  that imports the changed file. A subsystem's code is its system's too, never its siblings';
+- for a system's code: its tests, and each test file that imports the changed file. A subsystem's code
+  is its system's too, never its siblings';
 - for a code file in no system: each test file that imports it;
 - for a test file or a test helper: itself where it is a test, and each test file that imports it;
 - for a page or a fixture a system's `tests` lists: that system's tests;
 - for a moved pin in `.jig/product/cites.json`: what a change to the files its `guards` name would.
 
-Imports are read in the test files alone, one step deep: what a helper or a `conftest.py` imports in
-turn is left to a later complete check. `rules-systems.md` says what they don't show.
+A kept pass, and what a complete check carries, end on all of these and on one more: a change to a
+system's code touches the tests of each system whose `depends` names it.
+
+Imports are read in the test files alone, one step deep (`rules-systems.md`, What imports don't show).
 
 **What spends no check.** These can't break a test, unless a system's `code` or `tests` claims them:
 everything under `.jig/project/`, handoff notes, deferred files, decision records, ideas and retros;
@@ -315,25 +315,33 @@ on the tip, since that is where a page is checked. In a docs-only repo the pages
 any change after the reviewed commit is handed off and gated again.
 
 **Only what failed or was touched runs again.** A test's pass counts until a change touches the test.
-Its newest run that no change since touches decides, so a failure ends the pass before it, until the
-test passes again. So nothing reruns on the same files. After a sync, a gate asks for the job's tests
+Its newest run that no change since touches decides, so a failure ends the pass before it. After a sync, a gate asks for the job's tests
 that the incoming code touches; after a fix, for what failed and what the fix touches. A complete check
 starts empty and runs everything, but for the one after a check that failed, never finished, or had a
 test fail on its files since. That one carries what trunk's last check passed that still counts, and
 what has passed since on trunk's very files in a run that skipped nothing, a fix's own gate most
 often. `jig queue --full --again` starts it empty all the same, for a release. What `check.sh` does
-beside its tests runs every time; a slow step the repo lists in a system's `tests`, a firmware build
-say, is left out like a test.
+beside its tests runs every time; a slow step, a firmware build say, is left out like a test where it is
+a system's `check`.
 
 A kept pass can't see a tie that neither the map nor an import shows, a file git ignores, an
 environment variable but for the repo's own `JIG_` ones, or anything outside the repo, such as a tool's
 version. A complete check that starts empty catches the first, and a release always runs everything.
 
-**What a run records.** Two commands run tests and save what happened. `jig queue --full` takes no
-command: it runs `check.sh --full`, only in the checkout `jig checkout check` makes, and refuses to
-start where a file is changed or untracked, naming it. `jig queue --part <name>… --
-<command>` runs the tests of the systems, or the test files, it names, by the repo's own command; one
-that names no test is never started, and a name that is both a test's and a system's is the test's. A line goes to `.git/jig/checks.log` when a run starts and one
+**What a run records.** Three commands run tests and save what happened.
+
+- `jig check --changed` runs the change's list, by the commands the systems map names (`rules-systems.md`, The
+  map): each runner once, with its files that have no pass, then each system's own `check`. A system's `check`
+  is touched by a change to its code, to a system it `depends` on, or to the command. It says which entries no
+  runner takes. `jig check --system <name>…` does it for the systems named. `--again` leaves nothing out. All of
+  it runs, and any failure fails it; one past its `timeout` is ended and failed. Inside a queued run it takes
+  no second slot, and inside `jig queue --full` it leaves out only what that run's `JIG_PASSED` holds.
+- `jig queue --part <name>… -- <command>` runs the tests of the systems, or the test files, it names, by the
+  repo's own command; a name that is both a test's and a system's is the test's.
+- `jig queue --full`, or `jig check --full`, runs `check.sh --full`, only in the checkout `jig checkout check`
+  makes, and refuses to start where a file is changed or untracked. `jig check` alone is the quick `check.sh`.
+
+A line goes to `.git/jig/checks.log` when a run starts and one
 when it ends, so a run with no end was stopped, and didn't pass. They hold the command, the date, the
 seconds, the exit code, the tests, those that passed, those carried over and from which commit, each optional step not run, the cores held and
 used, the value of each `JIG_` variable that isn't jig's own, and the tree: every file git would
@@ -371,21 +379,17 @@ is saved only when the files are the same after it. A complete check that passes
 
 Every test or check run a role starts goes through `jig queue -- <command…>`: it waits for one
 of the machine's slots, runs the command holding it, and returns the command's exit code. jig
-holds slots and tokens; it never chooses what runs. The queue is the machine's, not a repo's:
-every run from every repo and worktree on it shares one line, in `~/.local/state/jig/queue/`
-(`XDG_STATE_HOME` honored). Slots and tokens are OS file locks, so a run that dies frees what it
-held. jig holds them, not the command, so a process the command leaves behind never keeps one.
+holds slots and tokens; it never chooses what runs. Every run on the machine, from every repo and worktree, shares one line, in `~/.local/state/jig/queue/`
+(`XDG_STATE_HOME` honored). Slots and tokens are OS file locks jig holds, not the command, so a run that
+dies frees them, and a process it leaves behind never keeps one.
 `jig queue` with no command prints the settings and every run, with its repo and its tokens.
 
 The machine's settings are `~/.config/jig/queue.json`, `{"reserve": R, "width": W}`, both
 optional. The **budget** is the cores but the reserve, at least 1 (default reserve 0: every
-core); the **width** is the most runs at once (default 3); the **minimum** each run is
-guaranteed is the budget over the width, rounded down, at least 1.
+core); the **width** is the most runs at once (default 3); each run's **minimum** is the budget
+over the width, rounded down, at least 1.
 
-**The line.** Runs take slots strictly in arrival order. With every slot held they wait, saying
-`waiting for a slot: N running, M waiting`.
-
-The command is told its run's name (`JIG_QUEUE_RUN`), tokens (`JIG_QUEUE_WIDTH`) and slot, from 0
+**The line.** Runs take slots strictly in arrival order. The command is told its run's name (`JIG_QUEUE_RUN`), tokens (`JIG_QUEUE_WIDTH`) and slot, from 0
 (`JIG_QUEUE_SLOT`). Overlapping runs never share a slot, so a script can name a build cache by
 it. Slots are the machine's: add a hash of `git rev-parse --path-format=absolute
 --git-common-dir`, the repo's own and the same in all its worktrees.
@@ -402,19 +406,14 @@ block holds past its minimum never holds back a run below its own: that run gets
 once, over the budget until the block ends, by at most one minimum for each other run. Pass
 `JIG_QUEUE_WIDTH` to the command's own parallelism (`cargo -j "$JIG_QUEUE_WIDTH"`,
 `--maxWorkers`, `pytest -n`): a command that ignores it uses every core. A run of a minute or more ends
-with `held 10 cores, used 1.0 on average`, so a runner that uses one core of ten shows; jig splits no
-suite itself. A run whose command
-asks for a token gives its block back and takes tokens one section at a time.
+with `held 10 cores, used 1.0 on average`. A run whose command asks for a
+token gives its block back and takes tokens one section at a time.
 
-The Stop hook's quick check doesn't queue: it has a time limit, and waiting would spend it. The
-complete check runs as `jig queue --full`, marked so in the listing,
-which takes no lock of its own, so two complete checks queue like any two runs.
+The Stop hook's quick check doesn't queue: it has a time limit, and waiting would spend it.
 
-**A gate, then trunk.** A job's gate runs the quick check and the job's own tests in the gate's
-checkout, each through `jig queue`, then `jig mark <job> gated`. With no `check.sh` in the checkout it
-needs neither. Gated jobs merge in sequence, with `jig sync` between them, on the owner's word for each.
-Then `jig queue --full` runs once on trunk's tip, in the checkout `jig checkout check` makes, and `jig
-checked` there: one check for however many merged. When it fails, `jig checked --trace [command]` there
-lists the merges since the last complete check and prints the `git bisect --first-parent` run that
-finds the one that broke it, running only the failing command at each step. The fix is a job, and the
-check after it reruns only what failed and what the fix touches.
+**A gate, then trunk.** A job's gate runs the quick check and the job's own tests in its checkout
+(`jig check --changed`, and `jig queue --part` for what no runner takes), then `jig mark <job> gated`.
+Gated jobs merge in sequence, with `jig sync` between them, on the owner's word for each. Then `jig queue
+--full` runs once on trunk's tip. When it fails, `jig checked --trace [command]` there lists the merges
+since the last complete check and prints the `git bisect --first-parent` run that finds the one that broke it, running only the
+failing command at each step. The fix is a job.

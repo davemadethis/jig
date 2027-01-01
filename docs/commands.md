@@ -86,7 +86,7 @@ page of the part of jig it belongs to:
 | `survey` | [Survey](survey.md) |
 | `rules`, `install-hooks`, `hook` | [Hooks](hooks.md#commands) |
 | `open`, `share`, `reserve`, `mark`, `merge` | [Jobs](jobs.md#commands) |
-| `next`, `checkout`, `reviewed`, `checked`, `handoff`, `gate`, `sync` | [Reviews](reviews.md#commands) |
+| `next`, `checkout`, `reviewed`, `check`, `checked`, `handoff`, `gate`, `sync` | [Reviews](reviews.md#commands) |
 | `rig`, `wave` | [Rig](rig.md#commands) |
 | `grant` | [Grants](grants.md) |
 | `roles`, `flows` | [Workflows](workflows.md) |
@@ -147,6 +147,7 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `share` | 0.13.0 | hubnode | Add paths to an open job's shares |
 | `reserve` | 0.4.0 | hubnode | Give an open job another number of a counter |
 | `mark` | 0.3.0 | hubnode | Set a job's state |
+| `check` | next | worker, checker | Run the tests a change touches, by the commands the systems map names; alone, the repo's `check.sh` |
 | `checked` | 0.13.0 | checker | Record the newest run on HEAD's files, a complete check first, and say how it went |
 | `queue` | 0.15.0 | anyone | Run a command holding one of the machine's slots and its tokens; with none, the settings and every run |
 | `merge` | 0.3.0 | hubnode | Merge a job and delete its entry in that commit |
@@ -215,6 +216,10 @@ Every command, action word, flag and skill jig has, with the release it first sh
 | `watch` | `--every` | 0.20.0 | Seconds between looks at the inbox (default 30) |
 | `watch` | `--limit` | 0.20.0 | Wakes before waiting for the owner (default 5) |
 | `watch` | `--owner` | 0.20.0 | The owner spoke: reset the wake count; wakes nothing |
+| `check` | `--changed` | next | The tests `jig next` and `jig gate` name that have no pass, and each changed system's own `check` |
+| `check` | `--system` | next | The named systems' test files and `check`s, less those that passed and nothing touches |
+| `check` | `--full` | next | The complete check, as `jig queue --full` |
+| `check` | `--again` | next | Leave nothing out for having passed |
 | `checked` | `--owner` | next | Record the owner accepting a partial check at HEAD, in their own words |
 | `checked` | `--trace` | 0.13.0 | On trunk: the merges since the last complete check, and the bisect that finds the one breaking COMMAND |
 | `queue` | `--full` | 0.15.0 | Run the complete check, `check.sh --full`, in the checkout `jig checkout check` makes, and record it. It takes no command |
