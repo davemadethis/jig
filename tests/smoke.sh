@@ -4162,10 +4162,19 @@ msg="homes: it passes a page with its sections, one the map names, a vendor file
 mkdir -p docs/datasheets .jig/project/notes .jig/project/documents && printf '# M\n\nIt is.\n' > docs/m.md && printf '# P\n\nIt is.\n\n## Invariants\n' > docs/p.md && printf '# V\n' > docs/datasheets/v.md
 printf '# N\n' > .jig/project/notes/n.md && printf '# D\n' > .jig/project/documents/d.md && printf 'MIT\n' > LICENSE.md && git mv docs/old.md docs/older.md && board "b['docmap'] = {'docs/m.md': ['src/m.py']}"; git add -A
 expect_pass git commit -qm homes; printf 'more\n' >> docs/older.md; expect_pass git commit -qam edit
+msg="homes: a job's new page with no Invariants section is refused, saying who names it where, and passes once trunk's map names it and the job syncs"
+$J open eng --spec t --owns 'src/eng/**' 'docs/**' >/dev/null 2>&1 && git add -A && git commit -qm "open eng"; cd .git/jig/worktrees/eng
+mkdir -p src/eng && printf 'x\n' > src/eng/a.py && printf '# Engine\n\nIt runs.\n' > docs/engine.md && git add -A; out=$(git commit -qm page 2>&1); a=$?; git stash -qu
+( cd "$HK" && python3 -c "import json; p='.jig/product/systems.json'; d=json.load(open(p)); d['systems']['engine']={'page': 'docs/engine.md', 'code': ['src/eng/**'], 'tests': ['tests/eng.py']}; json.dump(d, open(p, 'w'), indent=2)" && git add -A && git commit -qm "map: engine" ); b=$?
+$J sync >/dev/null 2>&1; git stash pop -q && git add -A && git commit -qm page; c=$?; cd "$HK"
+expect_pass sh -c "test $a != 0 && test '$b $c' = '0 0' && echo \"\$0\" | grep -q 'docs/engine.md has no home: .* one with no invariants needs its system to name it in .jig/product/systems.json first, which the hubnode does on trunk'" "$out"; [ "$fail" = 0 ] || echo "$a $b $c $out"
 msg="homes: in a docs-only repo it passes a page in a genre folder, and refuses one beside them and one at the root"
 HM="$T/homes-hook-meta"; pcnew "$HM" && git add -A && git commit -qm init && tometa hhm products >/dev/null && git add -A && git commit -qm board && git switch -q -c pages
 mkdir -p docs/products && printf '# W\n\nIt is.\n' > docs/products/w.md && git add -A; expect_pass git commit -qm w
 printf '# L\n' > docs/loose.md && printf '# R\n' > PLAN.md && git add -A; out=$(git commit -qm loose 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'docs/loose.md has no home' && echo \"\$0\" | grep -q 'PLAN.md has no home'" "$out"; undo
+msg="homes: a file flat in docs/ is refused there too when its map lists no genres"
+python3 -c "import json; p='.jig/product/systems.json'; d=json.load(open(p)); d.pop('genres'); json.dump(d, open(p, 'w'))"; printf '# L\n' > docs/loose.md && git add docs/loose.md
+out=$(git commit -qm loose 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q 'docs/loose.md has no home'" "$out"; undo
 
 # What a citation is not: bytes in a binary, a longer name, the same path under another repo.
 HB="$T/homes-bytes"; pcnew "$HB" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board

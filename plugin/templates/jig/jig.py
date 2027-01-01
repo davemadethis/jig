@@ -5200,11 +5200,11 @@ def stray_rules(root: Path, data: dict, trunk: str, staged: bool) -> list[str]:
         return []
     load_genres(root)
     home = {*ROOT_DOCS, GLOSSARY, *guide_paths(root), *named_pages(data)}
-    return [f"{f} has no home: a note for the owner goes in {NOTES}/, a report in {DOCUMENTS}/, a page under docs/ has "
-            f"an Invariants section or its system names it in {SYSTEMS}, and a file {CONFIG} lists in `not_docs` stays "
-            f"({RULES_DIR}/rules-docs.md, Homes)"
+    return [f"{f} has no home: a note for the owner goes in {NOTES}/, a report in {DOCUMENTS}/. A page under docs/ "
+            f"has an Invariants section; one with no invariants needs its system to name it in {SYSTEMS} first, which "
+            f"the hubnode does on trunk. A file {CONFIG} lists in `not_docs` stays ({RULES_DIR}/rules-docs.md, Homes)"
             for f in new if f not in home and not matches(f, data.get("not_docs") or []) and not reference_file(f)
-            and not genre_dir("/".join(f.split("/")[:2]))
+            and not (f.count("/") > 1 and genre_dir("/".join(f.split("/")[:2])))
             and not (f.startswith("docs/") and page_shaped(in_index(f, staged)))]
 
 
