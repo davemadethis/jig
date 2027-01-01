@@ -96,7 +96,8 @@ Then:
    runner's command with `{files}`, its cores from `$JIG_QUEUE_WIDTH`; and a `check` on a system guarded by a
    command that isn't a test file, such as a firmware build. `jig check` then runs just what a change
    touches. Leave `check.sh --full` as it is, and say that it must itself run every file `test_files`
-   matches and every `check`: a release counts nothing else.
+   matches and every `check`: a release counts nothing else. `jig check --system` alone isn't enough
+   there, since it misses the files no system names.
    In `.jig/process/scripts/setup.sh`, install from what is there, and leave a TODO for anything else:
    `uv.lock` → `uv sync`; `poetry.lock` → `poetry install`; `requirements*.txt` → a venv and
    `pip install -r`; each `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock` → that tool's

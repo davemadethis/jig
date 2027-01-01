@@ -60,7 +60,7 @@ from the root or its entry in the system's `tests`. Without that, jig knows only
 that some didn't, and one failure costs a rerun of everything. Under `jig check` the file starts empty, since the runner is given only what is due.
 
 A `check.sh --full` that calls `jig check --system <name>…` needs none of this: `jig check` leaves out what the file holds
-and adds what passes.
+and adds what passes. It misses the test files no system names, so run those beside it.
 
 In a shell loop:
 

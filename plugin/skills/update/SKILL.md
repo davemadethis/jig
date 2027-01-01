@@ -186,6 +186,7 @@ the code shows a command to check it with, offer to write `check.sh` from
    by-path option where the runner needs one, its cores from `$JIG_QUEUE_WIDTH`), with a `check` for a system
    a command guards that isn't a test file, and write it on one yes. Don't change `check.sh --full`, and
    say if it doesn't run every file `test_files` matches and every `check`: a release counts nothing else.
+   `jig check --system` alone isn't enough there, since it misses the files no system names.
    Then show what `jig survey` lists of the repo's tests: systems with no tests and no check, test files no
    system names, globs that match no file, and `tests` entries `test_files` matches nowhere or in part. For an entry
    matched nowhere, give both answers and pick neither: a helper goes under a glob in the system's
