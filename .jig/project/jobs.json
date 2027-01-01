@@ -59,7 +59,8 @@
       "src/jig/base/git.py",
       "src/jig/data/data.py",
       "docs/data.md",
-      "plugin/templates/jig/process/rules/rules-export.md"
+      "plugin/templates/jig/process/rules/rules-export.md",
+      "src/jig/jobs/merge.py"
     ],
     "reserved": {}
   }
