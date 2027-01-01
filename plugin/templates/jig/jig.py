@@ -454,13 +454,18 @@ OBJECT_LINE = re.compile(rb"([0-9a-f]{40,}) (\w+) (\d+)")
 
 def blobs_at(rev: str, paths: list[str], cwd: "str | Path | None" = None) -> dict[str, str]:
     """PATHS' text at REV (':' the index) in one git call: a log of records reads hundreds."""
-    if not paths:
+    names = {f":{p}" if rev == ":" else f"{rev}:{p}": p for p in paths}
+    return {names[n]: text for n, text in blobs_named(list(names), cwd).items()}
+
+
+def blobs_named(names: list[str], cwd: "str | Path | None" = None) -> dict[str, str]:
+    """The text of each of NAMES (`<rev>:<path>`) that is a file, in one git call."""
+    if not names:
         return {}
-    spec = "\n".join(f":{p}" if rev == ":" else f"{rev}:{p}" for p in paths) + "\n"
-    r = subprocess.run(["git", "cat-file", "--batch"], input=spec.encode(), capture_output=True,
+    r = subprocess.run(["git", "cat-file", "--batch"], input=("\n".join(names) + "\n").encode(), capture_output=True,
                        cwd=str(cwd) if cwd else None, env=cwd_env(cwd))
     out, data, i = {}, r.stdout, 0
-    for p in paths:
+    for p in names:
         nl = data.find(b"\n", i)
         if nl < 0:
             break
@@ -1269,7 +1274,7 @@ class Board:
         """The trunk the config of the repo checked out at ROOT names, whichever flavor's it is; the
         first in FLAVORS where the checkout holds two."""
         found = (root / f".{f}" / "process" / "config.json" for f in FLAVORS)
-        return next((config_of(read_text(p, errors="replace")).get("trunk", "main") for p in found if p.is_file()), "main")
+        return next((trunk_of(config_of(read_text(p, errors="replace"))) for p in found if p.is_file()), "main")
 
     def save(self) -> None:
         """Only the jobs: nothing the hubnode does day to day changes the config."""
@@ -1277,7 +1282,7 @@ class Board:
 
     @property
     def trunk(self) -> str:
-        return self.data.get("trunk", "main")
+        return trunk_of(self.data)
 
     def open_jobs(self) -> dict:
         return self.jobs        # a merge deletes the entry, so every one is open
@@ -1331,6 +1336,12 @@ def config_of(raw: str) -> dict:
     return conf if isinstance(conf, dict) else {}
 
 
+def trunk_of(conf: dict) -> str:
+    """The trunk a config names: `main` where it names none, or one that isn't text (missing_keys says so)."""
+    t = conf.get("trunk")
+    return t if isinstance(t, str) and t else "main"
+
+
 FLAVORS = ("jig", "cjig", "fjig")
 
 
@@ -1367,8 +1378,7 @@ def missing_keys(conf: dict, flavor: str = "jig") -> dict[str, str]:
     need = {"name": "the repo's name", "flavor": f"`{flavor}`", "version": "the version of its layout",
             "trunk": "the trunk branch's name"}
     wrong = {k: "is missing" for k in need if conf.get(k) in (None, "")}
-    if "name" not in wrong and not isinstance(conf["name"], str):
-        wrong["name"] = "isn't text"
+    wrong.update({k: "isn't text" for k in ("name", "trunk") if k not in wrong and not isinstance(conf[k], str)})
     if "flavor" not in wrong and conf["flavor"] != flavor:
         wrong["flavor"] = "isn't this folder's"
     return {k: f"`{k}` {wrong[k]}: set it to {v}, by hand, in a commit on its trunk"
@@ -2100,47 +2110,31 @@ def repo_trunk(loc: Path) -> str:
          or git("symbolic-ref", "--short", "-q", "HEAD", cwd=str(loc)) or "main")
     up = f"refs/remotes/origin/{t}"
     if has(up) and (not has(f"refs/heads/{t}") or subprocess.run(
-            ["git", "merge-base", "--is-ancestor", f"refs/heads/{t}", up], cwd=loc, capture_output=True).returncode == 0):
+            ["git", "merge-base", "--is-ancestor", f"refs/heads/{t}", up], cwd=loc, env=cwd_env(loc), capture_output=True).returncode == 0):
         return up
     return t
 
 
 @functools.cache
-def trunk_configs(loc: Path) -> list[dict]:
-    """Every config the trunk of the repo checked out at LOC may hold. A checkout can be on a branch
-    with another flavor's config, which names another trunk, so what it has out only adds a place to
-    look: jig's own config is always read where the checkout's `.jig` says, else on `main`. A config
-    missed here is a family name the privacy search lets through."""
-    paths = {f: f".{f}/process/config.json" for f in FLAVORS}
-    here = {f: config_of(read_text(loc / p, errors="replace")).get("trunk", "main")
-            for f, p in paths.items() if (loc / p).is_file()}
-    found: list[tuple[str, str]] = []
-    def read(rev: str, flavors: list) -> None:
-        texts = texts_at(rev, [paths[f] for f in flavors], loc)
-        found.extend((f, t) for f in flavors if (t := texts[paths[f]]) and (f, t) not in found)
-    for rev in dict.fromkeys(here.values()):
-        read(rev, [f for f in FLAVORS if here.get(f, rev) == rev])
-    if "jig" not in here:
-        # A flavor found on the trunk it names may have an old copy on main.
-        read("main", [f for f in FLAVORS if f == "jig" or f not in {g for g, _ in found}])
-    if not found:
-        read(repo_trunk(loc), list(FLAVORS))
-    return [config_of(t) for _, t in found]
-
-
-def trunk_config(loc: Path) -> dict:
-    """What the repo checked out at LOC says of itself on its trunk, whichever flavor it runs; {} for
-    one with no config there, or with more than one, which is then in no family. Beside a `.jig` in the
-    checkout, another flavor's config never speaks for the repo, even where jig's own can't be read."""
-    found = trunk_configs(loc)
-    return found[0] if len(found) == 1 and (not (loc / CONFIG).is_file() or trunk_show(loc, CONFIG)) else {}
+def every_config(loc: Path) -> list[dict]:
+    """The config in the checkout at LOC and each on any branch there, the origin's copies too: the
+    privacy search refuses a name an older one gives."""
+    refs = git("for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin", cwd=str(loc)).splitlines()
+    texts = blobs_named([f"{r}:.{f}/process/config.json" for r in refs for f in FLAVORS], loc).values()
+    return [declared(loc)[0], *map(config_of, set(texts))]
 
 
 @functools.cache
 def listed_config(name: str) -> dict | None:
-    """The trunk config of the repo a family key names, None when it isn't on this machine."""
+    """The config in the one flavor's folder of the repo a family key names: {} where its checkout holds
+    none, or two, and that repo is in no family; None when it isn't on this machine."""
     loc = family_loc(name)
-    return None if loc is None else trunk_config(loc)
+    return None if loc is None else declared(loc)[0]
+
+
+def config_said(loc: Path, here: Path) -> dict:
+    """What the repo checked out at LOC says of itself: this one, at HERE, on its trunk; another in its folder."""
+    return config_of(trunk_show(loc, CONFIG) or "") if loc.resolve() == here.resolve() else declared(loc)[0]
 
 
 def kind_of(conf: dict) -> str:
@@ -2288,9 +2282,10 @@ def head_key(conf: dict, own: str) -> str:
 
 @functools.cache
 def family_heads() -> dict[str, str]:
-    """{`jig repos` name: its family's head_key}, by each listed repo's trunk config: the one place
-    that says which repos are a family."""
-    return {n: head_key(listed_config(n) or {}, n) for n in load_repos()}
+    """{`jig repos` name: its family's head_key}, by each listed repo's config, this one's
+    from its trunk: the one place that says which repos are a family."""
+    here = main_root()
+    return {n: head_key(config_said(loc, here) if (loc := family_loc(n)) else {}, n) for n in load_repos()}
 
 
 def family_record(loc: Path | None = None, conf: dict | None = None) -> FamilyRecord:
@@ -2298,7 +2293,7 @@ def family_record(loc: Path | None = None, conf: dict | None = None) -> FamilyRe
     machine whose config names it. Every question about other repos filters it. CONF, where given,
     is this repo's config in place of its trunk's: a commit's, or one not yet committed."""
     loc = loc or main_root()
-    conf = trunk_config(loc) if conf is None else conf
+    conf = config_said(loc, main_root()) if conf is None else conf
     me = my_entry(loc) or conf.get("name") or loc.name
     links, key = links_of(conf), head_key(conf, me)
     others = [n for n, k in family_heads().items() if k == key and n not in (key, me)]
@@ -2330,9 +2325,9 @@ def load_meta(trunk: str, cwd: "str | Path | None" = None) -> dict | None:
 
 
 def family_names_here() -> set[str]:
-    """The name of every family a listed repo's trunk names, each config's where it holds two: a
-    name this leaves out is one the privacy search lets through."""
-    return {f for n in load_repos() if (loc := family_loc(n)) for c in trunk_configs(loc) if (f := links_of(c).family)}
+    """The name of every family a listed repo names on any branch: a name this leaves out is one the
+    privacy search lets through."""
+    return {f for n in load_repos() if (loc := family_loc(n)) for c in every_config(loc) if (f := links_of(c).family)}
 
 
 def same_family(a: str | None, b: str | None) -> bool:
@@ -2489,6 +2484,94 @@ def addressed_here(to: str, root: Path) -> bool:
     if any(checkout_of(e).resolve() == here for e in load_repos().values()):
         return to == "this"
     return names_this_repo(to, root)
+
+
+# ---------------------------------------------------------------- family/ask
+# What a repo on another flavor says of its own items, asked through its launcher.
+
+# Set for a launcher this one runs, which hands it on to whatever it runs: an asked launcher asks
+# no other, so two repos that wait on each other never ask in a ring.
+ASKED = "JIG_ASKED"
+ASK_SECONDS = 30
+ITEM_STATES = ("staged", "specced", "under way", "done", "cancelled", "unknown")
+
+
+class Answer(NamedTuple):
+    """What a repo said: each of its own items, id to name and state; what each waits on in other
+    repos, id to `<repo>:<item id>`s; and why it is not reached, "" once it answered."""
+    items: dict[str, dict]
+    waits: dict[str, list[str]]
+    why: str
+
+
+def is_asked(loc: Path) -> bool:
+    """Whether the repo at LOC is asked, not read: it runs another flavor, or two at once, which no
+    reader picks between."""
+    flavor, two = dotfolder(loc)
+    return bool(two) or flavor not in ("", DIR)
+
+
+def ask(loc: Path) -> Answer:
+    """The repo at LOC's own `roadmap --json`, asked once per command."""
+    return _ask(loc.resolve())
+
+
+@functools.cache
+def _ask(loc: Path) -> Answer:
+    none = lambda why: Answer({}, {}, why)
+    if os.environ.get(ASKED):
+        return none("another repo's launcher asked for this, and an asked launcher asks no other")
+    flavor, two = dotfolder(loc)
+    if two:
+        return none(two)
+    path, trunk = f"{flavor}/{flavor[1:]}.py", repo_trunk(loc)
+    launcher = show_at(trunk, path, loc)
+    if not launcher:
+        return none(f"{trunk} there has no {path}")
+    said = f"its `{path} roadmap --json`"
+    tmp = Path(tempfile.mkdtemp(prefix="jig-ask-"))
+    try:
+        write_text(tmp / f"{flavor[1:]}.py", launcher + "\n")
+        # Into files: a process the launcher left behind would hold a pipe open past the time limit.
+        with open(tmp / "out", "wb") as out, open(tmp / "err", "wb") as err:
+            code = subprocess.run([sys.executable, str(tmp / f"{flavor[1:]}.py"), "roadmap", "--json"], cwd=loc,
+                                  env={**(cwd_env(loc) or os.environ), ASKED: "1"}, stdin=subprocess.DEVNULL,
+                                  stdout=out, stderr=err, timeout=ASK_SECONDS).returncode
+        last = (read_text(tmp / "err", errors="replace").strip().splitlines() or ["nothing on stderr"])[-1]
+        try:
+            data = json.loads(read_text(tmp / "out", errors="replace"))
+        except ValueError:
+            return none(f"{said} printed no JSON (exit {code}: {last})")
+    except subprocess.TimeoutExpired:
+        return none(f"{said} gave no answer in {ASK_SECONDS} seconds")
+    except OSError as e:
+        return none(f"{said} didn't run: {e}")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    items = data.get("items") if isinstance(data, dict) and data.get("interop_version") == 1 else None
+    if not isinstance(items, dict):
+        return none(f"{said} has no `interop_version` 1 with `items`")
+    waits: dict[str, list[str]] = {}
+    for w in data["waits"] if isinstance(data.get("waits"), list) else []:
+        if isinstance(w, dict) and isinstance(w.get("from"), str) and isinstance(w.get("target"), str):
+            waits.setdefault(w["from"], []).append(w["target"])
+    return Answer({i: {"name": str(e.get("name") or i), "state": s if (s := e.get("state")) in ITEM_STATES else "unknown"}
+                   for i, e in items.items() if isinstance(e, dict)}, waits, "")
+
+
+def unanswered(name: str) -> str:
+    """Why the repo NAME, asked for its items, gave none; "" for one that did, or that isn't asked."""
+    loc = repo_path(name)
+    return ask(loc).why if loc is not None and is_asked(loc) else ""
+
+
+def unreached(name: str) -> str:
+    """Why the repo NAME can't be read: a name that finds several repos says so, never one of them."""
+    if len(repo_matches(name)) > 1:
+        return unknown_repo(name)
+    if why := unanswered(name):
+        return f"{name}: {why}"
+    return f"{name} isn't on this machine (`jig repos add {name} <path>`)"
 
 
 # ---------------------------------------------------------------- items/specs
@@ -4274,6 +4357,14 @@ def note_rows(root: Path) -> list[dict]:
         w = re.search(r"^Waits on:[ \t]*(.+)$", text, re.M | re.I)
         out.append({"path": f"{NOTES}/{f.name}", "title": title, "waits_on": w.group(1).strip() if w else "you"})
     return out
+
+
+def document_rows(root: Path) -> list[dict]:
+    """The reports here: each document's slug and its path."""
+    d = root / DOCUMENTS
+    at = lambda slug: next((p for p in document_paths(slug) if (root / p).is_file()), "")
+    slugs = sorted({f.stem if f.is_file() else f.name for f in d.iterdir()}) if d.is_dir() else []
+    return [{"slug": s, "path": p} for s in slugs if (p := at(s))]
 
 
 def document_paths(slug: str) -> tuple[str, str]:
@@ -6380,13 +6471,30 @@ def roadmap_raw(rev: str = "", staged: bool = False, cwd: Path | None = None) ->
 
 
 def repo_item_state(ref: str) -> str:
-    """The state of another repo's item, `<repo>:<item id>`, read on that repo's trunk: `not
-    reached` where the repo isn't on this machine, `not found` where its trunk has no such item."""
+    """The state of another repo's item, `<repo>:<item id>`, on that repo's trunk, read there or asked
+    of its launcher: `not reached` where the repo isn't on this machine or gave no answer,
+    `not found` where its trunk has no such item."""
     repo, item = REPO_ITEM.fullmatch(ref).groups()
     loc = family_loc(repo)
-    if loc is None:
+    if loc is None or is_asked(loc) and ask(loc).why:
         return "not reached"
+    if is_asked(loc):
+        return ask(loc).items.get(item, {}).get("state") or "not found"
     return read_once(repo_states, Snapshot(Board.trunk_name(loc), cwd=loc))(item) or "not found"
+
+
+def asked_heads(loc: Path, said: Answer) -> dict[str, tuple[str, dict]]:
+    """The items of the repo at LOC, which runs another flavor, as item_heads gives a jig repo's: each
+    its launcher SAID hasn't ended, and each file in its staging folder, committed or not. An
+    `after:` keeps only its waits on other repos' items."""
+    flavor = dotfolder(loc)[0]
+    out = {i: (f"{e['name']}.md", {"id": i, "after": ", ".join(said.waits.get(i, []))})
+           for i, e in said.items.items() if e["state"] not in ("done", "cancelled")}
+    folder = STAGING.replace(DIR, flavor, 1)
+    for f in sorted((loc / folder).glob("*.md")) if flavor else []:
+        if (head := item_header(read_text(f, errors="replace"))[0]).get("id"):
+            out[head["id"]] = (f"{folder}/{f.name}", {**head, "after": ", ".join(after_repos(head))})
+    return out
 
 
 def plan_phases(loc: Path) -> set[str]:
@@ -7261,8 +7369,9 @@ def spec_waits(board: "Board", text: str) -> list[str]:
     out = {r: "its own `after:`" for r in waits_left(snap, fam, phases, items)(head, item_heads(snap)).values()}
     for n in [n for n in after_repos(head) if n in out]:
         repo, state = n.partition(":")[0], repo_item_state(n)
-        out[n] += f": {repo} is not reached, as `jig repos` lists no checkout of it here" if state == "not reached" \
-            else f": {state} in {repo}"
+        loc = family_loc(repo)
+        out[n] += f": {state} in {repo}" if state != "not reached" else f": {repo} is not reached, as " + (
+            "`jig repos` lists no checkout of it here" if loc is None else ask(loc).why)
     for p in phases:
         for s in p["scopes"]:
             if head.get("id") in [h["entry"] for h in s["entries"]]:
@@ -7496,7 +7605,9 @@ class Family:
         # is; a repo's own otherwise. None when there is none, or it can't be reached.
         self.glossary: str | None = show_at(trunk, GLOSSARY, root) or None
         self.owners: dict[str, str] = {}
-        self.others: list[tuple[str, Snapshot]] = []   # the other reachable repos' trunks
+        self.others: list[tuple[str, Snapshot]] = []   # the other reachable jig repos' trunks
+        self.asked: list[tuple[str, Path]] = []        # those on another flavor, asked for their items
+        self.told: dict[str, str] = {}                 # each item one of them answered for, to its name
         self.unreachable: list[str] = []
         self.rec = FamilyRecord("")    # the family this roadmap is read in: every other repo is found there
         meta, para = meta_of(conf), planned_by(root, trunk)
@@ -7522,9 +7633,29 @@ class Family:
             loc = rec.repos[name]
             if loc.resolve() == root.resolve():
                 continue
-            self.others.append((name, Snapshot(Board.trunk_name(loc), cwd=loc)))
+            if is_asked(loc):
+                self.asked.append((name, loc))
+            else:
+                self.others.append((name, Snapshot(Board.trunk_name(loc), cwd=loc)))
         # No list of members is kept, so a repo missing here is known by the products it owns.
         self.unreachable += sorted({gone for p in self.owners if (gone := self.owner_gone(p))})
+
+    @functools.cached_property
+    def answers(self) -> list[Answer]:
+        """What each member on another flavor says of its items: asked side by side, and only once an
+        entry is in no repo read here, so a family with none held waits on no launcher."""
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
+            got = list(pool.map(ask, [loc for _, loc in self.asked]))
+        self.unreachable += [n for (n, _), a in zip(self.asked, got) if a.why]
+        return got
+
+    def asked_state(self, entry: str) -> str:
+        """ENTRY's state as the member on another flavor that has it says, "" where none has."""
+        said = next((a.items[entry] for a in self.answers if entry in a.items), None)
+        if said is None:
+            return ""
+        self.told[entry] = said["name"]
+        return said["state"]
 
     def phase_terms(self, glossary: str | None = None) -> dict:
         """The product names a phase's name may start with, for its type only: in a repo planning
@@ -7612,7 +7743,8 @@ def repo_states(snap: Snapshot) -> "Callable[[str], str]":
 
 def family_states(snap: Snapshot, fam: "Family | None") -> "Callable[[str], str]":
     """Each entry's state, read live: this repo's items at SNAP, another family repo's at its trunk
-    (FAM's snapshots), `not reached` where no repo of the family on this machine has the item."""
+    (FAM's snapshots) or as its launcher says, `not reached` where no repo of the family on this
+    machine has the item."""
     # A pararepo's split leaves the old id in the metarepo's roadmap, so its own reader follows it too.
     own = (repo_states if fam is not None and fam.kind == "para" else entry_states)(snap)
     # An id names no repo: each repo is asked whether it has the item.
@@ -7622,7 +7754,7 @@ def family_states(snap: Snapshot, fam: "Family | None") -> "Callable[[str], str]
     def state(entry: str) -> str:
         if fam is None or fam.kind == "own" or entry in here:
             return own(entry)
-        return next((x for read in others if (x := read(entry))), "not reached")
+        return next((x for read in others if (x := read(entry))), "") or fam.asked_state(entry) or "not reached"
     return state
 
 
@@ -7672,7 +7804,11 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
     state_of = family_states(snap, fam)
     own = item_index(snap)
     names = family_item_names(snap, fam)
-    hold = lambda e: {"entry": e, "name": names.get(e, e), "state": state_of(e), "path": own.get(e, "")}
+
+    def hold(e: str) -> dict:
+        state = state_of(e)     # first: asking for it is what tells a name read nowhere here
+        return {"entry": e, "name": names.get(e) or (fam.told.get(e) if fam is not None else "") or e,
+                "state": state, "path": own.get(e, "")}
     for p in phases + [lp]:
         p["scopes"] = [{"id": sid, "what": what,
                         "after": waits_of(p, sid),
@@ -8327,7 +8463,9 @@ def roadmap_filter(phases: list[dict], items: list[dict], filt: dict[str, set[st
 def cmd_roadmap(root: Path, args) -> int:
     board = Board.load(root, working_tree=True)
     trunk = board.trunk
-    ensure_roadmap(root, trunk)
+    # A query only reads: it commits no empty roadmap, and answers in JSON whatever is missing.
+    query = args.json or bool(args.id)
+    ensure_roadmap(root, trunk, write=not query)
     fam = family(root, trunk)
     if left := leftover_roadmap(main_root(), trunk):
         # On stderr, so `--json` stays parseable.
@@ -8354,16 +8492,19 @@ def cmd_roadmap(root: Path, args) -> int:
         die("show draws a chart; --json and --id ask for records: one or the other")
     filt = roadmap_filters(args)
     snap = Snapshot(trunk)
+    # The chart and the query go to stdout alone, so they can be piped; the problems still
+    # print, to stderr.
+    say = (lambda *a: print(*a, file=sys.stderr)) if args.show or query else print
     if fam.reads_meta and fam.meta_loc is None:
-        print(f"the roadmap is {fam.meta_name}'s, which can't be reached here (`jig repos`)")
-        return 0
+        say(f"the roadmap is {fam.meta_name}'s, which can't be reached here (`jig repos`)")
+        return print_query(args, snap, "", [], []) if query else 0
     full = roadmap_full(snap, fam)
     if full is None:
         # ensure_roadmap said above why trunk has none yet, and where it is written.
         if fam.kind == "meta":
-            print(f"{trunk} has no {ROADMAP}: each repo of this family plans from its own; `jig init` writes "
-                  "one here for the whole family")
-        return 0
+            say(f"{trunk} has no {ROADMAP}: each repo of this family plans from its own; `jig init` writes "
+                "one here for the whole family")
+        return print_query(args, snap, "", [], []) if query else 0
     phases, items = full
     text = fam.text if fam.reads_meta else snap.show(ROADMAP)
     me = fam.meta_name if fam.reads_meta else \
@@ -8377,9 +8518,6 @@ def cmd_roadmap(root: Path, args) -> int:
         found = repo_matches(name)
         return (found[0] if len(found) == 1 else name).casefold()
     shown, shown_items = roadmap_filter(phases, items, filt, fam.owners, me, mine, names, repo_ident)
-    # The chart and the query go to stdout alone, so they can be piped; the problems still
-    # print, to stderr.
-    say = (lambda *a: print(*a, file=sys.stderr)) if args.show or args.json or args.id else print
     if fam.reads_meta:
         say(f"{ROADMAP} is {fam.meta_name}'s, read from its trunk")
     raw = roadmap_raw(Board.trunk_name(fam.meta_loc), cwd=fam.meta_loc) if fam.reads_meta else roadmap_raw(trunk)
@@ -8388,7 +8526,8 @@ def cmd_roadmap(root: Path, args) -> int:
     for x in problems:
         say(x if x.startswith(ROADMAP) else f"{ROADMAP} {x}")
     for name in fam.unreachable:
-        say(f"{name} can't be reached here (`jig repos`): its products' scopes read unknown")
+        say(f"{unreached(name)}: its items read not reached" if unanswered(name) else
+            f"{name} can't be reached here (`jig repos`): its products' scopes read unknown")
     if fam.kind == "meta":
         for who, ref in unconfirmed(text, fam.owners):
             say(f"unconfirmed: {who} waits on {ref}, whose section doesn't say (needed by {who}): "
@@ -8402,8 +8541,8 @@ def cmd_roadmap(root: Path, args) -> int:
     if args.show == "show":
         print(render_show(shown, shown_items, args.width), end="")
         return 1 if problems else 0
-    if args.json or args.id:
-        print(json.dumps(roadmap_query(raw, shown, shown_items, args.id), indent=2, ensure_ascii=False))
+    if query:
+        print_query(args, snap, raw, shown, shown_items)
         return 1 if problems else 0
     after = lambda x: f"after {', '.join(ref_label(r, called) for r in x['waits'])}" if x.get("waits") else ""
     for p in shown:
@@ -8442,6 +8581,22 @@ def entry_names(phases: list[dict], items: list[dict]) -> dict[str, str]:
     return name_labels([h["entry"] for h in held], {h["entry"]: h.get("name", h["entry"]) for h in held})
 
 
+def print_query(args, snap: Snapshot, raw: str, phases: list[dict], items: list[dict]) -> int:
+    """`jig roadmap --json`: the records chosen, and for the whole of it what any flavor reads: the
+    envelope, this repo's own items, and what each waits on in other repos. `--id` asks for records alone."""
+    own = {}
+    if not args.id:
+        read, names, own = read_once(repo_states, snap), item_names(snap), dict(args.envelope())
+        own["items"] = {i: {"name": names.get(i, i), "state": read(i)} for i in sorted(own_items(snap))}
+        own["waits"] = [{"from": i, "target": ref, "target_state": repo_item_state(ref)}
+                        for i, (_, head) in sorted(item_heads(snap).items())
+                        if own["items"][i]["state"] not in ("done", "cancelled") for ref in after_repos(head)]
+        for name in dict.fromkeys(w["target"].partition(":")[0] for w in own["waits"] if w["target_state"] == "not reached"):
+            print(f"jig: {unreached(name)}", file=sys.stderr)
+    print(json.dumps({**own, **roadmap_query(raw, phases, items, args.id)}, indent=2, ensure_ascii=False))
+    return 0
+
+
 def roadmap_query(raw: str, phases: list[dict], items: list[dict], ids: list[str]) -> dict:
     """The records the filters chose (PHASES, ITEMS), each with its key and its derived state,
     as `jig roadmap --json` prints them: an agent asks jig for the records it needs rather than
@@ -8465,7 +8620,8 @@ def roadmap_query(raw: str, phases: list[dict], items: list[dict], ids: list[str
         if whole or scopes:
             out["phases"].append({"key": p["name"], "type": p["type"], "state": p["state"],
                                   "record": own.get(p["name"], {}), "scopes": scopes})
-    out["no_phase"] = [{"list": i["list"], "entry": i["entry"], "name": i["entries"][0]["name"], "state": i["state"],
+    out["no_phase"] = [{"list": i["list"], "entry": i["entry"], "name": i["entries"][0]["name"],
+                        "state": i["entries"][0]["state"],
                         **({"waits": i["waits"]} if i["waits"] else {}),
                         "record": {k: v for k, v in (("entry", i["entry"]), ("product", i["product"])) if v}}
                        for i in items if not want or i["list"] in want]
@@ -10879,12 +11035,6 @@ def cite_repo(cite: str) -> tuple[str, Path | None]:
     return name, (loc if loc is not None and (loc / ".git").exists() else None)
 
 
-def unreached(name: str) -> str:
-    """Why a cited repo can't be read: a name that finds several repos says so, never one of them."""
-    return unknown_repo(name) if len(repo_matches(name)) > 1 else \
-        f"{name} isn't on this machine (`jig repos add {name} <path>`)"
-
-
 @functools.cache
 def cite_tags(loc: Path) -> list[str]:
     """The cited repo's release tags, oldest first."""
@@ -11076,18 +11226,31 @@ def cmd_cites(root: Path, args) -> int:
 
 # What ties this repo to others (rules-roadmap.md, Links): a repo is tied to another by a cite, a wait,
 # a `head` or a `moved-from:` that names it, or by the same head, whichever of the two holds the name.
-# Every repo is read at its trunk, and in its folders for a staged file or spec no commit has yet.
+# Every repo is read at its trunk, and in its checkout for its `head` and for a staged file or spec no commit has yet.
 # Nothing here refuses anything.
 LINK_KINDS = {"cite": "Cited text to re-read", "wait": "Waits", "ring": "Rings of waits",
               "no item": "Waits on nothing", "half move": "Moves left half done",
               "two repos": "One item in two repos", "no repo": "Roadmap entries in no repo reached"}
 
 
+def other_cites(raw: str) -> str:
+    """Another flavor's cites file with the keys every flavor's rows have: one it adds is its own."""
+    try:
+        rows = json.loads(raw or "[]")
+    except ValueError:
+        return raw
+    keys = ("cite", "hash", "at", "guards", "hold")
+    return json.dumps([{k: v for k, v in r.items() if k in keys} if isinstance(r, dict) else r for r in rows]
+                      if isinstance(rows, list) else rows)
+
+
 class RepoLinks:
     """The repos `jig repos` lists on this machine, this one (`me`) first, and what each names in others.
-    Everything is read once: a repo's trunk is kept by its commit (read_once)."""
+    Everything is read once: a repo's trunk is kept by its commit (read_once). A repo on another flavor
+    is asked for its items once something ties it to this one, or whatever ties it for EVERYONE: only its
+    launcher knows its specs' waits, and each answer takes seconds."""
 
-    def __init__(self, root: Path, board: "Board"):
+    def __init__(self, root: Path, board: "Board", everyone: bool = False):
         here = main_root()
         self.me = my_entry(here) or board.data.get("name") or here.name
         self.locs = {self.me: here, **{n: loc for n, e in load_repos().items()
@@ -11095,8 +11258,11 @@ class RepoLinks:
 
         def read(n: str) -> tuple[Snapshot, dict, dict, str, dict]:
             """Repo N's trunk, its items there, those only in its folders, its cites file's text and its
-            config; nothing of a repo not on jig."""
+            config: of a repo on another flavor, the files any repo may read; nothing of a repo on none."""
             loc = self.locs[n]
+            if is_asked(loc):
+                cites = CITES.replace(DIR, dotfolder(loc)[0], 1)
+                return Snapshot("HEAD", cwd=loc), {}, asked_heads(loc, Answer({}, {}, "")), other_cites(show_at(repo_trunk(loc), cites, loc)), listed_config(n) or {}
             if not (loc / CONFIG).is_file():
                 return Snapshot("HEAD", cwd=loc), {}, {}, "", {}
             trunk = Board.trunk_name(loc)
@@ -11116,18 +11282,29 @@ class RepoLinks:
         self.heads = {n: {**self.loose[n], **trunk[n]} for n in self.locs}
         self.head = {n: links_of(c).head or "" for n, c in self.confs.items()}
         self.found: dict[str, str | None] = {}
-        self.names: dict[str, set[str]] = {}
-        for n, head in self.head.items():
-            self.names[n] = {CITE.match(r["cite"]).group(1) for r in cites_of(self.cites[n])} | ({head} if head else set())
-            for _, h in self.heads[n].values():
-                self.names[n] |= {REPO_ITEM.fullmatch(r).group(1) for r in after_repos(h)}
-                self.names[n] |= {h["moved-from"]} if h.get("moved-from") else set()
+        self.names = {n: self.named(n) for n in self.locs}
+        self.asked: dict[str, Answer] = {}
         self.tied = self.reach()
+        # What one says may tie another.
+        while more := [n for n in (self.locs if everyone else self.tied) if n not in self.asked and is_asked(self.locs[n])]:
+            with concurrent.futures.ThreadPoolExecutor(8) as pool:
+                self.asked.update(zip(more, pool.map(lambda n: ask(self.locs[n]), more)))
+            for n in more:
+                self.heads[n] = self.loose[n] = asked_heads(self.locs[n], self.asked[n])
+                self.names[n] = self.named(n)
+            self.tied = self.reach()
         self.plans: dict[str, tuple[list[dict], dict[str, list[str]]]] = {}
         self.at: dict[str, list[str]] = {}
         for n in self.tied:
             for i in self.heads[n]:
                 self.at.setdefault(i, []).append(n)
+
+    def named(self, n: str) -> set[str]:
+        """Each repo that repo N names: by a cite, its head, a wait or a move."""
+        head, out = self.head[n], {CITE.match(r["cite"]).group(1) for r in cites_of(self.cites[n])}
+        for _, h in self.heads[n].values():
+            out |= {REPO_ITEM.fullmatch(r).group(1) for r in after_repos(h)} | ({h["moved-from"]} if h.get("moved-from") else set())
+        return out | ({head} if head else set())
 
     def repo(self, name: str) -> str | None:
         """The repo a NAME or token in some repo's text is, None for one not on this machine."""
@@ -11151,21 +11328,27 @@ class RepoLinks:
 
     def state(self, n: str, iid: str) -> str:
         """An item's state in repo N, "" where N has nothing of it."""
+        if said := self.asked.get(n):
+            return said.items.get(iid, {}).get("state") or ("staged" if iid in self.loose[n] else "not reached" if said.why else "")
         return read_once(repo_states, self.snaps[n])(iid) or (
             "" if iid not in self.loose[n] else "specced" if is_spec(self.loose[n][iid][0]) else "staged")
+
+    def has(self, n: str, iid: str) -> bool:
+        """Whether repo N's trunk can say the item's state."""
+        return iid in (self.asked[n].items if n in self.asked else own_items(self.snaps[n]))
 
     def owner(self, n: str, iid: str) -> str:
         """The repo `jig open` in N reads an id with no repo beside it in: N, else the first of its
         family whose trunk can say its state, else one with it in its folders; "" for none of them."""
         if iid in self.heads[n]:
             return n
-        kin = [n, p := self.planner(n), *(self.repo(x) for x, _ in self.fam(p).others)]
-        return next((x for x in kin if iid in own_items(self.snaps[x])), "") \
+        kin = [n, p := self.planner(n), *(self.repo(x) for x, _ in self.fam(p).others + self.fam(p).asked)]
+        return next((x for x in kin if self.has(x, iid)), "") \
             or next((x for x in kin if iid in self.loose[x]), "")
 
     def called(self, n: str, iid: str) -> str:
         """An item as a line names it: its repo's name and its own."""
-        f = self.heads[n].get(iid, ("",))[0]
+        f = self.heads[n].get(iid, ("",))[0] or (f"{self.asked[n].items[iid]['name']}.md" if n in self.asked and self.has(n, iid) else "")
         return f"{n}'s `{Path(f).stem if f else item_names(self.snaps[n]).get(iid, iid)}`"
 
     @functools.cache
@@ -11229,11 +11412,12 @@ class RepoLinks:
         return out
 
 
-def links_report(root: Path, board: "Board", every: bool = False) -> dict:
+def links_report(root: Path, board: "Board", every: bool = False, everyone: bool = False) -> dict:
     """What `jig links` prints: `open`, each unsettled link as its kind, its repos and its line;
-    `scopes`, each scope other repos wait on; `not_reached`, each repo named and not on this machine.
-    This repo's own, or, for EVERY, that of each repo tied to it."""
-    ln = RepoLinks(root, board)
+    `scopes`, each scope other repos wait on; `not_reached`, each repo named and not on this machine; `not_asked`,
+    each on another flavor that nothing seen here ties to this one.
+    This repo's own, or, for EVERY, that of each repo tied to it. EVERYONE as in RepoLinks."""
+    ln = RepoLinks(root, board, everyone)
     out: list[dict] = []
     gone: set[str] = {x for n in (ln.tied if every else [ln.me]) for x in ln.names[n] if ln.repo(x) is None}
     ours = lambda *repos: every or ln.me in repos
@@ -11248,7 +11432,7 @@ def links_report(root: Path, board: "Board", every: bool = False) -> dict:
         bad, rows = cites_report(root, ln.cites[n], only)
         if bad and not rows:
             for line in bad:
-                add("cite", [n], f"{n}: {line}")
+                add("cite", [n], f"{n}: {line.replace(DIR, dotfolder(ln.locs[n])[0] or DIR, 1)}")
         for r in rows:
             if r.state in ("changed", "missing", "behind"):
                 add("cite", [n, ln.repo(CITE.match(r.row["cite"]).group(1))],
@@ -11283,6 +11467,7 @@ def links_report(root: Path, board: "Board", every: bool = False) -> dict:
                         and (frm := ln.last_head(to, item).get("moved-from")) and ln.repo(frm) == n:
                     add("half move", [n, to], f"{ln.called(to, item)} landed, moved from {n}, and {who}, "
                                               "which waited on it, hasn't started")
+    gone |= {n for n in ln.tied if n in ln.asked and ln.asked[n].why}
     across = lambda ring: sorted({n for n, _ in ring})
     crossing = {v for ring in rings(edges) if len(across(ring)) > 1 for v in ring}
     waiting = {v: edges[v] for v in sorted(crossing) if ln.state(*v) not in ("done", "cancelled")}
@@ -11298,8 +11483,8 @@ def links_report(root: Path, board: "Board", every: bool = False) -> dict:
     for n in ln.tied if every else [ln.me]:
         held = {e for es in ln.plan(n)[1].values() for e in es} if ln.planner(n) == n else set()
         lost = sorted(e for e in held if e not in ln.at)
-        if lost := [e for e in lost if not any(e in known_items(ln.snaps[x]) for x in [n, *ln.tied] if ln.confs[x])]:
-            away = set(ln.fam(n).unreachable)
+        if lost := [e for e in lost if not any(ln.has(x, e) or e in known_items(ln.snaps[x]) for x in [n, *ln.tied] if ln.confs[x])]:
+            away = {*ln.fam(n).unreachable, *(x for x in ln.tied if x in ln.asked and ln.asked[x].why)}
             gone |= away
             for e in lost if not away else []:
                 add("no repo", [n], f"{n}'s roadmap holds {e}, an item no repo reached has")
@@ -11319,13 +11504,15 @@ def links_report(root: Path, board: "Board", every: bool = False) -> dict:
                              f"wait{'s' if len(who) == 1 else ''} on it; it is {'taken' if state == 'taken' else 'not taken'}"})
     order = list(LINK_KINDS)
     return {"open": sorted(out, key=lambda r: order.index(r["kind"])), "scopes": said,
-            "not_reached": [{"repo": x, "text": unreached(x)} for x in sorted(gone)]}
+            "not_reached": [{"repo": x, "text": unreached(x)} for x in sorted(gone)],
+            "not_asked": sorted(n for n, loc in ln.locs.items() if n not in ln.asked and is_asked(loc))}
 
 
 def links_line(links: dict) -> str:
     """The line `jig rig` and `jig status` open with; "" with nothing open."""
-    n = len(links["open"])
-    return f"Links: {n} open between this repo and others (`jig links`)" if n else ""
+    n, unasked = len(links["open"]), len(links["not_asked"])
+    more = f"; {unasked} on another flavor not asked" if unasked else ""
+    return f"Links: {n} open between this repo and others{more} (`jig links`)" if n else ""
 
 
 def links_text(links: dict) -> str:
@@ -11337,7 +11524,7 @@ def links_text(links: dict) -> str:
 
 
 def cmd_links(root: Path, args) -> int:
-    links = links_report(root, Board.load(root), args.all)
+    links = links_report(root, Board.load(root), args.all, everyone=True)
     if args.json:
         print(json.dumps(links, indent=2, sort_keys=True))
         return 0
@@ -11704,9 +11891,14 @@ def item_show(root: Path, ids: list[str]) -> int:
         # An id names no repo: the repo is the one whose trunk knows the item.
         where = "this repo" if i in here else next(
             (label for label, sn in (fam.others if fam is not None else []) if i in known_items(sn)), "")
-        f = item_index(snap).get(i, "")
+        f, said = item_index(snap).get(i, ""), state(i)
+        if fam is not None and i in fam.told:
+            names[i] = fam.told[i]
+            where = next(n for (n, _), a in zip(fam.asked, fam.answers) if i in a.items)
         print(f"{names[i]} ({i})" if i in names else i, end="")
-        print(f": {where or 'found in no repo reachable here'}" + (f", {f}" if f else "") + f", {state(i)}")
+        print(f": {where or 'found in no repo reachable here'}" + (f", {f}" if f else "") + f", {said}")
+        for n in fam.unreachable if fam is not None and said == "not reached" else []:
+            print(f"  not read: {unreached(n)}")
         for h in holding.get(i, []):
             print(f"  held by {h}")
         if not holding.get(i):
@@ -12036,12 +12228,17 @@ def sender_half(head: dict, receiver: Path) -> tuple[str, str]:
     if loc is None:
         return "", (f"moved-from: {sender} is not reached, as `jig repos` lists no checkout of it here, "
                     "so whether it holds a spec waiting on this one wasn't checked")
-    heads = [h for _, h in item_heads(Snapshot(Board.trunk_name(loc), cwd=loc)).values()]
-    heads += [item_header(read_text(f, errors="replace"))[0]
-              for d in (STAGING, SPECS) for f in sorted((loc / d).glob("*.md"))]
+    if is_asked(loc):
+        heads = [h for _, h in asked_heads(loc, ask(loc)).values()]
+    else:
+        heads = [h for _, h in item_heads(Snapshot(Board.trunk_name(loc), cwd=loc)).values()]
+        heads += [item_header(read_text(f, errors="replace"))[0]
+                  for d in (STAGING, SPECS) for f in sorted((loc / d).glob("*.md"))]
     for repo, item in (REPO_ITEM.fullmatch(n).groups() for h in heads for n in after_repos(h)):
         if item == iid and (at := repo_path(repo)) and at.resolve() == receiver.resolve():
             return "", ""
+    if is_asked(loc) and (why := ask(loc).why):
+        return "", f"moved-from: {sender} is not reached, so whether it holds a spec waiting on this one wasn't checked: {why}"
     return (f"moved-from: {sender} holds no spec waiting on this one: its spec for deleting what moved "
             f"needs `after: {repo_ref(head['target'], loc)}:{iid}`"), ""
 
@@ -12694,7 +12891,7 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
         # A path into its folder keeps the path inside it: repo-3f9a2c1b/docs/x.md.
         for at in sorted({Path(e["path"]).as_posix(), checkout_of(e).as_posix()}):
             out.append(("path", into, re.compile(re.escape(at) + rf"(?P<rest>/{rest})?(?![\w-])")))
-        said = {c.get("name") for c in (trunk_configs(checkout_of(e)) if checkout_of(e).is_dir() else [])}
+        said = {c.get("name") for c in (every_config(checkout_of(e)) if checkout_of(e).is_dir() else [])}
         for lb in sorted(entry_labels(n, e) | {x for x in said if isinstance(x, str) and x}, key=len, reverse=True):
             if not name_in(lb, allowed) and re.search(r"\w", lb):
                 out.append(("repo", tok, re.compile(whole(lb), re.I)))
@@ -13428,7 +13625,7 @@ def data_config_problems(conf: dict) -> list[str]:
         theirs = theirs.get("data")
         want = theirs.get("schema") if isinstance(theirs, dict) else None
         if want != schema:
-            out.append(f"{CONFIG}: `data.schema` is {json.dumps(schema)}, and {head}'s on its trunk is "
+            out.append(f"{CONFIG}: `data.schema` is {json.dumps(schema)}, and {head}'s is "
                        f"{json.dumps(want) if want else 'unset'}: a family shares one schema name, its head's (D1)")
     return out
 
@@ -16433,20 +16630,29 @@ def cmd_next(root: Path, args) -> int:
     else:
         here = board.job_for_branch(git("branch", "--show-current"))[0]
         names = [here] if here else list(board.jobs)
-    if not names:
-        print("no open jobs: the next job starts at `jig open`")
-    if not args.name and not here:
-        for f, note in in_flight_specs(Snapshot(board.trunk), board):
+    flight = in_flight_specs(Snapshot(board.trunk), board) if not args.name and not here else []
+    due = trunk_step(board) if not args.name and not here else None
+    if not args.json:
+        if not names:
+            print("no open jobs: the next job starts at `jig open`")
+        for f, note in flight:
             print(in_flight_line(f, note))
-        if due := trunk_step(board):
+        if due:
             print(next_line(board.trunk, due[0], "checker", "new session", due[1]))
-    if not names:
-        return 0
+        if not names:
+            return 0
+    # Trunk's own check is a step with no job: it goes under the trunk's name, as its line does.
+    steps = [{"job": board.trunk, "step": due[0], "who": "checker", "session": "new session", "why": due[1], "tests": []}] if due else []
     here = git("branch", "--show-current")
     for name in names:
-        print(next_line(name, *next_step(root, board, name)))
-        for line in owed_lines(job_owed(root, board, name, here)):
-            print(f"  {line}")
+        step = next_step(root, board, name)
+        tests = owed_lines(job_owed(root, board, name, here))
+        steps.append({"job": name, **dict(zip(("step", "who", "session", "why"), step)), "tests": tests})
+        if not args.json:
+            print("\n  ".join([next_line(name, *step), *tests]))
+    if args.json:
+        print(json.dumps({**args.envelope(), "next": steps, "in_flight": [{"spec": f, "note": n} for f, n in flight]}, indent=2))
+        return 0
     if line := tests_unrun(root, board.data):
         print(line)
     return 0
@@ -18307,9 +18513,11 @@ def rig_text(state: dict) -> str:
     out = [line for line in (links_line(state["links"]), state.get("family_line"),
                              tuneup_line(state["tuneup_advisory"])) if line]
     out.append(f"{n} thing{'s' if n != 1 else ''} waiting on your answers; {m} can start now.")
-    if state.get("unreachable") and not state.get("headless"):
-        out.append(f"Not read: {', '.join(state['unreachable'])} can't be reached here (`jig repos`): "
+    away = [] if state.get("headless") else state.get("unreachable", [])
+    if gone := [n for n in away if not unanswered(n)]:
+        out.append(f"Not read: {', '.join(gone)} can't be reached here (`jig repos`): "
                    "the roadmap steps its trunk holds or takes aren't shown.")
+    out += [f"Not read: {unreached(n)}: its items read not reached." for n in away if n not in gone]
     out.append("\nCan start now:")
     for g, group in enumerate(state["groups"], 1):
         paths = group["paths"]
@@ -18418,7 +18626,7 @@ def cmd_rig(root: Path, args) -> int:
     none (ensure_roadmap); its one file is the store, and it writes staging only to drop what
     `--close` closes."""
     board = Board.load(root)
-    ensure_roadmap(root, board.trunk)
+    ensure_roadmap(root, board.trunk, write=not args.json)
     if args.close:
         return rig_close(root, board)
     if args.fresh:
@@ -18458,6 +18666,8 @@ def cmd_rig(root: Path, args) -> int:
     # What ties this repo to others (rules-roadmap.md, Links): reported, never refused here.
     state["links"] = links_report(root, board)
     state["tuneup_advisory"] = tuneup_advisory(root, board)
+    if args.json:
+        state.update(args.envelope(state))
     # A token is read here with its repo beside it: this machine's reader only, never written. The
     # JSON keeps its values as they are, and names the tokens apart.
     names = token_names()
@@ -18468,6 +18678,18 @@ def cmd_rig(root: Path, args) -> int:
     if not args.json and (text := links_text(state["links"])):
         print("\n" + with_names(text))
     return 0
+
+
+# ---------------------------------------------------------------- rig/envelope
+# The fields each `--json` that another flavor reads carries beside its own (docs/interoperability.md).
+
+def envelope(root: Path, board: "Board", state: dict | None = None) -> dict:
+    """The `interop-v1` envelope, its waves and notes as STATE, `jig rig`'s picture, has them."""
+    state = rig_state(root, board) if state is None else state
+    return {"interop_version": 1, "flavor": "jig", "repo": board.data.get("name") or root.name,
+            "open_jobs": [{"job": n, "state": j.get("state", ""), "spec": j.get("spec", "")}
+                          for n, j in board.jobs.items()],
+            "waves": state["waves"], "notes": state["notes"], "documents": document_rows(root)}
 
 
 # ---------------------------------------------------------------- grants/grants
@@ -19084,8 +19306,9 @@ def cmd_merge(root: Path, args) -> int:
     if not draft and (since := changed_since(gated, branch, board)) and exists_at(branch, CHECK):
         quick = quick_result(tree_of(branch))
         if not (quick and quick[0]):
+            how = "failed" if quick else "hasn't run"
             die(f"{branch} adds {', '.join(since[:5])} to the commit {notes[-1]} names, and the quick check "
-                f"{'failed' if quick else "hasn't run"} on its tip's files: "
+                f"{how} on its tip's files: "
                 f"`(cd {shell_word(board.worktree(name))} && {QUICK})`, then merge again")
         if quick[1]:
             print(f"the quick check skipped {quick[1]}")
@@ -22597,9 +22820,24 @@ def project_review(root: Path, files: list[str], rec: dict) -> list[tuple[str, s
 
 # ---------------------------------------------------------------- commands/main
 
+def interop(root: Path, cmd: str, state: dict | None) -> dict:
+    """What CMD's `--json` carries for any flavor beside its own fields: the envelope, and on the
+    roadmap each row of the cites file with its state."""
+    out = envelope(root, Board.load(root), state)
+    if cmd == "roadmap":
+        out["cites"] = [{"cite": r.row["cite"], "state": "ok" if r.state == "unchanged" else r.state}
+                        for r in cites_report(root)[1]]
+    return out
+
+
 def cmd_status(root: Path, args) -> int:
     board = Board.load(root)
     trunk = board.trunk
+    if args.json:
+        jobs = {n: {**j, "branch": board.branch(n), "worktree": board.worktree(n), "opened": opened(board, n)}
+                for n, j in board.jobs.items()}
+        print(json.dumps({**args.envelope(), "trunk": trunk, "jobs": jobs}, indent=2))
+        return 0
     if line := links_line(links_report(root, board)):
         print(line)
     # On a job's branch, that job's manifest next: what a subnode checks in with.
@@ -22740,6 +22978,8 @@ def cmd_repos(root: Path, args) -> int:
             print(f"  {'':<24} flavor: {conf['flavor']}")
         for w in wrong:
             print(f"  {'':<24} refused: {w}")
+        if not conf and not wrong and checkout_of(e).is_dir():
+            print(f"  {'':<24} in no family: no jig here, run its init")
         if repo_names(e):
             print(f"  {'':<24} aliases: {', '.join(sorted(repo_names(e)))}")
         if tok := repo_token(name):
@@ -22797,7 +23037,8 @@ def main(argv: list[str] | None = None) -> int:
     ih = sub.add_parser("install-hooks", help="(re)write the git hooks")
     ih.add_argument("--replace", action="store_true",
                     help="remove a predecessor's hooks instead of chaining them as .local")
-    sub.add_parser("status", help="jobs, states, how far behind trunk")
+    st = sub.add_parser("status", help="jobs, states, how far behind trunk")
+    st.add_argument("--json", action="store_true", help="the open jobs as JSON")
 
     o = sub.add_parser("open", help="hubnode: open a job")
     o.add_argument("name", nargs="+", help="the job's name; with --dry-run, one or more specs")
@@ -22901,6 +23142,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("flows", help="each workflow's steps, who does each, and its session links")
     nx = sub.add_parser("next", help="a job's next step, who does it, and in which session")
     nx.add_argument("name", nargs="?")
+    nx.add_argument("--json", action="store_true", help="each job's next step as JSON")
     h = sub.add_parser("handoff", help="write the handoff note for HEAD")
     h.add_argument("--spec", help="path to the spec this delivers")
     h.add_argument("--partial", action="store_true",
@@ -23046,6 +23288,8 @@ def main(argv: list[str] | None = None) -> int:
     root = repo_root()
     # Every command that reads the docs tree reads it in the repo's own layout.
     load_genres(root)
+    # Built where the systems meet: the waves are the rig's and the cites come after the roadmap.
+    args.envelope = lambda state=None: interop(root, args.cmd, state)
     fn = {
         "init": cmd_init, "install-hooks": cmd_install_hooks, "status": cmd_status,
         "open": cmd_open, "checkout": cmd_checkout, "reserve": cmd_reserve, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "checked": cmd_checked, "check": cmd_check, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,

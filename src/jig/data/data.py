@@ -107,7 +107,7 @@ def data_config_problems(conf: dict) -> list[str]:
         theirs = theirs.get("data")
         want = theirs.get("schema") if isinstance(theirs, dict) else None
         if want != schema:
-            out.append(f"{CONFIG}: `data.schema` is {json.dumps(schema)}, and {head}'s on its trunk is "
+            out.append(f"{CONFIG}: `data.schema` is {json.dumps(schema)}, and {head}'s is "
                        f"{json.dumps(want) if want else 'unset'}: a family shares one schema name, its head's (D1)")
     return out
 

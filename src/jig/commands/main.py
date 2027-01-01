@@ -33,7 +33,7 @@ from jig.roadmap.show import ROADMAP_FILTERS, SHOW_WIDTH, cmd_roadmap
 from jig.decisions.ledgers import cmd_ideas
 from jig.decisions.reading import cmd_reading_list
 from jig.decisions.records import cmd_decision
-from jig.cites.cites import cmd_cites
+from jig.cites.cites import cites_report, cmd_cites
 from jig.cites.links import cmd_links, links_line, links_report
 from jig.messages.inbox import NEEDS, cmd_inbox, cmd_inbox_check, cmd_send, cmd_watch
 from jig.staging.items import cmd_item
@@ -54,6 +54,7 @@ from jig.reviews.gate import cmd_gate
 from jig.export.export import cmd_export, gate_exports
 from jig.rig.wave import cmd_wave
 from jig.rig.rig import cmd_rig
+from jig.rig.envelope import envelope
 from jig.grants.grants import cmd_grant
 from jig.jobs.numbers import cmd_reserve, next_number
 from jig.jobs.merge import cmd_merge
@@ -66,9 +67,24 @@ from jig.survey.survey import cmd_survey
 from jig.update.update import cmd_init, cmd_update
 
 
+def interop(root: Path, cmd: str, state: dict | None) -> dict:
+    """What CMD's `--json` carries for any flavor beside its own fields: the envelope, and on the
+    roadmap each row of the cites file with its state."""
+    out = envelope(root, Board.load(root), state)
+    if cmd == "roadmap":
+        out["cites"] = [{"cite": r.row["cite"], "state": "ok" if r.state == "unchanged" else r.state}
+                        for r in cites_report(root)[1]]
+    return out
+
+
 def cmd_status(root: Path, args) -> int:
     board = Board.load(root)
     trunk = board.trunk
+    if args.json:
+        jobs = {n: {**j, "branch": board.branch(n), "worktree": board.worktree(n), "opened": opened(board, n)}
+                for n, j in board.jobs.items()}
+        print(json.dumps({**args.envelope(), "trunk": trunk, "jobs": jobs}, indent=2))
+        return 0
     if line := links_line(links_report(root, board)):
         print(line)
     # On a job's branch, that job's manifest next: what a subnode checks in with.
@@ -209,6 +225,8 @@ def cmd_repos(root: Path, args) -> int:
             print(f"  {'':<24} flavor: {conf['flavor']}")
         for w in wrong:
             print(f"  {'':<24} refused: {w}")
+        if not conf and not wrong and checkout_of(e).is_dir():
+            print(f"  {'':<24} in no family: no jig here, run its init")
         if repo_names(e):
             print(f"  {'':<24} aliases: {', '.join(sorted(repo_names(e)))}")
         if tok := repo_token(name):
@@ -266,7 +284,8 @@ def main(argv: list[str] | None = None) -> int:
     ih = sub.add_parser("install-hooks", help="(re)write the git hooks")
     ih.add_argument("--replace", action="store_true",
                     help="remove a predecessor's hooks instead of chaining them as .local")
-    sub.add_parser("status", help="jobs, states, how far behind trunk")
+    st = sub.add_parser("status", help="jobs, states, how far behind trunk")
+    st.add_argument("--json", action="store_true", help="the open jobs as JSON")
 
     o = sub.add_parser("open", help="hubnode: open a job")
     o.add_argument("name", nargs="+", help="the job's name; with --dry-run, one or more specs")
@@ -370,6 +389,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("flows", help="each workflow's steps, who does each, and its session links")
     nx = sub.add_parser("next", help="a job's next step, who does it, and in which session")
     nx.add_argument("name", nargs="?")
+    nx.add_argument("--json", action="store_true", help="each job's next step as JSON")
     h = sub.add_parser("handoff", help="write the handoff note for HEAD")
     h.add_argument("--spec", help="path to the spec this delivers")
     h.add_argument("--partial", action="store_true",
@@ -515,6 +535,8 @@ def main(argv: list[str] | None = None) -> int:
     root = repo_root()
     # Every command that reads the docs tree reads it in the repo's own layout.
     load_genres(root)
+    # Built where the systems meet: the waves are the rig's and the cites come after the roadmap.
+    args.envelope = lambda state=None: interop(root, args.cmd, state)
     fn = {
         "init": cmd_init, "install-hooks": cmd_install_hooks, "status": cmd_status,
         "open": cmd_open, "checkout": cmd_checkout, "reserve": cmd_reserve, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "checked": cmd_checked, "check": cmd_check, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,

@@ -129,7 +129,7 @@ class Board:
         """The trunk the config of the repo checked out at ROOT names, whichever flavor's it is; the
         first in FLAVORS where the checkout holds two."""
         found = (root / f".{f}" / "process" / "config.json" for f in FLAVORS)
-        return next((config_of(read_text(p, errors="replace")).get("trunk", "main") for p in found if p.is_file()), "main")
+        return next((trunk_of(config_of(read_text(p, errors="replace"))) for p in found if p.is_file()), "main")
 
     def save(self) -> None:
         """Only the jobs: nothing the hubnode does day to day changes the config."""
@@ -137,7 +137,7 @@ class Board:
 
     @property
     def trunk(self) -> str:
-        return self.data.get("trunk", "main")
+        return trunk_of(self.data)
 
     def open_jobs(self) -> dict:
         return self.jobs        # a merge deletes the entry, so every one is open
@@ -191,6 +191,12 @@ def config_of(raw: str) -> dict:
     return conf if isinstance(conf, dict) else {}
 
 
+def trunk_of(conf: dict) -> str:
+    """The trunk a config names: `main` where it names none, or one that isn't text (missing_keys says so)."""
+    t = conf.get("trunk")
+    return t if isinstance(t, str) and t else "main"
+
+
 FLAVORS = ("jig", "cjig", "fjig")
 
 
@@ -227,8 +233,7 @@ def missing_keys(conf: dict, flavor: str = "jig") -> dict[str, str]:
     need = {"name": "the repo's name", "flavor": f"`{flavor}`", "version": "the version of its layout",
             "trunk": "the trunk branch's name"}
     wrong = {k: "is missing" for k in need if conf.get(k) in (None, "")}
-    if "name" not in wrong and not isinstance(conf["name"], str):
-        wrong["name"] = "isn't text"
+    wrong.update({k: "isn't text" for k in ("name", "trunk") if k not in wrong and not isinstance(conf[k], str)})
     if "flavor" not in wrong and conf["flavor"] != flavor:
         wrong["flavor"] = "isn't this folder's"
     return {k: f"`{k}` {wrong[k]}: set it to {v}, by hand, in a commit on its trunk"

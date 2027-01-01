@@ -6,7 +6,7 @@ comes next, and in what order. A whole [family](family.md) can share one.
 ## What a roadmap holds
 
 A stand-alone repo keeps a roadmap, with its empty structure if nothing else.
-`jig init` writes it. Where trunk has none, `jig roadmap`, `jig rig` and several other commands commit it, when run in the trunk checkout with nothing staged. A family has one roadmap, its metarepo's, or none there and one in each
+`jig init` writes it. Where trunk has none, `jig roadmap`, `jig rig` and several other commands commit it, when run in the trunk checkout with nothing staged; with `--json` they only read. A family has one roadmap, its metarepo's, or none there and one in each
 pararepo ([below](#editing-the-roadmap)).
 
 The roadmap lists phases in order, and each phase lists its
@@ -55,8 +55,9 @@ Work lives in the repo that builds it. A pararepo's staged files and specs stay 
 and the metarepo's roadmap holds their ids. The pararepo asks for a
 hold in that same way, naming the item by its id (`jig item id`). `jig roadmap`, in the metarepo or
 any pararepo, reads each item's state on its own repo's trunk as it runs, so work that lands in one
-repo shows done in all of them. An item whose repo isn't on this
-machine reads `not reached`, and whatever waits on it keeps waiting.
+repo shows done in all of them. A repo on another flavor of jig isn't read: `ask` runs its
+[launcher](interoperability.md#launcher) and takes the state it prints. An item whose repo isn't on this
+machine, or gives no answer, reads `not reached`, and whatever waits on it keeps waiting.
 
 A family has one roadmap when its metarepo has one. Where the metarepo has none, each pararepo keeps
 its own, as a stand-alone repo does. To bring them together, each pararepo stages its

@@ -26,7 +26,7 @@ from jig.board.board import Board, config_here, config_of, trunk_show
 from jig.registry.names import TOOL_NAME, name_in, repo_token, token_key, token_key_file
 from jig.registry.registry import checkout_of, load_repos, repo_names, repos_file
 from jig.family.family import (
-    export_targets, family_heads, family_names_here, head_key, links_of, listed_config, trunk_configs)
+    every_config, export_targets, family_heads, family_names_here, head_key, links_of, listed_config)
 from jig.family.names import entry_labels, entry_of, https_form, my_entry
 
 # What is pushed can't be taken back. Before a push, jig searches the commits the remote doesn't
@@ -119,7 +119,7 @@ def privacy_terms(me: Path | None = None, conf: dict | None = None) -> dict:
         # A path into its folder keeps the path inside it: repo-3f9a2c1b/docs/x.md.
         for at in sorted({Path(e["path"]).as_posix(), checkout_of(e).as_posix()}):
             out.append(("path", into, re.compile(re.escape(at) + rf"(?P<rest>/{rest})?(?![\w-])")))
-        said = {c.get("name") for c in (trunk_configs(checkout_of(e)) if checkout_of(e).is_dir() else [])}
+        said = {c.get("name") for c in (every_config(checkout_of(e)) if checkout_of(e).is_dir() else [])}
         for lb in sorted(entry_labels(n, e) | {x for x in said if isinstance(x, str) and x}, key=len, reverse=True):
             if not name_in(lb, allowed) and re.search(r"\w", lb):
                 out.append(("repo", tok, re.compile(whole(lb), re.I)))

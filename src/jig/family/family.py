@@ -9,13 +9,12 @@ from pathlib import Path
 from typing import NamedTuple
 
 from jig.base.paths import CONFIG, ROADMAP, RULES_DIR
-from jig.base.files import read_text
-from jig.base.git import git, main_root, texts_at
+from jig.base.git import blobs_named, cwd_env, git, main_root
 from jig.board.board import (
     Board, FLAVORS, MOVED_EXPORT_KEYS, REMOVED_FAMILY_KEYS, VISIBILITIES, config_at, config_of, docs_only, dotfolder, trunk_show,
     visibility_step)
 from jig.registry.names import name_in
-from jig.registry.registry import load_repos, repo_path
+from jig.registry.registry import declared, load_repos, repo_path
 from jig.family.names import entry_of, my_entry
 
 
@@ -41,47 +40,31 @@ def repo_trunk(loc: Path) -> str:
          or git("symbolic-ref", "--short", "-q", "HEAD", cwd=str(loc)) or "main")
     up = f"refs/remotes/origin/{t}"
     if has(up) and (not has(f"refs/heads/{t}") or subprocess.run(
-            ["git", "merge-base", "--is-ancestor", f"refs/heads/{t}", up], cwd=loc, capture_output=True).returncode == 0):
+            ["git", "merge-base", "--is-ancestor", f"refs/heads/{t}", up], cwd=loc, env=cwd_env(loc), capture_output=True).returncode == 0):
         return up
     return t
 
 
 @functools.cache
-def trunk_configs(loc: Path) -> list[dict]:
-    """Every config the trunk of the repo checked out at LOC may hold. A checkout can be on a branch
-    with another flavor's config, which names another trunk, so what it has out only adds a place to
-    look: jig's own config is always read where the checkout's `.jig` says, else on `main`. A config
-    missed here is a family name the privacy search lets through."""
-    paths = {f: f".{f}/process/config.json" for f in FLAVORS}
-    here = {f: config_of(read_text(loc / p, errors="replace")).get("trunk", "main")
-            for f, p in paths.items() if (loc / p).is_file()}
-    found: list[tuple[str, str]] = []
-    def read(rev: str, flavors: list) -> None:
-        texts = texts_at(rev, [paths[f] for f in flavors], loc)
-        found.extend((f, t) for f in flavors if (t := texts[paths[f]]) and (f, t) not in found)
-    for rev in dict.fromkeys(here.values()):
-        read(rev, [f for f in FLAVORS if here.get(f, rev) == rev])
-    if "jig" not in here:
-        # A flavor found on the trunk it names may have an old copy on main.
-        read("main", [f for f in FLAVORS if f == "jig" or f not in {g for g, _ in found}])
-    if not found:
-        read(repo_trunk(loc), list(FLAVORS))
-    return [config_of(t) for _, t in found]
-
-
-def trunk_config(loc: Path) -> dict:
-    """What the repo checked out at LOC says of itself on its trunk, whichever flavor it runs; {} for
-    one with no config there, or with more than one, which is then in no family. Beside a `.jig` in the
-    checkout, another flavor's config never speaks for the repo, even where jig's own can't be read."""
-    found = trunk_configs(loc)
-    return found[0] if len(found) == 1 and (not (loc / CONFIG).is_file() or trunk_show(loc, CONFIG)) else {}
+def every_config(loc: Path) -> list[dict]:
+    """The config in the checkout at LOC and each on any branch there, the origin's copies too: the
+    privacy search refuses a name an older one gives."""
+    refs = git("for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin", cwd=str(loc)).splitlines()
+    texts = blobs_named([f"{r}:.{f}/process/config.json" for r in refs for f in FLAVORS], loc).values()
+    return [declared(loc)[0], *map(config_of, set(texts))]
 
 
 @functools.cache
 def listed_config(name: str) -> dict | None:
-    """The trunk config of the repo a family key names, None when it isn't on this machine."""
+    """The config in the one flavor's folder of the repo a family key names: {} where its checkout holds
+    none, or two, and that repo is in no family; None when it isn't on this machine."""
     loc = family_loc(name)
-    return None if loc is None else trunk_config(loc)
+    return None if loc is None else declared(loc)[0]
+
+
+def config_said(loc: Path, here: Path) -> dict:
+    """What the repo checked out at LOC says of itself: this one, at HERE, on its trunk; another in its folder."""
+    return config_of(trunk_show(loc, CONFIG) or "") if loc.resolve() == here.resolve() else declared(loc)[0]
 
 
 def kind_of(conf: dict) -> str:
@@ -229,9 +212,10 @@ def head_key(conf: dict, own: str) -> str:
 
 @functools.cache
 def family_heads() -> dict[str, str]:
-    """{`jig repos` name: its family's head_key}, by each listed repo's trunk config: the one place
-    that says which repos are a family."""
-    return {n: head_key(listed_config(n) or {}, n) for n in load_repos()}
+    """{`jig repos` name: its family's head_key}, by each listed repo's config, this one's
+    from its trunk: the one place that says which repos are a family."""
+    here = main_root()
+    return {n: head_key(config_said(loc, here) if (loc := family_loc(n)) else {}, n) for n in load_repos()}
 
 
 def family_record(loc: Path | None = None, conf: dict | None = None) -> FamilyRecord:
@@ -239,7 +223,7 @@ def family_record(loc: Path | None = None, conf: dict | None = None) -> FamilyRe
     machine whose config names it. Every question about other repos filters it. CONF, where given,
     is this repo's config in place of its trunk's: a commit's, or one not yet committed."""
     loc = loc or main_root()
-    conf = trunk_config(loc) if conf is None else conf
+    conf = config_said(loc, main_root()) if conf is None else conf
     me = my_entry(loc) or conf.get("name") or loc.name
     links, key = links_of(conf), head_key(conf, me)
     others = [n for n, k in family_heads().items() if k == key and n not in (key, me)]
@@ -271,9 +255,9 @@ def load_meta(trunk: str, cwd: "str | Path | None" = None) -> dict | None:
 
 
 def family_names_here() -> set[str]:
-    """The name of every family a listed repo's trunk names, each config's where it holds two: a
-    name this leaves out is one the privacy search lets through."""
-    return {f for n in load_repos() if (loc := family_loc(n)) for c in trunk_configs(loc) if (f := links_of(c).family)}
+    """The name of every family a listed repo names on any branch: a name this leaves out is one the
+    privacy search lets through."""
+    return {f for n in load_repos() if (loc := family_loc(n)) for c in every_config(loc) if (f := links_of(c).family)}
 
 
 def same_family(a: str | None, b: str | None) -> bool:

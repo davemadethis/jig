@@ -458,20 +458,29 @@ def cmd_next(root: Path, args) -> int:
     else:
         here = board.job_for_branch(git("branch", "--show-current"))[0]
         names = [here] if here else list(board.jobs)
-    if not names:
-        print("no open jobs: the next job starts at `jig open`")
-    if not args.name and not here:
-        for f, note in in_flight_specs(Snapshot(board.trunk), board):
+    flight = in_flight_specs(Snapshot(board.trunk), board) if not args.name and not here else []
+    due = trunk_step(board) if not args.name and not here else None
+    if not args.json:
+        if not names:
+            print("no open jobs: the next job starts at `jig open`")
+        for f, note in flight:
             print(in_flight_line(f, note))
-        if due := trunk_step(board):
+        if due:
             print(next_line(board.trunk, due[0], "checker", "new session", due[1]))
-    if not names:
-        return 0
+        if not names:
+            return 0
+    # Trunk's own check is a step with no job: it goes under the trunk's name, as its line does.
+    steps = [{"job": board.trunk, "step": due[0], "who": "checker", "session": "new session", "why": due[1], "tests": []}] if due else []
     here = git("branch", "--show-current")
     for name in names:
-        print(next_line(name, *next_step(root, board, name)))
-        for line in owed_lines(job_owed(root, board, name, here)):
-            print(f"  {line}")
+        step = next_step(root, board, name)
+        tests = owed_lines(job_owed(root, board, name, here))
+        steps.append({"job": name, **dict(zip(("step", "who", "session", "why"), step)), "tests": tests})
+        if not args.json:
+            print("\n  ".join([next_line(name, *step), *tests]))
+    if args.json:
+        print(json.dumps({**args.envelope(), "next": steps, "in_flight": [{"spec": f, "note": n} for f, n in flight]}, indent=2))
+        return 0
     if line := tests_unrun(root, board.data):
         print(line)
     return 0

@@ -1,7 +1,9 @@
 """Each item's state, from the specs and handoff notes on trunk."""
 from __future__ import annotations
 
+import concurrent.futures
 import copy
+import functools
 import json
 import posixpath
 import re
@@ -13,7 +15,8 @@ from jig.base.git import git, main_root, show_at
 from jig.base.files import read_text
 from jig.board.board import Board, config_at, trunk_show
 from jig.registry.registry import repo_path
-from jig.family.family import FamilyRecord, family_record, meta_checkout, meta_of
+from jig.family.family import FamilyRecord, family_loc, family_record, meta_checkout, meta_of
+from jig.family.ask import Answer, ask, is_asked
 from jig.items.specs import bug_for, spec_key
 from jig.items.items import (
     ITEM_ID, after_repos, is_item_id, is_spec, item_header, item_id_of)
@@ -38,8 +41,9 @@ def spec_waits(board: "Board", text: str) -> list[str]:
     out = {r: "its own `after:`" for r in waits_left(snap, fam, phases, items)(head, item_heads(snap)).values()}
     for n in [n for n in after_repos(head) if n in out]:
         repo, state = n.partition(":")[0], repo_item_state(n)
-        out[n] += f": {repo} is not reached, as `jig repos` lists no checkout of it here" if state == "not reached" \
-            else f": {state} in {repo}"
+        loc = family_loc(repo)
+        out[n] += f": {state} in {repo}" if state != "not reached" else f": {repo} is not reached, as " + (
+            "`jig repos` lists no checkout of it here" if loc is None else ask(loc).why)
     for p in phases:
         for s in p["scopes"]:
             if head.get("id") in [h["entry"] for h in s["entries"]]:
@@ -273,7 +277,9 @@ class Family:
         # is; a repo's own otherwise. None when there is none, or it can't be reached.
         self.glossary: str | None = show_at(trunk, GLOSSARY, root) or None
         self.owners: dict[str, str] = {}
-        self.others: list[tuple[str, Snapshot]] = []   # the other reachable repos' trunks
+        self.others: list[tuple[str, Snapshot]] = []   # the other reachable jig repos' trunks
+        self.asked: list[tuple[str, Path]] = []        # those on another flavor, asked for their items
+        self.told: dict[str, str] = {}                 # each item one of them answered for, to its name
         self.unreachable: list[str] = []
         self.rec = FamilyRecord("")    # the family this roadmap is read in: every other repo is found there
         meta, para = meta_of(conf), planned_by(root, trunk)
@@ -299,9 +305,29 @@ class Family:
             loc = rec.repos[name]
             if loc.resolve() == root.resolve():
                 continue
-            self.others.append((name, Snapshot(Board.trunk_name(loc), cwd=loc)))
+            if is_asked(loc):
+                self.asked.append((name, loc))
+            else:
+                self.others.append((name, Snapshot(Board.trunk_name(loc), cwd=loc)))
         # No list of members is kept, so a repo missing here is known by the products it owns.
         self.unreachable += sorted({gone for p in self.owners if (gone := self.owner_gone(p))})
+
+    @functools.cached_property
+    def answers(self) -> list[Answer]:
+        """What each member on another flavor says of its items: asked side by side, and only once an
+        entry is in no repo read here, so a family with none held waits on no launcher."""
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
+            got = list(pool.map(ask, [loc for _, loc in self.asked]))
+        self.unreachable += [n for (n, _), a in zip(self.asked, got) if a.why]
+        return got
+
+    def asked_state(self, entry: str) -> str:
+        """ENTRY's state as the member on another flavor that has it says, "" where none has."""
+        said = next((a.items[entry] for a in self.answers if entry in a.items), None)
+        if said is None:
+            return ""
+        self.told[entry] = said["name"]
+        return said["state"]
 
     def phase_terms(self, glossary: str | None = None) -> dict:
         """The product names a phase's name may start with, for its type only: in a repo planning
@@ -389,7 +415,8 @@ def repo_states(snap: Snapshot) -> "Callable[[str], str]":
 
 def family_states(snap: Snapshot, fam: "Family | None") -> "Callable[[str], str]":
     """Each entry's state, read live: this repo's items at SNAP, another family repo's at its trunk
-    (FAM's snapshots), `not reached` where no repo of the family on this machine has the item."""
+    (FAM's snapshots) or as its launcher says, `not reached` where no repo of the family on this
+    machine has the item."""
     # A pararepo's split leaves the old id in the metarepo's roadmap, so its own reader follows it too.
     own = (repo_states if fam is not None and fam.kind == "para" else entry_states)(snap)
     # An id names no repo: each repo is asked whether it has the item.
@@ -399,7 +426,7 @@ def family_states(snap: Snapshot, fam: "Family | None") -> "Callable[[str], str]
     def state(entry: str) -> str:
         if fam is None or fam.kind == "own" or entry in here:
             return own(entry)
-        return next((x for read in others if (x := read(entry))), "not reached")
+        return next((x for read in others if (x := read(entry))), "") or fam.asked_state(entry) or "not reached"
     return state
 
 
@@ -449,7 +476,11 @@ def _roadmap_full(snap: Snapshot, fam: "Family | None" = None) -> tuple[list[dic
     state_of = family_states(snap, fam)
     own = item_index(snap)
     names = family_item_names(snap, fam)
-    hold = lambda e: {"entry": e, "name": names.get(e, e), "state": state_of(e), "path": own.get(e, "")}
+
+    def hold(e: str) -> dict:
+        state = state_of(e)     # first: asking for it is what tells a name read nowhere here
+        return {"entry": e, "name": names.get(e) or (fam.told.get(e) if fam is not None else "") or e,
+                "state": state, "path": own.get(e, "")}
     for p in phases + [lp]:
         p["scopes"] = [{"id": sid, "what": what,
                         "after": waits_of(p, sid),

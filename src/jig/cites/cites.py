@@ -14,8 +14,9 @@ from jig.base.paths import CITES
 from jig.base.git import TAG_PATTERN, cwd_env, die, git, git_common, in_index, matches, version_key
 from jig.base.files import file_safe, read_text, write_text
 from jig.base.markdown import unfenced
-from jig.registry.registry import repo_matches, repo_path, unknown_repo
+from jig.registry.registry import repo_path
 from jig.family.family import repo_trunk
+from jig.family.ask import unreached
 
 # `guarded` is this repo's side of a stamp: the blob id of each file under `guards` when the row
 # was stamped. Per file, so two jobs changing different guarded files under one row each answer
@@ -115,12 +116,6 @@ def cite_repo(cite: str) -> tuple[str, Path | None]:
     name = CITE.match(cite).group(1)
     loc = repo_path(name)
     return name, (loc if loc is not None and (loc / ".git").exists() else None)
-
-
-def unreached(name: str) -> str:
-    """Why a cited repo can't be read: a name that finds several repos says so, never one of them."""
-    return unknown_repo(name) if len(repo_matches(name)) > 1 else \
-        f"{name} isn't on this machine (`jig repos add {name} <path>`)"
 
 
 @functools.cache
