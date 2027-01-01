@@ -48,6 +48,7 @@ from jig.reviews.handoff import cmd_handoff, handoff_notes
 from jig.reviews.checkouts import cmd_checkout, gate_scratch, remove_gate_scratch
 from jig.reviews.checks import check_lines, cmd_checked
 from jig.reviews.runs import cmd_queue
+from jig.reviews.runners import cmd_check
 from jig.reviews.steps import cmd_next, cmd_reviewed
 from jig.reviews.gate import cmd_gate
 from jig.export.export import cmd_export, gate_exports
@@ -313,6 +314,12 @@ def main(argv: list[str] | None = None) -> int:
     ck = sub.add_parser("checked", help="record the newest run on HEAD's files, a complete check first, and say how it went")
     ck.add_argument("--owner", metavar="WORDS", help="record the owner accepting a partial check at HEAD, in their own words")
     ck.add_argument("--trace", nargs="?", const="", metavar="COMMAND", help="on trunk: the merges since the last complete check, and the bisect that finds the one breaking COMMAND")
+    ch = sub.add_parser("check", help="run the tests a change touches, by the commands the systems map names; alone, the repo's check.sh")
+    which = ch.add_mutually_exclusive_group()
+    which.add_argument("--changed", action="store_true", help="the tests `jig next` and `jig gate` name that have no pass, and each changed system's own check")
+    which.add_argument("--system", nargs="+", metavar="NAME", help="these systems' test files and checks, less those that passed and nothing touches")
+    which.add_argument("--full", action="store_true", help="the complete check, as `jig queue --full`")
+    ch.add_argument("--again", action="store_true", help="leave nothing out for having passed")
     qu = sub.add_parser("queue", help="run a command holding one of the machine's slots and its tokens; with none, the settings and every run")
     qu.add_argument("--full", action="store_true", help="run the complete check, `check.sh --full`, in the checkout `jig checkout check` makes, and record it; takes no command")
     qu.add_argument("--again", action="store_true", help="with --full: carry no test over from the last check")
@@ -510,7 +517,7 @@ def main(argv: list[str] | None = None) -> int:
     load_genres(root)
     fn = {
         "init": cmd_init, "install-hooks": cmd_install_hooks, "status": cmd_status,
-        "open": cmd_open, "checkout": cmd_checkout, "reserve": cmd_reserve, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "checked": cmd_checked, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,
+        "open": cmd_open, "checkout": cmd_checkout, "reserve": cmd_reserve, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "checked": cmd_checked, "check": cmd_check, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,
         "sync": cmd_sync, "cites": cmd_cites, "links": cmd_links, "reviewed": cmd_reviewed,
         "handoff": cmd_handoff, "gate": gate_with_exports, "hook": cmd_hook,
         "roles": cmd_roles, "flows": cmd_flows, "next": cmd_next,

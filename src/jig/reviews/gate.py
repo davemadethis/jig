@@ -25,7 +25,7 @@ from jig.reviews.sync import changed_since, merge_trunk
 from jig.reviews.handoff import handoff_notes
 from jig.reviews.checkouts import (
     abandon_gate_merge, gate_scratch, remove_checkout, remove_gate_scratch)
-from jig.reviews.checks import check_removed, gate_commands, gate_owed, left_line, owed_lines, tree_of
+from jig.reviews.checks import check_removed, gate_commands, gate_owed, left_line, owed_lines, tree_of, users_line
 from jig.reviews.runs import quick_result
 from jig.reviews.steps import last_review, read_blocking
 
@@ -258,14 +258,14 @@ def say_check(board: Board, where: Path, scratch: str, holds: str) -> None:
     """Print what the gate's checkout at WHERE owes: the quick check, and the tests the job touches
     that no kept pass answers for. `jig queue` records both, and `jig mark gated` reads the records."""
     owed, quick = gate_owed(board, where), quick_result(tree_of(git("rev-parse", "HEAD", cwd=str(where))))
-    todo = gate_commands(scratch, not (quick and quick[0]), owed.run)
+    todo = gate_commands(board.data, scratch, not (quick and quick[0]), owed.run)
     print(f"{holds} " + ("Run these there; jig never runs them:\n" if todo else "Nothing is left to run there.\n"))
     for cmd in todo:
         print(f"  {cmd}")
     if todo:
         step = role_settings(board.data)[0]["checker"]
         print(f"\nA checker runs them, in the gate step: tier {step['tier']}, effort {step['effort']}.")
-    for line in filter(None, [*owed_lines(owed), left_line(owed.change)]):
+    for line in filter(None, [*owed_lines(owed), users_line(owed.change, board.trunk), left_line(owed.change)]):
         print(line)
     print("The list holds only what the systems map and the tests' own imports show.\n")
 

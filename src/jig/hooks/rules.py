@@ -7,14 +7,14 @@ import subprocess
 from pathlib import Path
 
 from jig.base.paths import (
-    CHANGELOG, CONFIG, DECISIONS_INDEX, DIR, EXPORT, FIRMWARE_RULES, GLOSSARY, JOBS, LOG, ROADMAP,
+    CHANGELOG, CHECK, CHECK_TEMPLATE, CONFIG, DECISIONS_INDEX, DIR, EXPORT, FIRMWARE_RULES, GLOSSARY, JOBS, LOG, ROADMAP,
     is_idea, is_record)
 from jig.base.git import (
     at_rev, changed_paths, differing, git, in_index, is_main_worktree, main_root, matches,
     merging_commits, on_trunk, since_trunk, tracked, worktrees_dir)
 from jig.base.files import file_safe
 from jig.board.board import Board, KIND_NAMES, config_of, docs_only, gone_key_rules
-from jig.board.map import SYSTEMS, systems_problems, with_map
+from jig.board.map import SYSTEMS, checks_need_script, systems_problems, with_map
 from jig.family.family import family_problems, kind_of, links_of, load_meta, unmoved_family
 from jig.workflows.roles import role_settings
 from jig.systems.owners import coverage_rules, frozen_rules, frozen_systems
@@ -142,6 +142,10 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
         out += classify_rules(staged, in_index(EXPORT, staged), links_of(cfg).visibility)
     if SYSTEMS in paths and (raw := in_index(SYSTEMS, staged)):
         out += systems_problems(raw)
+    if {SYSTEMS, CHECK} & set(guarded) and not in_index(CHECK, staged):
+        if keys := checks_need_script(config_of(in_index(SYSTEMS, staged))):
+            out.append(f"{SYSTEMS}: {', '.join(keys)}: this repo has no {CHECK}, so nothing would run it: copy "
+                       f"{CHECK_TEMPLATE} there and put a command in its quick part")
     # Genre folders are a metarepo's docs tree alone: judged by the config as this commit leaves it.
     if (SYSTEMS in paths or CONFIG in paths) and "genres" in config_of(in_index(SYSTEMS, staged)):
         conf = config_of(in_index(CONFIG, staged)) or board.data

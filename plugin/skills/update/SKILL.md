@@ -181,6 +181,19 @@ the code shows a command to check it with, offer to write `check.sh` from
    If the config sets `data` (`.jig/process/rules/rules-data.md`) and `jig survey` says
    `check.sh` doesn't run `jig schema check`, offer to uncomment its step (to write `check.sh` first, where there is none), and to list each table the database already
    holds under its system's `tables` with `"spec": "adopted"`, on the owner's word.
+   Where `check.sh` has a complete part and `.jig/product/systems.json` no `test_files`, read the commands
+   `check.sh --full` runs now, draft `test_files` from them (`.jig/process/rules/rules-systems.md`, The map: a
+   by-path option where the runner needs one, its cores from `$JIG_QUEUE_WIDTH`), with a `check` for a system
+   a command guards that isn't a test file, and write it on one yes. Don't change `check.sh --full`, and
+   say if it doesn't run every file `test_files` matches and every `check`: a release counts nothing else.
+   `jig check --system` alone isn't enough there, since it misses the files no system names.
+   Then show what `jig survey` lists of the repo's tests: systems with no tests and no check, test files no
+   system names, globs that match no file, and `tests` entries `test_files` matches nowhere or in part. For an entry
+   matched nowhere, give both answers and pick neither: a helper goes under a glob in the system's
+   `tests`, where it owes nothing, and a test run by hand stays listed. Offer to stage one spec in this repo
+   (`/jig:stage`) that sorts the list and, where survey says jig saw about one core in use, gives the test
+   runner its cores. Do neither yourself: only the repo knows which test guards what, and whether its tests can
+   run side by side.
 3. Commit on trunk. The hooks read trunk's `.jig/jig.py`, so the next commit is checked by the
    new copy.
 4. Tell the owner that `/jig:autostart` shows the command that lets their desktop app start the

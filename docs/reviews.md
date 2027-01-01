@@ -43,13 +43,29 @@ which optional step a run skipped. A checkout with no `.jig/process/scripts/chec
 
 ### What a gate asks for
 
-The quick check, and the tests the job's change touches. Those are the tests of each system it changes, the
-tests of each system whose `depends` names one of them, and each test file that imports a changed file. It
-never asks for the complete suite. It names what no test covers, such as a changed file in no system, and
-leaves that to trunk's next complete check.
+The quick check, and the tests of the parts the job changed: those of each system it changes, and each
+test file that imports a changed file. It never asks for the complete suite. It names the systems that only
+depend on the change, and leaves their tests to trunk's check, where a break in one shows after the merge. It
+names what no test covers, such as a changed file in no system, and leaves that to trunk's next complete check.
 
-A test that passed stays passed until something touches it. So after a failure, the fix's gate asks for
+A test that passed stays passed until something touches it: a change to its own system, to a file it
+imports, or to a system its system's `depends` names. So after a failure, the fix's gate asks for
 what failed and what the fix touches, and after a sync, for the job's tests that the incoming code touches.
+
+### jig check
+
+`python3 .jig/jig.py check --changed` runs that list, by the commands the [systems map](systems.md#what-runs-the-tests)
+names. Each runner starts once, with all its files that have no pass, and then each changed system's own `check` runs. What
+passed is left out, with the commit it passed at. `check --system <name>…` does the same for the systems you name, and
+`--again` leaves nothing out. Everything due runs, and the command fails if any of it did.
+
+It takes one of the machine's [slots](queue.md#runs) itself, and inside a queued run it uses that run's. A command past its time limit
+is ended, with everything it started, and counts as failed. A test the map names no runner for is named, to run by hand with
+`jig queue --part`.
+
+`jig check` alone runs the repo's `check.sh`, and `jig check --full` is [`jig queue --full`](queue.md#what-a-run-records).
+
+### Going without a test
 
 You can accept a job without one of its tests: `python3 .jig/jig.py checked --owner "<your words>"`, run in the
 gate's checkout, records it. The mark then names what wasn't run and what failed.
@@ -107,6 +123,7 @@ first `investigate` says the same. A job that has used its first Bug and is bloc
 ## Commands
 
 - `python3 .jig/jig.py next` prints the [next step](#next-step) of each job. A step in a new session, and a draft's read, says `start it now`: the hubnode starts it without asking. With no job named, on trunk, it names each spec in flight that no open job builds.
+- `python3 .jig/jig.py check [--changed | --system <name>… | --full] [--again]` [runs the tests](#jig-check) a change touches, or some systems', or the repo's `check.sh`.
 - `python3 .jig/jig.py gate <job>` checks a handoff can merge and sets up its scratch checkout. It refuses a job whose handed-off commit has no recorded review, or one that left blocking findings.
 - `python3 .jig/jig.py checkout review <job>`, `checkout check [<name>] [--at <ref>]` and `checkout publish <tag>` make the checkout a review, trunk's check or a publish runs in. `jig reviewed`, `jig checked` and `jig export --check`, run there, remove it once the step is recorded; a check that failed keeps its checkout, to trace the failure in. `checkout review` also prints the review packet, all a reviewer is given: the kind of review, the checkout, the spec, the diff's commands, the last review's findings and the command that records the verdict.
 - `python3 .jig/jig.py reviewed` records that a commit had its review. A job's reviewer runs it in the review checkout, with its findings on stdin (`--findings`); the job's worktree can't record that review or replace it.

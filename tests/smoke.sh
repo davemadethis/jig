@@ -987,17 +987,17 @@ expect_pass sh -c "cd .git/jig/worktrees/p && mkdir -p src/pay && printf 'p=1\n'
 msg="systems: once it has, survey no longer lists the system"
 (cd .git/jig/worktrees/p && expect_pass sh -c "! $J survey 2>&1 | grep -q '^System pages covering no code'")
 
-msg="systems: next names a job's tests in one list: its changed systems' first, then those of the systems that depend on them"
+msg="systems: next names a job's tests in one list: its changed systems', and none of a system that only depends on them"
 $J open n --owns 'src/net/**' >/dev/null && git add -A && git commit -qm "open n"
 (cd .git/jig/worktrees/n && printf 'x=2\n' > src/net/b.py && git commit -qam net)
 out=$($J next n 2>&1)
 expect_pass test "$out" = "n: review-work — reviewer, fresh context, the worker starts it (Job; once the work's checks pass)
-  tests: tests/test_net.py, watch (changed: net; depend on it: watch)"
-msg="systems: a change inside a subsystem runs its system's tests too, then those of the systems depending on the system"
+  tests: tests/test_net.py (changed: net)"
+msg="systems: a change inside a subsystem runs its system's tests too"
 $J open m --owns 'docs/net/x/y/**' >/dev/null && git add -A && git commit -qm "open m"
 (cd .git/jig/worktrees/m && printf 'fig3\n' > docs/net/x/y/fig.png && git commit -qam fig)
 out=$($J next m 2>&1)
-expect_pass sh -c "echo \"\$0\" | grep -qx '  tests: tests/test_net.py, y, watch (changed: net, net/y; depend on it: watch)'" "$out"
+expect_pass sh -c "echo \"\$0\" | grep -qx '  tests: tests/test_net.py, y (changed: net, net/y)'" "$out"
 msg="systems: a change touching every system names every system's tests"
 (cd .git/jig/worktrees/n && printf 'int y;\n' > main/app.c && printf 'fig2\n' > docs/net/x/y/fig.png)
 out=$(cd .git/jig/worktrees/n && $J next 2>&1)
@@ -8624,12 +8624,14 @@ def jig_blob(text):
         blobs[text] = subprocess.run(["git", "hash-object", "-w", "--stdin"], input=text, text=True, capture_output=True, check=True).stdout.strip()
     return blobs[text]
 B = tree()
+W = lambda c, old=B: jig.Ties(data).change(old, tree(c))
 def touch(change, old=B):
     c = jig.Ties(data).change(old, tree(change)); return c.tests
 APP, FAR = ["tests/test_app.py", "suite"], data["systems"]["far"]["tests"]
-case("touched: a system's code: its tests, never the page or fixture it lists, and those of each system whose depends names it", touch({"src/app/core.py": "a=2\n"}), [*APP, "tests/test_web.py"])
+case("touched: a system's code: its tests, never the page or fixture it lists, nor those of a system whose depends names it, which it names", (touch({"src/app/core.py": "a=2\n"}), W({"src/app/core.py": "a=2\n"}).users), (APP, ["web"]))
+case("touched: and that system's passes end all the same", W({"src/app/core.py": "a=2\n"}).ended, {*APP, "tests/test_web.py"})
 case("touched: its subsystems, when only its own code changed, are named as left", jig.Ties(data).change(B, tree({"src/app/core.py": "a=2\n"})).subs, ["app/ui", "app/db"])
-case("touched: a subsystem's code: its own tests and its system's, never its siblings'", touch({"src/app/ui/a.py": "a=2\n"}), [*APP, "tests/test_ui.py", "tests/test_web.py"])
+case("touched: a subsystem's code: its own tests and its system's, never its siblings'", touch({"src/app/ui/a.py": "a=2\n"}), [*APP, "tests/test_ui.py"])
 case("touched: a code file in no system: the test file that imports it, with no depends anywhere (Python)", touch({"lib/shared.py": "x=2\n"}), ["far/test_imp.py"])
 case("touched: the same in TypeScript, by the .js name its import gives it", touch({"lib/t.ts": "export const x = 2\n"}), ["far/imp.test.js"])
 case("touched: the same in JavaScript, with no ending in the import", touch({"lib/j.js": "y\n"}), ["far/imp.test.js"])
@@ -8676,7 +8678,7 @@ def owed(old, new): o = jig.owed_tests(jig.Ties(data), g("rev-parse", f"{old}^{{
 def start(at): t = g("rev-parse", f"{at}^{{tree}}"); return jig.complete_start(jig.Ties(data), t, at)
 def rest(*out): return [t for t in ALL if t not in out]
 WEB, C0 = "tests/test_web.py", commit({})
-job = {"src/app/core.py": "a=2\n"}
+job = {"src/app/core.py": "a=2\n", "src/web/w.py": "a=0\n"}
 J = commit(job, C0); fresh()
 case("kept: with nothing run, a job owes each test it touches", owed(C0, J), ([*APP, WEB], []))
 run("part", J, APP, [WEB])
@@ -8690,6 +8692,10 @@ S0, S1 = commit(sync, C0), commit({**job, **sync}, F)
 case("kept: after a sync, only what the incoming code touches", owed(S0, commit({**job, **sync, "src/web/w.py": "a=2\n"}, F)), ([WEB], []))
 case("kept: a test listed later has no pass until it runs", (data["systems"]["web"]["tests"].append("late"), owed(C0, F))[1], (["late"], []))
 data["systems"]["web"]["tests"].remove("late")
+near = {"src/web/w.py": "a=0\n"}
+fresh(); N = commit(near, C0); run("part", N, [WEB])
+case("kept: a sync that changes a system the test's system depends on reruns it, and nothing more", (owed(C0, N), owed(commit({"src/app/core.py": "a=2\n"}, C0), commit({**near, "src/app/core.py": "a=2\n"}, N))), (([], []), ([WEB], [])))
+run("part", F, ALL)
 other = commit({**job, "src/web/w.py": "bad\n"}, C0); run("part", other, [], [WEB])
 case("kept: a failure on another job's code that touches the test says nothing here", owed(C0, F), ([], []))
 run("part", commit({**job, "package-lock.json": "[]\n"}, C0), [], [WEB])
@@ -8711,6 +8717,7 @@ fresh(); run("complete", C0, rest(WEB), [WEB])
 carries("after a failure and its fix, all but what failed and what the fix touches", C1, rest(WEB))
 case("carry: each with the commit it passed at", set(start(C1).values()), {C0})
 carries("a fix that touches a test that had passed reruns it too", commit({"src/web/w.py": "a=2\n", "lib/shared.py": "x=2\n"}, C0), rest(WEB, "far/test_imp.py"))
+carries("a fix to a system another depends on reruns that one's tests too", commit({"src/app/core.py": "a=2\n"}, C0), rest(WEB, *APP))
 run("part", C1, [WEB]); carries("a fix whose test passed at its gate, on trunk's very files, leaves nothing to run", C1, ALL)
 run("part", C1, [WEB], skipped=["ui: no display"]); carries("not when that run skipped a step", C1, rest(WEB))
 fresh(); run("complete", C0, rest(WEB), [WEB]); run("complete", C1, rest(WEB), [WEB], carried={t: C0 for t in rest(WEB)})
@@ -8775,19 +8782,19 @@ oneach() {  # oneach <checkout> <test>…: run them there as the gate says, thro
 oquick() { ( cd "$1" && $J queue -- $OC 2>&1 ); }
 out=$(ojob A "printf 'x=2\n' > src/a.py; printf 'y\n' > lock.json" --shares src/a.py lock.json docs/c.md)
 msg="gate: prints the quick check and one list, the job's tests by the map, and what no test covers"
-expect_pass sh -c "echo \"\$0\" | grep -qF '(cd $W/gate-A && $(jprint) queue -- $OC)' && echo \"\$0\" | grep -qF 'queue --part tests/a.py firmware tests/b.py -- ' && echo \"\$0\" | grep -qx 'tests: tests/a.py, firmware, tests/b.py (changed: a; depend on it: b)' && echo \"\$0\" | grep -q '^left to the next complete check .*: lock.json (in no system' && echo \"\$0\" | grep -q '^The list holds only what'" "$out"
-touch "$CTL/fail.b"; oquick $W/gate-A >/dev/null; oneach $W/gate-A tests/a.py firmware tests/b.py >/dev/null
+expect_pass sh -c "echo \"\$0\" | grep -qF '(cd $W/gate-A && $(jprint) queue -- $OC)' && echo \"\$0\" | grep -qF 'queue --part tests/a.py firmware -- ' && echo \"\$0\" | grep -qx 'tests: tests/a.py, firmware (changed: a)' && echo \"\$0\" | grep -qx 'left to the complete check on main, since they only depend on what changed: b' && echo \"\$0\" | grep -q '^left to the next complete check .*: lock.json (in no system' && echo \"\$0\" | grep -q '^The list holds only what'" "$out"
+touch "$CTL/fail.firmware"; oquick $W/gate-A >/dev/null; oneach $W/gate-A tests/a.py firmware >/dev/null
 msg="mark: gated is refused while one of the job's tests has no pass, naming it and the command"
 out=$($J mark A gated 2>&1); rc=$?
-expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF '1 of the 3 tests the job touches has no pass: tests/b.py (tests/b.py failed) in $W/gate-A: ' && echo \"\$0\" | grep -qF 'queue --part tests/b.py -- '" "$out"
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF '1 of the 2 tests the job touches has no pass: firmware (firmware failed) in $W/gate-A: ' && echo \"\$0\" | grep -qF 'queue --part firmware -- '" "$out"
 msg="gate and next: name what is left alone, and the commit each other test passed at; a slow step in tests is left out like a test"
 out=$($J next A 2>&1); at=$(git -C $W/gate-A rev-parse --short=12 HEAD)
-expect_pass sh -c "echo \"\$0\" | grep -q '^A: gate — checker, ' && echo \"\$0\" | grep -qx '  tests: tests/b.py (changed: a; depend on it: b)' && echo \"\$0\" | grep -qx '  passed already, and nothing since touches them: tests/a.py, firmware (at $at)'" "$out"
-rm "$CTL/fail.b"
+expect_pass sh -c "echo \"\$0\" | grep -q '^A: gate — checker, ' && echo \"\$0\" | grep -qx '  tests: firmware (changed: a)' && echo \"\$0\" | grep -qx '  passed already, and nothing since touches them: tests/a.py (at $at)'" "$out"
+rm "$CTL/fail.firmware"
 msg="queue --part: starts with the tests that count, so one failure among them runs one"
-out=$(oneach $W/gate-A tests/a.py firmware tests/b.py)
-expect_pass test "$(echo "$out" | grep '^ran')" = "ran tests/b.py"
-msg="mark: with every test passed, next is the mark and gated passes"
+out=$(oneach $W/gate-A tests/a.py firmware)
+expect_pass test "$(echo "$out" | grep '^ran')" = "ran firmware"
+msg="mark: with every test on the list passed, and none run of the system that only depends on the change, next is the mark and gated passes"
 out=$($J next A 2>&1); expect_pass sh -c "echo \"\$0\" | grep -q '^A: gate — hubnode' && $J mark A gated >/dev/null 2>&1" "$out"
 
 msg="merge: a page the job added after its gate is refused until the quick check passes on the tip, naming the command and where"
@@ -8861,6 +8868,186 @@ expect_pass sh -c "echo \"\$0\" | grep -q 'no complete check is recorded on the 
 msg="stop hook: a step the quick check skipped holds up no stop, is said, and is saved with the pass"
 touch "$CTL/skip"; printf 'x=7\n' > src/c.py; out=$(CLAUDE_PROJECT_DIR="$OW" bash "$P/../scripts/check.sh" </dev/null 2>&1); rc=$?
 expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -q 'not run: lint: slow here' && tail -1 .git/jig/quick.log | cut -f 2,3 | grep -qx '0	lint: slow here'" "$out"
+unset CTL
+}
+
+# ckrepo: a repo whose map names two test runners and two systems' own checks, all of them one stub.
+ckrepo() {
+CK="$T/ck"; pcnew "$CK" && mkdir -p src lib tests/a web && export CTL="$T/ck-ctl" && mkdir -p "$CTL"; OC=.jig/process/scripts/check.sh
+for m in a b c; do printf 'x=1\n' > src/$m.py; printf '# %s\n\nIt is.\n' $m > docs-$m; done; mkdir -p docs; for m in a b c; do mv docs-$m docs/$m.md; done
+printf 'x=1\n' | tee lib/free.py lib/shared.py lib/other.py > /dev/null; printf 'x=1\n' > tests/a/helper.py
+printf '' | tee "tests/test_a one.py" tests/a/test_two.py tests/test_b.py tests/test_lone.py > /dev/null
+printf 'from lib.free import x\n' > tests/test_free.py; printf "import '../lib/w.js'\n" > web/c.test.js; printf 'x\n' > lib/w.js
+# The stub runner writes down its arguments and its width, fails a file that has a fail.<name>, and, with
+# a `names` file there, names what passed.
+cat > run.sh <<'SH2'
+k=$1; shift; rc=0
+printf '%s %s:' "$k" "${JIG_QUEUE_WIDTH:-none}" >> "$CTL/ran"; printf ' [%s]' "$@" >> "$CTL/ran"; echo >> "$CTL/ran"
+[ ! -e "$CTL/edit" ] || { printf 'x=9\n' >> src/b.py; rm "$CTL/edit"; }
+[ ! -e "$CTL/hang" ] || { sleep 60 & echo $! > "$CTL/child"; sleep 60; }
+[ ! -e "$CTL/fail.$k" ] || rc=1
+for t in "$@"; do
+  if [ -e "$CTL/fail.$(basename "$t")" ]; then rc=1; elif [ -e "$CTL/names" ]; then echo "$t" >> "$JIG_PASSED"; fi
+done
+exit $rc
+SH2
+{ sed '/^# --- quick/,$d' "$P/jig/process/templates/check.sh"; cat <<'SH2'
+echo "check: quick"
+[ ! -e "$CTL/fail.quick" ] || exit 3
+if [ "$full" = 1 ]; then python3 .jig/jig.py check --system a b c || fail "tests failed"; fi
+exit 0
+SH2
+} > $OC; chmod +x $OC
+git add -A && git commit -qm init && $J init --visibility private >/dev/null
+map() { python3 -c "
+import json; f = '.jig/product/systems.json'; d = json.load(open(f))
+$1
+json.dump(d, open(f, 'w'), indent=2, sort_keys=True)"; }
+sysof() { echo "{'page': 'docs/$1.md', 'code': ['src/$1.py'], 'tests': $2}"; }
+map "d['systems'] = {'a': {**$(sysof a "['tests/test_a one.py', 'tests/a/**', 'bench', 'docs/a.md']"), 'check': 'sh run.sh build'}, 'b': {**$(sysof b "['tests/test_b.py']"), 'depends': ['a']}, 'c': {**$(sysof c "['web/c.test.js']"), 'check': {'cmd': 'sh run.sh sim', 'timeout': 2}}}
+d['test_files'] = [{'files': ['tests/test_*.py', 'tests/a/test_*.py'], 'run': 'sh run.sh py {files}'}, {'files': ['web/*.test.js', 'gone/*.js'], 'run': 'sh run.sh js {files}', 'timeout': 30}]"
+git add -A && git commit -qm map; }
+
+# ---------------------------------------------------------------- jig check: the map's runners and systems' own checks
+sec_check() {
+ckrepo
+msg="check: the hook takes test_files, and a system's check as a command or an object"; expect_pass test "$(git log -1 --format=%s)" = map
+ckbad() {  # ckbad <case> <edit> <what the refusal says>
+  msg="check: refused: $1"; map "$2"; git add -A; out=$(git commit -qm bad 2>&1); rc=$?; undo
+  expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF \"\$1\"" "$out" "$3"; }
+ckbad "test_files that is no list" "d['test_files'] = {}" "\`test_files\` must be a list"
+ckbad "a test_files entry with a key jig doesn't know" "d['test_files'][0]['name'] = 'py'" "\`test_files\`: entry 1 must be {\"files\""
+ckbad "a run without {files}" "d['test_files'][1]['run'] = 'pytest'" "\`test_files\`: entry 2: \`run\` needs {files}"
+ckbad "an empty run" "d['test_files'][0]['run'] = ' '" "\`test_files\`: entry 1: \`run\` must be a command"
+ckbad "a timeout of 0" "d['test_files'][0]['timeout'] = 0" "\`test_files\`: entry 1: \`timeout\` must be a whole number of seconds from 1 up"
+ckbad "a check that is a list" "d['systems']['a']['check'] = ['make']" "system \`a\`: \`check\` must be a command, or {\"cmd\""
+ckbad "an empty check" "d['systems']['a']['check'] = ''" "system \`a\`: \`check\` is empty"
+ckbad "a subsystem's check with a timeout that is no whole number" "d['systems']['a']['subsystems'] = {'s': {'page': 'docs/s.md', 'code': ['src/s/**'], 'tests': ['t'], 'check': {'cmd': 'x', 'timeout': '5'}}}" "system \`a/s\`: \`check\`: \`timeout\` must be"
+msg="check: refused: either key in a repo with no check.sh, saying to add one from the template"
+git rm -q $OC; out=$(git commit -qm gone 2>&1); rc=$?; undo
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -qF \"\\\`test_files\\\`, system \\\`a\\\`'s \\\`check\\\`, system \\\`c\\\`'s \\\`check\\\`: this repo has no $OC\" && echo \"\$0\" | grep -q 'copy .jig/process/templates/check.sh there and put a command in its quick part'" "$out"
+
+ran() { cat "$CTL/ran" 2>/dev/null; rm -f "$CTL/ran"; }
+args() { ran | sed 's/^\([a-z]*\) [0-9]*:/\1:/'; }
+msg="check --system: hands the runner that system's test files in one start, a path with a space whole and its width told, then runs its check"
+out=$($J check --system a 2>&1); rc=$?; got=$(ran)
+expect_pass sh -c "test $rc = 0 && echo \"\$0\" | grep -qxE 'py [1-9][0-9]*: \[tests/test_a one.py\] \[tests/a/test_two.py\]' && echo \"\$0\" | grep -qxE 'build [1-9][0-9]*: \[\]' && test \$(echo \"\$0\" | wc -l) = 2" "$got"
+msg="check --system: says what it can't run, with the command to run it by hand"
+expect_pass sh -c "echo \"\$0\" | grep -q \"^can't run bench: no runner in .test_files. takes it .*By hand: .*queue --part bench -- \"" "$out"
+msg="check --system: both runs are on the record"
+expect_pass python3 -c "
+import json; r = [json.loads(l) for l in open('.git/jig/checks.log')]
+assert [e['tests'] for e in r if 'tests' in e] == [['tests/test_a one.py', 'tests/a/test_two.py'], ['a check']], r
+assert [e['exit'] for e in r if 'exit' in e] == [0, 0], r"
+at=$(git rev-parse --short=12 HEAD)
+msg="check: a second one starts nothing, and names the commit each passed at"
+out=$($J check --system a 2>&1); rc=$?
+expect_pass sh -c "test $rc = 0 && test ! -e '$CTL/ran' && echo \"\$0\" | grep -qx 'passed at $at, not run: tests/test_a one.py, tests/a/test_two.py, a check' && echo \"\$0\" | grep -qx 'nothing to run'" "$out"
+msg="check --again: runs them all the same"
+$J check --system a --again >/dev/null 2>&1; expect_pass test "$(args | tr '\n' '|')" = "py: [tests/test_a one.py] [tests/a/test_two.py]|build: []|"
+msg="check: a change to the system's code runs them again, and the check of a system that depends on nothing changed isn't run"
+$J check --system c >/dev/null 2>&1; rm -f "$CTL/ran"; printf 'x=2\n' > src/a.py
+$J check --system a c >/dev/null 2>&1; expect_pass test "$(args | tr '\n' '|')" = "py: [tests/test_a one.py] [tests/a/test_two.py]|build: []|"
+msg="check: a changed page a system's tests list runs its test files again, and not its check"
+printf 'More.\n' >> docs/a.md; $J check --system a >/dev/null 2>&1; expect_pass test "$(args | tr '\n' '|')" = "py: [tests/test_a one.py] [tests/a/test_two.py]|"
+msg="check: a moved pin runs what guards the files its row names"
+printf '[{"cite": "docs-a/docs/p.md", "hash": "%s", "guards": ["src/c.py"]}]\n' 1 > .jig/product/cites.json; $J check --system c >/dev/null 2>&1; rm -f "$CTL/ran"; $J check --system c >/dev/null 2>&1; one=$(args)
+sed -i.bak 's/"hash": "1"/"hash": "2"/' .jig/product/cites.json && rm .jig/product/cites.json.bak; $J check --system a c >/dev/null 2>&1
+expect_pass test "$one$(args | tr '\n' '|')" = "js: [web/c.test.js]|sim: []|"
+undo
+msg="check: a changed command runs the check again"
+$J check --system c >/dev/null 2>&1; rm -f "$CTL/ran"; map "d['systems']['c']['check']['cmd'] = 'sh run.sh fly'"; git commit -qam cmd; $J check --system c >/dev/null 2>&1
+expect_pass test "$(args)" = "fly: []"
+msg="check: when a runner fails one file of three and names the other two, it exits non-zero, runs the rest, and the next hands it only the one"
+touch "$CTL/names" "$CTL/fail.test_two.py"; out=$($J check --system a b --again 2>&1); rc=$?; one=$(args | tr '\n' '|'); $J check --system a b >/dev/null 2>&1; two=$(args | tr '\n' '|')
+expect_pass test "$rc $one$two" = "1 py: [tests/test_a one.py] [tests/a/test_two.py] [tests/test_b.py]|build: []|py: [tests/a/test_two.py]|"
+msg="check: a runner that fails and names nothing fails every file it was handed"
+rm "$CTL/names"; $J check --system a b --again >/dev/null 2>&1; rm "$CTL/fail.test_two.py" "$CTL/ran"; $J check --system a b >/dev/null 2>&1
+expect_pass test "$(args)" = "py: [tests/test_a one.py] [tests/a/test_two.py] [tests/test_b.py]"
+msg="check: a newer failure ends a pass, one by hand after a jig check and one of a jig check after a pass by hand"
+$J queue --part tests/test_b.py -- false >/dev/null 2>&1; $J check --system b >/dev/null 2>&1; one=$(args)
+touch "$CTL/fail.build"; $J check --system a --again >/dev/null 2>&1; rm "$CTL/fail.build" "$CTL/ran"; $J check --system a >/dev/null 2>&1; two=$(args)
+$J queue --part "a check" -- false >/dev/null 2>&1; $J queue --part "a check" -- true >/dev/null 2>&1; $J check --system a >/dev/null 2>&1
+expect_pass test "$one|$two|$(args)" = "py: [tests/test_b.py]|build: []|"
+msg="check: a test file an edit touches while it runs isn't recorded as passed, and the others are"
+touch "$CTL/edit"; out=$($J check --system a b --again 2>&1); rm -f "$CTL/ran"; $J check --system a b >/dev/null 2>&1
+expect_pass sh -c "test \"\$1\" = 'py: [tests/test_b.py]' && echo \"\$0\" | grep -q '^  not recorded as passed: tests/test_b.py: '" "$out" "$(args)"
+undo
+alive() { kill -0 "$1" 2>/dev/null; }
+msg="check: a command past its timeout is ended with what it started, recorded as timed out, and run again"
+touch "$CTL/hang"; out=$($J check --system c --again 2>&1); rc=$?; rm "$CTL/hang" "$CTL/ran"; child=$(cat "$CTL/child")
+last=$(grep '"timeout"' .git/jig/checks.log | tail -1); $J check --system c >/dev/null 2>&1; got=$(args)
+expect_pass sh -c "test $rc = 1 && ! kill -0 $child 2>/dev/null && echo \"\$0\" | grep -q \"^c check ran past its 2s and was ended.*.timeout. in system .c.'s .check.\" && echo \"\$1\" | grep -q '\"exit\": 124, .*\"timeout\": 2' && echo \"\$2\" | grep -q '^fly: '" "$out" "$last" "$got"
+msg="check: a stop sent to jig ends the command and what it started, and starts no other"
+map "d['systems']['c']['check']['timeout'] = 50; d['systems']['d'] = {**$(sysof d "['bench']"), 'check': 'sh run.sh later'}"; printf '# d\n\nIt is.\n' > docs/d.md; printf 'x=1\n' > src/d.py; git add -A; git commit -qm longer
+rm -f "$CTL/child" "$CTL/ran"; touch "$CTL/hang"; $J check --system c d --again >/dev/null 2>&1 & pid=$!
+for i in $(seq 100); do [ -s "$CTL/child" ] && break; sleep 0.1; done; kill "$pid"; wait "$pid"; rc=$?; rm "$CTL/hang"; child=$(cat "$CTL/child")
+expect_pass sh -c "test $rc != 0 && ! kill -0 $child 2>/dev/null && ! echo \"\$0\" | grep -q later" "$(ran)"
+
+msg="check: inside a queued run it takes no second slot"
+mkdir -p "$T/config/jig"; printf '{"width": 1}\n' > "$T/config/jig/queue.json"
+expect_pass python3 -c "
+import subprocess
+subprocess.run(['python3', '.jig/jig.py', 'queue', '--', 'python3', '.jig/jig.py', 'check', '--system', 'b', '--again'], check=True, timeout=60)"
+rm "$T/config/jig/queue.json"; rm -f "$CTL/ran"
+
+msg="check: alone it runs the quick check.sh, saves its result as jig queue does, and exits with its code"
+$J check >/dev/null 2>&1; r1=$?; one=$(tail -1 .git/jig/quick.log | cut -f 2); touch "$CTL/fail.quick"; $J check >/dev/null 2>&1; r2=$?; rm "$CTL/fail.quick"
+expect_pass test "$r1 $one $r2 $(tail -1 .git/jig/quick.log | cut -f 2)" = "0 0 3 3"
+msg="check: --again goes with what it applies to, and a system there is none of is refused"
+expect_pass sh -c "! $J check --again && ! $J check --system nosuch"
+
+# The complete check, which calls jig check.
+full() { $J checkout check >/dev/null 2>&1; ( cd .git/jig/worktrees/check-main && $J check --full "$@" 2>&1; echo "exit $?"; $J checked 2>&1 ); }
+msg="check --full: runs the complete check, where a check.sh that calls jig check runs every test though each has a pass that counts"
+$J check --system a b c >/dev/null 2>&1; rm -f "$CTL/ran"; touch "$CTL/fail.test_b.py" "$CTL/names"; printf 'x=4\n' > src/a.py; git commit -qam a4; out=$(full)
+expect_pass sh -c "echo \"\$0\" | grep -qx 'exit 2' && test \"\$1\" = 'py: [tests/test_a one.py] [tests/a/test_two.py] [tests/test_b.py]|js: [web/c.test.js]|build: []|fly: []|'" "$out" "$(args | tr '\n' '|')"
+msg="check --full: after one that failed, only what isn't carried, and jig checked records it as the complete check"
+rm "$CTL/fail.test_b.py"; git worktree remove --force .git/jig/worktrees/check-main; printf 'x=4\n' > src/b.py; git commit -qam b4; out=$(full)
+expect_pass sh -c "echo \"\$0\" | grep -qx 'exit 0' && echo \"\$0\" | grep -q '^checked .*: passed, .*Carried over from .*: .*a check' && test \"\$1\" = 'py: [tests/test_b.py]|'" "$out" "$(args | tr '\n' '|')"
+
+unset CTL
+}
+
+# ---------------------------------------------------------------- jig check at a gate, and what survey says of the map's runners
+sec_check_gate() {
+ckrepo
+ran() { cat "$CTL/ran" 2>/dev/null; rm -f "$CTL/ran"; }
+args() { ran | sed 's/^\([a-z]*\) [0-9]*:/\1:/'; }
+W=.git/jig/worktrees
+cjob() {  # cjob <job> <command> [<open flag>…]: a job with that change, handed off, and its gate
+  local j=$1 c=$2; shift 2
+  $J open $j "$@" >/dev/null && git add -A && git commit -qm "open $j"
+  ( cd $W/$j && eval "$c" && git add -A && git commit -qm "$j" && $J reviewed >/dev/null && $J handoff >/dev/null 2>&1 && foldin && git add -A && git commit -qm "note $j" )
+  $J gate $j 2>&1; }
+ingate() { ( cd $W/gate-$1 && shift && "$@" 2>&1 ); }
+out=$(cjob A "printf 'x=5\n' > src/a.py; printf 'x=2\n' > lib/w.js" --shares src/a.py lib/w.js)
+msg="gate: prints jig check --changed, and by hand only the entry no runner takes; a helper left over is named, and a page never"
+expect_pass sh -c "echo \"\$0\" | grep -qF '(cd $W/gate-A && $(jprint) check --changed)' && echo \"\$0\" | grep -qF 'queue --part bench -- <' && echo \"\$0\" | grep -qx 'tests: tests/test_a one.py, tests/a/test_two.py, bench, a check, web/c.test.js (changed: a)' && echo \"\$0\" | grep -q '^not run: tests/a/helper.py, which no runner' && ! echo \"\$0\" | grep -q 'docs/a.md'" "$out"
+msg="check --changed: one start per runner with the files on the list, one by its system and one by an import, none tied only by depends, and says what it can't run"
+rm -f "$CTL/ran"; out=$(ingate A $J check --changed); got=$(args | tr '\n' '|')
+expect_pass sh -c "test \"\$1\" = 'py: [tests/test_a one.py] [tests/a/test_two.py]|js: [web/c.test.js]|build: []|' && echo \"\$0\" | grep -q \"^can't run bench: \"" "$out" "$got"
+msg="mark: gated reads jig check's records and those by hand"
+ingate A $J queue -- $OC >/dev/null; out=$($J mark A gated 2>&1); rc=$?; ingate A $J queue --part bench -- true >/dev/null
+expect_pass sh -c "test $rc != 0 && echo \"\$0\" | grep -q '1 of the 5 tests the job touches has no pass: bench in' && ! echo \"\$0\" | grep -q 'check --changed' && $J mark A gated" "$out"; $J close A >/dev/null 2>&1
+msg="gate: a test file no system names is run where the job changes a file it imports, and one that fails is refused"
+cjob B "printf 'x=2\n' > lib/free.py" --shares lib/free.py >/dev/null; rm -f "$CTL/ran"; ingate B $J check >/dev/null; touch "$CTL/fail.test_free.py"; ingate B $J check --changed >/dev/null; got=$(args)
+out=$($J mark B gated 2>&1); rc=$?; rm "$CTL/fail.test_free.py"
+expect_pass sh -c "test $rc != 0 && test \"\$1\" = 'py: [tests/test_free.py]' && echo \"\$0\" | grep -q 'no pass: tests/test_free.py (tests/test_free.py failed)'" "$out" "$got"
+msg="gate: and where the job changes that test itself"
+cjob C "printf 'y=1\n' > tests/test_lone.py" --shares tests/test_lone.py >/dev/null; rm -f "$CTL/ran"; ingate C $J check --changed >/dev/null; expect_pass test "$(args)" = "py: [tests/test_lone.py]"
+msg="gate: a job that deletes a test file no system names, and one with nothing to run, have neither command printed"
+out=$(cjob D "git rm -q tests/test_lone.py" --shares tests/test_lone.py); out2=$(cjob E "printf 'x=2\n' > lib/other.py" --shares lib/other.py)
+expect_pass sh -c "! echo \"\$0\$1\" | grep -qE 'check --changed|queue --(part|full)' && echo \"\$0\" | grep -qF 'queue -- $OC'" "$out" "$out2"
+
+msg="survey: lists a system with no tests and no check, test files no system names, a glob that matches no file, and entries matched nowhere or in part"
+map "d['systems']['d'] = {**$(sysof d "[]"), 'check': 'sh run.sh later'}; d['systems']['e'] = {**$(sysof e "[]")}"
+# Past the hook, which refuses a new system with no tests: survey reads the map trunk holds.
+git add -A; git -c core.hooksPath=/dev/null commit -qm gaps; out=$($J survey 2>&1)
+expect_pass sh -c "echo \"\$0\" | grep -A1 '^Systems with no tests and no check' | grep -qx '  e' && ! echo \"\$0\" | grep -qx '  d' && echo \"\$0\" | grep -A2 '^Test files .test_files. matches that no system names' | grep -qx '  tests/test_free.py' && echo \"\$0\" | grep -A1 '^.test_files. globs' | grep -qx '  gone/\*.js' && echo \"\$0\" | grep -A1 '^.tests. entries .test_files. matches nowhere. A helper goes under a glob .* a test run by hand stays listed:' | grep -qx '  a: bench' && echo \"\$0\" | grep -A2 '^.tests. entries .test_files. matches in part' | grep -qx '  a: tests/a/\*\*: tests/a/helper.py'" "$out"
+msg="check: in a repo with no check.sh, alone and with --full, it says so, starts nothing and exits 0"
+NC="$T/nc"; pcnew "$NC" && git add -A && git commit -qm init && $J init --visibility private >/dev/null && git add -A && git commit -qm board
+expect_pass sh -c "test \"\$($J check; echo \$?; $J check --full; echo \$?)\" = \"\$(printf 'no check: this repo has none\n0\nno check: this repo has none\n0')\""
 unset CTL
 }
 
@@ -13757,6 +13944,8 @@ cheaper_rounds
 waiting
 no_check
 owed
+check
+check_gate
 check_levels
 role_line
 svg

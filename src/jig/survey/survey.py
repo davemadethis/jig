@@ -39,6 +39,7 @@ from jig.roadmap.plan import ensure_roadmap
 from jig.decisions.records import released_lines
 from jig.decisions.touches import placement_hints
 from jig.reviews.checks import one_core
+from jig.reviews.touched import runner_gaps
 from jig.hooks.install import foreign_hooks
 from jig.hooks.text import project_prose, project_sections, root_doc_mentions, scope_ids
 
@@ -325,6 +326,7 @@ def cmd_survey(root: Path, args) -> int:
     report["boards_missing"] = [f for f in boards if page_in(f, set(files)) not in files]
     report["boards_unpaged"] = [{"path": f, "page": p} for f, p in unpaged_build(board, files)]
     report.update(systems_findings(board, files, src))
+    report.update(runner_gaps(board, files))
     report["frozen"] = list(frozen_systems(board))
     have = set(files)
 
@@ -575,9 +577,29 @@ def cmd_survey(root: Path, args) -> int:
         for f in report["code_unclaimed"]:
             print(f"  {f}: {origin_line(origin[f])}")
     if report["systems_untested"]:
-        print(f"\nSystems with no tests: list each one's test files or smoke sections under `tests` in {SYSTEMS}:")
+        print(f"\nSystems with no tests and no check: list each one's test files or smoke sections under `tests` in {SYSTEMS}, "
+              "or the command that guards it as its `check`:")
         for n in report["systems_untested"]:
             print(f"  {n}")
+    if report["tests_unnamed"]:
+        print(f"\nTest files `test_files` matches that no system names, so a gate runs one only when a job changes it or a file it "
+              f"imports: add each to the `tests` of the system it guards in {SYSTEMS}:")
+        for f in report["tests_unnamed"]:
+            print(f"  {f}")
+    if report["test_globs_empty"]:
+        print(f"\n`test_files` globs in {SYSTEMS} that match no file:")
+        for g in report["test_globs_empty"]:
+            print(f"  {g}")
+    if report["tests_unmatched"]:
+        print("\n`tests` entries `test_files` matches nowhere. A helper goes under a glob in the system's `tests`, where it owes "
+              "nothing; a test run by hand stays listed:")
+        for e in report["tests_unmatched"]:
+            print(f"  {e['system']}: {e['entry']}")
+    if report["tests_partly"]:
+        print("\n`tests` entries `test_files` matches in part. The files left over owe nothing; if one is a test, give "
+              "`test_files` a glob that matches it:")
+        for e in report["tests_partly"]:
+            print(f"  {e['system']}: {e['entry']}: {', '.join(e['left'])}")
     if report["pages_no_code"]:
         print(f"\nSystem pages covering no code: each one's `code` globs in {SYSTEMS} match no tracked file:")
         for e in report["pages_no_code"]:

@@ -91,6 +91,13 @@ Then:
    the complete one, after `--full`, holds the full suite and slow or end-to-end tests, run only
    by the checker at a gate. A suite you can't split yet goes in the complete part. With nothing
    slow, leave the complete part empty: the quick part alone is a whole check.
+   **The map's runners.** With a `check.sh` and test files, offer the map's two keys with step 4's tree
+   (`.jig/process/rules/rules-systems.md`, The map): `test_files`, the globs of the repo's test files and the
+   runner's command with `{files}`, its cores from `$JIG_QUEUE_WIDTH`; and a `check` on a system guarded by a
+   command that isn't a test file, such as a firmware build. `jig check` then runs just what a change
+   touches. Leave `check.sh --full` as it is, and say that it must itself run every file `test_files`
+   matches and every `check`: a release counts nothing else. `jig check --system` alone isn't enough
+   there, since it misses the files no system names.
    In `.jig/process/scripts/setup.sh`, install from what is there, and leave a TODO for anything else:
    `uv.lock` → `uv sync`; `poetry.lock` → `poetry install`; `requirements*.txt` → a venv and
    `pip install -r`; each `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock` → that tool's

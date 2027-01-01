@@ -88,7 +88,9 @@ Report the output, then say what it means in a few lines:
   approval left it, silently. The owner moves it in the remap or records the reason.
 - **No systems, or gaps in them.** Handoff can't tell which page a change touches, nor `jig next`
   which tests it runs, until systems are mapped (`.jig/process/rules/rules-systems.md`). Survey lists a
-  code file in no system, a system with no tests, and a system's page covering no code. A file
+  code file in no system, a system with no tests and no `check`, and a system's page covering no code. Where the
+  map has `test_files`, it also lists the test files no system names, the globs that match no file, and the `tests`
+  entries `test_files` matches nowhere or in part; `/jig:update` (After `--apply`, step 2) says what to offer. A file
   a system's `code` claims is code whatever its ending or folder; the rest is code by the map's
   `code_endings`.
 - **Missing pieces.** What `/jig:init` would add.

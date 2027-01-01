@@ -30,9 +30,10 @@ checkout; a failure nobody can reproduce is reported with that path, so it can b
 
 ## A gate
 
-Run what `jig gate` printed, in the gate's checkout, and nothing else: the quick check, and `jig queue
---part <tests> -- <command>` with the repo's own command for those tests, from its `AGENTS.md`. Put the
-runner's own options for naming tests in that command. jig records both, and `jig mark gated` reads the
+Run what `jig gate` printed, in the gate's checkout, and nothing else: the quick check, `jig check
+--changed`, which takes its own slot and runs the job's tests by the commands the systems map names, and
+`jig queue --part <tests> -- <command>` for those the map names no command for, with the repo's own, from
+its `AGENTS.md`. Put the runner's own options for naming tests in that command. jig records each, and `jig mark gated` reads the
 records, so there is nothing more to record. A test that failed is reported with the run's output
 (`jig checked` there prints its path): the fix is the worker's, and the gate after it asks only for what
 failed and what the fix touches. Never run the complete suite here: `jig queue --full` refuses.

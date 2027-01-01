@@ -1455,15 +1455,52 @@ SYSTEMS_DEFAULTS = {
 }
 # `guides` lists the guides that span systems, `docs/<name>.md` each: apart from `systems`,
 # since a guide covers no code and draws on pages' sections instead (its `Draws on:` line).
-SYSTEMS_KEYS = ("systems", "not_docs", "deep_subsystems", "boards", "genres", "guides", "code_endings")
+# `test_files` says where the repo's test files are and the command that runs them (`jig check`).
+SYSTEMS_KEYS = ("systems", "not_docs", "deep_subsystems", "boards", "genres", "guides", "code_endings", "test_files")
 # A system's own keys. `depends` names the systems whose change can break this one, so a change
-# to them runs its tests too; `subsystems` nests the same shape one level down; `tables` lists the
+# to them ends its tests' kept passes; `subsystems` nests the same shape one level down; `tables` lists the
 # database tables and views the system owns, each with its shape and spec (rules-data.md, D10);
-# `frozen` refuses a change to its code without the owner's waiver (R9).
-SYSTEM_FIELDS = ("page", "code", "tests", "depends", "subsystems", "tables", "frozen")
+# `frozen` refuses a change to its code without the owner's waiver (R9); `check` is a command that
+# guards the system and isn't a test file, a firmware build say.
+SYSTEM_FIELDS = ("page", "code", "tests", "depends", "subsystems", "tables", "frozen", "check")
 # A system's `tables` entry: the shape the owner gave the table (D10) and the spec that added it,
 # or "adopted" for a table the database held when the repo took the standard.
 TABLE_SHAPES = ("table", "dataset")
+
+
+class Runner(NamedTuple):
+    """An entry of `test_files`: a test runner, and the files it is handed."""
+    files: list[str]       # globs
+    run: str               # its command, with `{files}` where their paths go
+    timeout: int | None    # seconds, None where the map leaves it to jig
+
+
+class SystemCheck(NamedTuple):
+    """A system's own `check`."""
+    system: str
+    cmd: str
+    timeout: int | None
+
+
+def test_runners(data: dict) -> list[Runner]:
+    """The runners DATA's `test_files` declares; an entry the hook would refuse is none."""
+    entries = data.get("test_files")
+    return [] if test_files_problems(entries) else [Runner(e["files"], e["run"], e.get("timeout")) for e in entries]
+
+
+def test_globs(data: dict) -> list[str]:
+    """The globs of every file some runner takes."""
+    return [g for r in test_runners(data) for g in r.files]
+
+
+def system_checks(data: dict) -> dict[str, SystemCheck]:
+    """Each system's own `check`, by the name its runs are recorded under: `<system> check`."""
+    out = {}
+    for n, e in walk_systems(data.get("systems")):
+        if "check" in e and not check_problems(n, e["check"]):
+            c = e["check"] if isinstance(e["check"], dict) else {"cmd": e["check"]}
+            out[f"{n} check"] = SystemCheck(n, c["cmd"], c.get("timeout"))
+    return out
 
 
 def board_systems(data: dict) -> dict:
@@ -1561,6 +1598,8 @@ def systems_problems(raw: str) -> list[str]:
     }
     out += [f"{SYSTEMS}: `{k}` must be {why}" for k, (ok, why) in shape.items()
             if k in sm and not ok(sm[k])]
+    if "test_files" in sm:
+        out += test_files_problems(sm["test_files"])
     if not isinstance(sm.get("systems", {}), dict):
         return out
 
@@ -1582,6 +1621,8 @@ def systems_problems(raw: str) -> list[str]:
                 out.append(f"{SYSTEMS}: system `{full}`: `depends` must be a list of system names")
             if "tables" in e:
                 out.extend(table_entry_problems(full, e["tables"]))
+            if "check" in e:
+                out.extend(check_problems(full, e["check"]))
             if "frozen" in e and e["frozen"] is not True:
                 out.append(f"{SYSTEMS}: system `{full}`: `frozen` must be true; a system that isn't frozen has no `frozen` key")
             if "subsystems" in e:
@@ -1605,6 +1646,52 @@ def systems_problems(raw: str) -> list[str]:
                            "a page is one system's")
             seen.setdefault(page, full)
     return out
+
+
+def command_problems(at: str, entry: dict, key: str) -> list[str]:
+    """Why ENTRY, named AT, can't be run: its KEY is no command, or its `timeout` no time."""
+    out = []
+    if not isinstance(entry.get(key), str) or not entry[key].strip():
+        out.append(f"{at}: `{key}` must be a command")
+    if "timeout" in entry and (type(entry["timeout"]) is not int or entry["timeout"] < 1):
+        out.append(f"{at}: `timeout` must be a whole number of seconds from 1 up")
+    return out
+
+
+def test_files_problems(entries) -> list[str]:
+    """Why `test_files` can't be committed."""
+    at = f"{SYSTEMS}: `test_files`"
+    form = '{"files": ["<glob>", …], "run": "<command with {files}>"}, with an optional `timeout` in seconds'
+    if not isinstance(entries, list):
+        return [f"{at} must be a list, one entry for each test runner: {form}"]
+    out = []
+    for i, e in enumerate(entries, 1):
+        files = e.get("files") if isinstance(e, dict) else None
+        if not (isinstance(files, list) and files and all(isinstance(g, str) and g for g in files)
+                and set(e) <= {"files", "run", "timeout"}):
+            out.append(f"{at}: entry {i} must be {form}")
+            continue
+        out += command_problems(f"{at}: entry {i}", e, "run")
+        if isinstance(e.get("run"), str) and e["run"].strip() and "{files}" not in e["run"]:
+            out.append(f"{at}: entry {i}: `run` needs {{files}} where the test files' paths go")
+    return out
+
+
+def check_problems(full: str, check) -> list[str]:
+    """Why system FULL's `check` can't be committed."""
+    at = f"{SYSTEMS}: system `{full}`: `check`"
+    if isinstance(check, dict) and set(check) <= {"cmd", "timeout"}:
+        return command_problems(at, check, "cmd")
+    if isinstance(check, str):
+        return [] if check.strip() else [f"{at} is empty: give it a command, or take the key out"]
+    return [f'{at} must be a command, or {{"cmd": "<command>", "timeout": <seconds>}}']
+
+
+def checks_need_script(data: dict) -> list[str]:
+    """The keys of DATA that only a repo with a check script may hold: a gate asks for no check where
+    there is none, so what they name would never be asked for."""
+    return [*(["`test_files`"] if "test_files" in data else []),
+            *(f"system `{n}`'s `check`" for n, e in walk_systems(data.get("systems")) if "check" in e)]
 
 
 def table_entry_problems(full: str, tables) -> list[str]:
@@ -3120,6 +3207,8 @@ QUEUE_WIDTH = 3          # the experiment's ruling: three runs at once kept git 
 QUEUE_SETTINGS = ("reserve", "width")
 LONG_RUN = 60            # seconds from which a run says how many cores it used (JIG_QUEUE_LONG, a test's)
 POLL = 0.2               # seconds between a waiter's looks; a section takes minutes
+TIME_LIMIT = 2 * 60 * 60  # seconds a bounded run may take where nothing sets its own
+GRACE = 5                # seconds a stopped command has to end by itself
 
 
 def queue_settings_file() -> Path:
@@ -3326,6 +3415,80 @@ class Tee:
                 quiet = time.monotonic()
 
 
+def exit_code(rc: int) -> int:
+    """A command's exit code from what the system gave, the shell's way for a signal."""
+    # Git for Windows' sh, killed, exits with the signal in the second byte (15 << 8),
+    # which a shell taking the low byte would read as 0, a success.
+    if os.name == "nt" and rc > 0 and not rc & 0xFF and (rc >> 8) < 65:
+        rc = -(rc >> 8)
+    return 128 - rc if rc < 0 else rc
+
+
+class Bounded(NamedTuple):
+    """How a bounded run ended."""
+    exit: int
+    late: bool       # past its limit, and ended for it
+    stopped: bool    # by a stop sent to jig
+
+
+def run_bounded(line: str, out: Path, limit: int, env: dict | None = None) -> Bounded:
+    """Run LINE in a shell for at most LIMIT seconds, adding what it prints to the file OUT and showing
+    it as it comes. Past the limit, or on a stop sent to jig, the command and all it started are ended.
+    The output goes to a file, never a pipe: a process the command leaves behind would hold a pipe
+    open, and jig would wait for it."""
+    import signal
+    # In a group of its own, so a test's children end with it. The terminal's Ctrl-C then reaches
+    # jig alone, which passes it on.
+    windows = os.name == "nt"
+    own = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if windows else {"start_new_session": True}
+
+    def end_all(force: bool) -> None:
+        if windows:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+            return
+        try:
+            os.killpg(proc.pid, signal.SIGKILL if force else signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            pass        # every process in it has ended already
+
+    stops: list[int] = []
+    names = [s for s in (signal.SIGINT, signal.SIGTERM, getattr(signal, "SIGHUP", None)) if s is not None]
+    was = {s: signal.signal(s, lambda sig, _frame: stops.append(sig)) for s in names}
+    try:
+        with open(out, "ab", buffering=0) as to, open(out, "rb") as shown:
+            shown.seek(0, os.SEEK_END)
+
+            def show() -> None:
+                try:
+                    sys.stdout.buffer.write(shown.read())
+                    sys.stdout.buffer.flush()
+                except (OSError, ValueError):
+                    pass        # whoever read it has gone (`| head`); OUT has it all
+
+            sys.stdout.flush()
+            proc = subprocess.Popen([bash(), "-c", line], env=env, stdin=subprocess.DEVNULL, stdout=to,
+                                    stderr=subprocess.STDOUT, **own)
+            end, late = time.monotonic() + limit, False
+            while proc.poll() is None and not stops and not late:
+                time.sleep(0.05)
+                late = time.monotonic() >= end and proc.poll() is None
+                show()
+            if stops or late:
+                end_all(force=False)
+                try:
+                    proc.wait(GRACE)
+                except subprocess.TimeoutExpired:
+                    pass
+                end_all(force=True)     # what the command started may outlive it
+            rc = proc.wait()
+            show()
+    finally:
+        for s, handler in was.items():
+            signal.signal(s, handler)
+    # Past its limit it failed, whatever it then exited with: 124, as the `timeout` command says it.
+    return Bounded(128 + stops[0] if stops else 124 if late else exit_code(rc), late and not stops, bool(stops))
+
+
 def run_command(cmd: list[str], env: dict | None = None, keep: Path | None = None) -> int:
     """Run CMD and return its exit code, the shell's way for a signal; with KEEP, add what it
     prints to that file too. The command never inherits a lock: a process it leaves behind would
@@ -3354,11 +3517,7 @@ def run_command(cmd: list[str], env: dict | None = None, keep: Path | None = Non
             rc = proc.wait()
             for t in tees:
                 t.finish()
-            # Git for Windows' sh, killed, exits with the signal in the second byte (15 << 8),
-            # which a shell taking the low byte would read as 0, a success.
-            if os.name == "nt" and rc > 0 and not rc & 0xFF and (rc >> 8) < 65:
-                rc = -(rc >> 8)
-            return 128 - rc if rc < 0 else rc
+            return exit_code(rc)
         except KeyboardInterrupt:
             continue        # the terminal sent it to the command as well; wait for its exit
 
@@ -3415,6 +3574,32 @@ def children_time() -> float:
     return t.children_user + t.children_system
 
 
+def in_a_run() -> bool:
+    """Whether this process runs inside a queued run, which holds a slot already."""
+    return bool(os.environ.get("JIG_QUEUE_RUN"))
+
+
+def run_here(cmd: list[str], full: bool = False, begin=None, keep: Path | None = None) -> dict:
+    """run_in_slot for a command started inside a queued run: it runs in that run's slot. A second one
+    would wait for the first to end."""
+    held = int(os.environ.get("JIG_QUEUE_WIDTH") or 1)
+    env = {**os.environ, **(begin(held) if begin else {})}
+    return measured(held, lambda: run_command(cmd, env, keep))
+
+
+def measured(held: int, run: Callable[[], int]) -> dict:
+    """What RUN took: its exit code and seconds, the cores HELD and how many it used on average."""
+    start, busy = time.monotonic(), children_time()
+    rc = run()
+    took = time.monotonic() - start
+    busy = children_time() - busy
+    # Windows gives a process no time of its children's: always 0 there.
+    used = None if os.name == "nt" else round(busy / max(took, 0.001), 1)
+    if used is not None and took >= float(os.environ.get("JIG_QUEUE_LONG") or LONG_RUN):
+        print(f"held {held} cores, used {used} on average", file=sys.stderr)
+    return {"exit": rc, "seconds": round(took), "held": held, "used": used}
+
+
 def run_in_slot(cmd: list[str], full: bool = False, begin=None, keep: Path | None = None) -> dict:
     """Run CMD holding one of the machine's slots and its tokens, and return its exit code, its
     seconds, the cores it held at its start and how many it used on average, None where the system
@@ -3463,15 +3648,7 @@ def run_in_slot(cmd: list[str], full: bool = False, begin=None, keep: Path | Non
         env = dict(os.environ, JIG_QUEUE_RUN=me, JIG_QUEUE_WIDTH=str(want),
                    JIG_QUEUE_SLOT=str(number))
         env.update(begin(want) if begin else {})
-        start, busy = time.monotonic(), children_time()
-        rc = run_command(cmd, env, keep)
-        took = time.monotonic() - start
-        busy = children_time() - busy
-        # Windows gives a process no time of its children's: always 0 there.
-        used = None if os.name == "nt" else round(busy / max(took, 0.001), 1)
-        if used is not None and took >= float(os.environ.get("JIG_QUEUE_LONG") or LONG_RUN):
-            print(f"held {want} cores, used {used} on average", file=sys.stderr)
-        return {"exit": rc, "seconds": round(took), "held": want, "used": used}
+        return measured(want, lambda: run_command(cmd, env, keep))
     finally:
         with PoolLock(qdir):
             for f in (f"block-{me}", f"taking-{me}"):
@@ -3591,9 +3768,9 @@ def coverage_rules(trunk: str, staged: bool, paths: list[str]) -> list[str]:
             code = e.get("code") if isinstance(e.get("code"), list) else []
             if e.get("page") in old_pages or full in old_names or old_globs.intersection(g for g in code if isinstance(g, str)):
                 continue
-            if isinstance(e.get("tests"), list) and not e["tests"]:
+            if isinstance(e.get("tests"), list) and not e["tests"] and not e.get("check"):
                 out.append(f"{SYSTEMS}: new system `{full}` has no tests: list its test files or "
-                           "smoke sections under `tests`")
+                           "smoke sections under `tests`, or the command that guards it as its `check`")
     return out
 
 
@@ -3686,6 +3863,8 @@ def cmd_systems(root: Path, args) -> int:
                 vals = e.get(key) if isinstance(e.get(key), list) else []
                 print(f"  {label}: " + (", ".join(vals) if vals else
                                        "none" + (": list its test files or smoke sections" if key == "tests" else "")))
+            if own := system_checks(data).get(f"{name} check"):
+                print(f"  check: {own.cmd}")
             subs = e.get("subsystems") if isinstance(e.get("subsystems"), dict) else {}
             if subs:
                 print("  subsystems: " + ", ".join(f"{name}/{s}" for s in subs))
@@ -3809,7 +3988,7 @@ def listing_ending(e: str, board: dict) -> str:
 
 def systems_findings(board: dict, files: list[str], src: list[str]) -> dict:
     """What the systems map leaves out (rules-systems.md): a code file in no system, a system
-    with no tests, a page covering no code. A repo with no systems yet has none of these: its
+    with no tests and no `check`, a page covering no code. A repo with no systems yet has none of these: its
     finding is that it has no map."""
     systems = board.get("systems") if isinstance(board.get("systems"), dict) else {}
     if not systems:
@@ -3817,7 +3996,7 @@ def systems_findings(board: dict, files: list[str], src: list[str]) -> dict:
     claimed = system_files(systems)
     return {
         "code_unclaimed": [f for f in src if not matches(f, claimed)],
-        "systems_untested": [n for n, e in walk_systems(systems) if not e.get("tests")],
+        "systems_untested": [n for n, e in walk_systems(systems) if not (e.get("tests") or e.get("check"))],
         "pages_no_code": [{"system": n, "page": e.get("page") or ""} for n, e in walk_systems(systems)
                           if not any(matches(f, e.get("code") if isinstance(e.get("code"), list) else [])
                                      for f in files)],
@@ -14710,7 +14889,7 @@ def remove_gate_scratch(name: str, why: str) -> None:
 
 
 # ---------------------------------------------------------------- reviews/touched
-# Which tests a change touches: the one answer a job's list, a kept pass and a complete check share.
+# What a change touches: which tests a job's gate runs, and which earlier passes it ends.
 
 # Nothing here is read by a test, unless a system's `code` or `tests` claims it: jig's own
 # records, then a repo's pages and pictures. Any other file under docs/ counts, a schema a test
@@ -14725,12 +14904,45 @@ DATA_EXT = (".json", ".yaml", ".yml", ".toml", ".txt", ".csv", ".xml", ".html")
 
 class Change(NamedTuple):
     """What a change touches, and what it leaves with no test."""
-    tests: list[str]     # in the map's order, then the test files only an import ties to it
+    tests: list[str]     # what a gate runs, in the map's order, then the test files only an import ties to it
+    ended: set[str]      # the tests whose earlier pass it ends: those, and the users' tests
     systems: list[str]   # whose code or tests it changes, a subsystem's parents included
-    users: list[str]     # whose `depends` names one of those
-    bare: list[str]      # systems and users that name no tests
+    users: list[str]     # whose `depends` names one of those, with a test `tests` leaves out
+    bare: list[str]      # of the systems, those changed in more than a test that name no tests
     loose: list[str]     # changed files in no system, that no test imports
     subs: list[str]      # subsystems of a system changed only in its own code
+    helpers: list[str]   # code files a changed system's `tests` match and no runner takes (left_over)
+
+
+class Handed(NamedTuple):
+    """Some tests, by what runs them."""
+    files: list[tuple[Runner, list[str]]]   # each runner with a file to run, and those files
+    checks: list[tuple[str, SystemCheck]]   # systems' own checks, by the name a run records
+    rest: list[str]                         # what no runner takes, a section of a suite say
+
+
+def handed(data: dict, tests: Iterable[str]) -> Handed:
+    """TESTS by what runs them. A file that two runners' globs match goes to the first."""
+    runners, checks = test_runners(data), system_checks(data)
+    files: list[tuple[Runner, list[str]]] = [(r, []) for r in runners]
+    out = Handed([], [], [])
+    for t in tests:
+        if t in checks:
+            out.checks.append((t, checks[t]))
+        elif i := next((i for i, r in enumerate(runners, 1) if matches(t, r.files)), 0):
+            files[i - 1][1].append(t)
+        else:
+            out.rest.append(t)
+    return out._replace(files=[(r, fs) for r, fs in files if fs])
+
+
+def left_over(data: dict, entry: str, files: Iterable[str]) -> list[str]:
+    """The code files ENTRY of a system's `tests` matches that no runner takes, where one takes others
+    it matches: helpers, as far as jig can tell, so no test to run."""
+    globs = test_globs(data)
+    hit = [f for f in files if matches(f, [entry])] if globs else []
+    left = [f for f in hit if not matches(f, globs)]
+    return [f for f in left if f.endswith((*code_endings(data), *TOOL_EXT))] if len(left) < len(hit) else []
 
 
 def test_entries(system: dict) -> list[str]:
@@ -14744,16 +14956,35 @@ def code_globs(system: dict) -> list[str]:
 def tests_of(data: dict, entries: list[str], files: Iterable[str]) -> list[str]:
     """The tests ENTRIES of a system's `tests` name among FILES, each once. An entry that names files
     names those that are code: a page or a fixture is what a test reads, not a test, and a test file
-    that is gone is none, as is a page or a fixture. Any other entry is the test's own name, a section
-    of a suite say."""
+    that is gone is none, as is a page or a fixture. Where a runner in `test_files` takes some of an
+    entry's files, those alone are its tests. Any other entry is the test's own name, a section of a
+    suite say."""
     out, code = [], (*code_endings(data), *TOOL_EXT)
+    globs = test_globs(data)
     for e in entries:
         hit = [e] if e in files else [f for f in files if matches(f, [e])]
         if hit or any(c in e for c in "*?"):
-            out += [f for f in hit if f.endswith(code)]
+            out += [f for f in hit if globs and matches(f, globs)] or [f for f in hit if f.endswith(code)]
         elif not e.lower().endswith((*code, *PAGE_EXT, *DATA_EXT)):
             out.append(e)
     return list(dict.fromkeys(out))
+
+
+def runner_gaps(data: dict, files: list[str]) -> dict:
+    """Where `test_files` and the systems' `tests` don't meet, among FILES: the test files no system names,
+    the globs that match no file, the entries no runner takes, and those it takes in part, each with the
+    files left over. Nothing in a repo that declares no runner."""
+    globs = test_globs(data)
+    entries = {n: test_entries(e) for n, e in system_index(data).items()} if globs else {}
+    named = {t for es in entries.values() for t in tests_of(data, es, files)}
+    return {
+        "tests_unnamed": [f for f in files if matches(f, globs) and f not in named] if globs else [],
+        "test_globs_empty": [g for g in globs if not any(matches(f, [g]) for f in files)],
+        "tests_unmatched": [{"system": n, "entry": t} for n, es in entries.items() for t in es
+                            if (own := tests_of(data, [t], files)) and not any(f in files and matches(f, globs) for f in own)],
+        "tests_partly": [{"system": n, "entry": t, "left": left} for n, es in entries.items() for t in es
+                         if (left := left_over(data, t, files))],
+    }
 
 
 def spends_no_check(data: dict, path: str) -> bool:
@@ -14770,6 +15001,9 @@ class Ties:
 
     def __init__(self, data: dict, also: Iterable[str] = ()):
         self.data, self.also, self.index = data, set(also), system_index(data)
+        self.checks = {c.system: name for name, c in system_checks(data).items()}
+        self._globs = test_globs(data)
+        self._unnamed: dict[str, list[str]] = {}
         self._files: dict[str, dict[str, None]] = {}
         self._diffs: dict[tuple[str, str], list[str] | None] = {}
         self._importers: dict[str, dict[str, set[str]]] = {}
@@ -14783,14 +15017,27 @@ class Ties:
         return self._files[tree]
 
     def tests_in(self, system: str, tree: str) -> list[str]:
-        """The tests SYSTEM names, itself and not its subsystems, at TREE."""
+        """The tests SYSTEM names, itself and not its subsystems, at TREE, its own `check` last."""
         if (system, tree) not in self._named:
-            self._named[system, tree] = tests_of(self.data, test_entries(self.index[system]), self.files(tree))
+            self._named[system, tree] = tests_of(self.data, test_entries(self.index[system]), self.files(tree)) + (
+                [self.checks[system]] if system in self.checks else [])
         return self._named[system, tree]
+
+    def unnamed(self, tree: str) -> list[str]:
+        """The files of TREE a runner takes that no system names."""
+        if tree not in self._unnamed:
+            mine = {t for n in self.index for t in self.tests_in(n, tree)}
+            self._unnamed[tree] = [f for f in self.files(tree) if f not in mine and matches(f, self._globs)] if self._globs else []
+        return self._unnamed[tree]
 
     def tests(self, tree: str) -> list[str]:
         """Every test the map names at TREE: what a complete check runs, as far as jig can name it."""
-        return list(dict.fromkeys(t for n in self.index for t in self.tests_in(n, tree)))
+        return list(dict.fromkeys([*(t for n in self.index for t in self.tests_in(n, tree)), *self.unnamed(tree)]))
+
+    def new_commands(self, old: str, new: str) -> list[str]:
+        """The systems whose own `check` is another command in tree NEW than in OLD."""
+        was, now = (system_checks(config_of(show_at(t, SYSTEMS))) for t in (old, new))
+        return [n for n, c in self.checks.items() if c in now and (c not in was or was[c].cmd != now[c].cmd)]
 
     def changed(self, old: str, new: str) -> list[str] | None:
         """The files that differ between two trees, or None where git no longer has one."""
@@ -14832,9 +15079,9 @@ class Ties:
         return self._changes[old, new]
 
     def touched(self, old: str, new: str) -> set[str] | None:
-        """The tests the change from tree OLD to tree NEW touches; None where git no longer has one."""
+        """The tests whose pass on tree OLD the change to tree NEW ends; None where git no longer has one."""
         change = self.change(old, new)
-        return None if change is None else set(change.tests)
+        return None if change is None else change.ended
 
     def _change(self, old: str, new: str, files: list[str]) -> Change:
         have = self.files(new)
@@ -14846,7 +15093,7 @@ class Ties:
             guarded = [f for f in have if globs and matches(f, globs)]
             files = list(dict.fromkeys([*(f for f in files if f != CITES or not guarded), *guarded]))
         read = lambda f: f.endswith((*PY_EXT, *JS_EXT, *C_EXT))
-        known = {t for n in self.index for t in self.tests_in(n, new)} | {t for t in self.also if t in have}
+        known = {*self.tests(new), *(t for t in self.also if t in have)}
         coded: set[str] = set()       # systems whose code changed
         tested: set[str] = set()      # systems whose page or fixture in `tests` changed
         claimed: set[str] = set()
@@ -14873,13 +15120,22 @@ class Ties:
         users = [n for n, e in self.index.items() if n not in up
                  and names.intersection(e["depends"] if isinstance(e.get("depends"), list) else [])]
         own = [n for n in self.index if n in up | tested]
-        for n in [*own, *users]:
+        for n in own:
             tests.update(self.tests_in(n, new))
-        ordered = [t for n in [*own, *users] for t in self.tests_in(n, new)] + self.tests(new) + sorted(tests)
+        recast = [self.checks[n] for n in self.new_commands(old, new)] if self.checks and SYSTEMS in files else []
+        tests.update(recast)
+        # What a system's `check` reads is its code: a changed page or fixture ends no pass of it.
+        kept = {self.checks[n] for n in tested - up if n in self.checks}.difference(recast)
+        # A gate leaves these to trunk's complete check; a pass kept from before the change still ends.
+        ended = (tests - kept).union(*(self.tests_in(n, new) for n in users))
+        ordered = [t for n in own for t in self.tests_in(n, new)] + self.tests(new) + sorted(tests)
         systems = [n for n in self.index if n in up | claimed]
-        return Change(tests=[t for t in dict.fromkeys(ordered) if t in tests], systems=systems, users=users,
-                      bare=[n for n in [*own, *users] if not self.tests_in(n, new)], loose=loose,
-                      subs=[n for n in self.index if "/" in n and n not in up and n.rpartition("/")[0] in coded])
+        return Change(tests=[t for t in dict.fromkeys(ordered) if t in tests], ended=ended, systems=systems,
+                      users=[n for n in users if not tests.issuperset(self.tests_in(n, new))],
+                      bare=[n for n in own if not self.tests_in(n, new)], loose=loose,
+                      subs=[n for n in self.index if "/" in n and n not in up and n.rpartition("/")[0] in coded],
+                      helpers=list(dict.fromkeys(f for n in own for e in test_entries(self.index[n])
+                                                 for f in left_over(self.data, e, have))))
 
 
 # ---------------------------------------------------------------- reviews/runs
@@ -15089,13 +15345,17 @@ def repo_files(root: Path) -> list[str]:
 
 
 def named_tests(root: Path, data: dict, names: list[str]) -> list[str]:
-    """The tests of NAMES, each a test file, an entry in a system's `tests`, or a system. A name that is
+    """The tests of NAMES, each a test file, an entry in a system's `tests`, a system, or a system's own
+    `check` by its recorded name, which a system's name alone leaves out. A name that is
     both an entry and a system is the entry, so what a gate prints reads back as itself."""
     systems, files = system_index(data), repo_files(root)
     entries = {t for e in systems.values() for t in test_entries(e)}
+    checks = system_checks(data)
     out: list[str] = []
     for n in names:
-        if n in files or n in entries:
+        if n in checks:
+            out.append(n)
+        elif n in files or n in entries:
             out += tests_of(data, [n], files)
         elif n in systems:
             out += tests_of(data, test_entries(systems[n]), files)
@@ -15114,8 +15374,8 @@ def quick_check(root: Path, cmd: list[str]) -> bool:
 
 
 def recorded_run(root: Path, kind: str, cmd: list[str], tests: list[str],
-                 start_with: Callable[[str], dict[str, str]]) -> int:
-    """Run CMD through the queue and record it: a line as it starts and one as it ends, so a run
+                 start_with: Callable[[str], dict[str, str]], run: Callable[..., dict] = run_in_slot) -> dict:
+    """Run CMD through the queue and record it, and return the record: a line as it starts and one as it ends, so a run
     killed half way is one with no end. CMD leaves out each test the file JIG_PASSED names holds,
     which starts with what START_WITH gives for the tree, and adds each that passes. It writes each
     optional step it skips to the one JIG_SKIPPED names."""
@@ -15139,13 +15399,15 @@ def recorded_run(root: Path, kind: str, cmd: list[str], tests: list[str],
         log_event(start)
         return {"JIG_PASSED": str(passed), "JIG_SKIPPED": str(skipped)}
 
-    ran = run_in_slot(cmd, full=kind == "complete", begin=begin, keep=out)
+    ran = run(cmd, full=kind == "complete", begin=begin, keep=out)
     # What the file held at the start stays passed, whatever the runner did to it.
     named, left_out = list(dict.fromkeys([*start["carried"], *lines_of(passed)])), lines_of(skipped)
     after = worktree_tree(root)
-    log_event({"run": me, "end": int(time.time()), "exit": ran["exit"], "seconds": ran["seconds"], "used": ran["used"],
-               "passed": named or (tests if ran["exit"] == 0 else []), "written": bool(named), "skipped": left_out,
-               "tree_after": after})
+    # A bounded run past its time limit says so, with the limit.
+    end = {"run": me, "end": int(time.time()), **{k: ran[k] for k in ("exit", "seconds", "used", "timeout") if k in ran},
+           "passed": named or (tests if ran["exit"] == 0 else []), "written": bool(named), "skipped": left_out,
+           "tree_after": after}
+    log_event(end)
     if kind == "complete":
         # It ran the quick part first, so its pass is the quick check's too.
         if ran["exit"] == 0:
@@ -15153,7 +15415,36 @@ def recorded_run(root: Path, kind: str, cmd: list[str], tests: list[str],
         elif tests and not named:
             print("jig can't tell which tests passed, since the test runner named none in $JIG_PASSED: "
                   "docs/queue.md in jig's own repo shows the few lines it takes", file=sys.stderr)
+    return {**start, **end, "stopped": ran.get("stopped", False)}
+
+
+def quick_run(root: Path, cmd: list[str], run: Callable[..., dict]) -> int:
+    """Run CMD, the repo's quick check, by RUN, and save its result for the files it ran on."""
+    tree, left_out = [], kept_dir() / f"{run_id()}.skipped"
+
+    def begin(_held: int) -> dict:
+        tree.append(worktree_tree(root))
+        left_out.parent.mkdir(parents=True, exist_ok=True)
+        write_text(left_out, "")
+        return {"JIG_SKIPPED": str(left_out)}
+
+    ran = run(cmd, begin=begin)
+    save_quick(tree[0], worktree_tree(root), ran["exit"], lines_of(left_out))
+    left_out.unlink(missing_ok=True)
     return ran["exit"]
+
+
+def check_script(root: Path, full: bool, again: bool) -> int:
+    """`jig check` and `jig check --full`: the repo's check.sh at its two levels, as `jig queue` runs and
+    saves them. Inside a queued run it takes no second slot."""
+    run = run_here if in_a_run() else run_in_slot
+    if full:
+        return complete_check(root, again, run)
+    if not (root / CHECK).is_file():
+        print(NO_CHECK)
+        return 0
+    os.chdir(root)
+    return quick_run(root, script_cmd(f"./{CHECK}"), run)
 
 
 def refuse_changed(root: Path) -> None:
@@ -15166,7 +15457,7 @@ def refuse_changed(root: Path) -> None:
             "commit's own files")
 
 
-def complete_check(root: Path, again: bool) -> int:
+def complete_check(root: Path, again: bool, run: Callable[..., dict] = run_in_slot) -> int:
     """Run the repo's `check.sh --full` in trunk's check checkout, and record it. AGAIN: with nothing
     carried, for a release whose check failed."""
     board = Board.load(root)
@@ -15182,7 +15473,7 @@ def complete_check(root: Path, again: bool) -> int:
     os.chdir(root)
     ties = Ties(board.data)
     return recorded_run(root, "complete", [*script_cmd(f"./{CHECK}"), "--full"], ties.tests(worktree_tree(root)),
-                        lambda tree: {} if again else complete_start(ties, tree, board.trunk))
+                        lambda tree: {} if again else complete_start(ties, tree, board.trunk), run)["exit"]
 
 
 def cmd_queue(root: Path, args) -> int:
@@ -15210,23 +15501,12 @@ def cmd_queue(root: Path, args) -> int:
         tests = named_tests(root, ties.data, args.part)
         if not tests:
             die(f"nothing started: {', '.join(args.part)} name{'' if len(args.part) > 1 else 's'} no test in {SYSTEMS}")
-        return recorded_run(root, "part", cmd, tests, lambda tree: part_start(ties, tree, tests))
+        return recorded_run(root, "part", cmd, tests, lambda tree: part_start(ties, tree, tests))["exit"]
     if not cmd:
         return show_queue()
     if not quick_check(root, cmd):
         return run_in_slot(cmd)["exit"]
-    tree, left_out = [], kept_dir() / f"{run_id()}.skipped"
-
-    def begin(_held: int) -> dict:
-        tree.append(worktree_tree(root))
-        left_out.parent.mkdir(parents=True, exist_ok=True)
-        write_text(left_out, "")
-        return {"JIG_SKIPPED": str(left_out)}
-
-    ran = run_in_slot(cmd, begin=begin)
-    save_quick(tree[0], worktree_tree(root), ran["exit"], lines_of(left_out))
-    left_out.unlink(missing_ok=True)
-    return ran["exit"]
+    return quick_run(root, cmd, run_in_slot)
 
 
 # ---------------------------------------------------------------- reviews/checks
@@ -15237,7 +15517,7 @@ QUICK = f"{python()} {DIR}/jig.py queue -- {CHECK}"
 
 
 class Owed(NamedTuple):
-    """The tests a change touches, by what the record says of each on its files."""
+    """The tests of what a change changed, by what the record says of each on its files."""
     change: Change
     run: list[str]            # no pass that counts: the ones to run
     failed: list[str]         # of those, the ones whose newest run that counts failed
@@ -15275,9 +15555,9 @@ def unchecked_since(commit: str, branch: str, board: Board) -> list[str]:
 
 
 def owed_tests(ties: Ties, old: str, new: str) -> Owed:
-    """The one list `jig next` and `jig gate` name: the tests the change from OLD to NEW touches, less
-    those with a pass that counts on NEW's files."""
-    change = ties.change(old, new) or Change([], [], [], [], [], [])
+    """The one list `jig next` and `jig gate` name: the tests of the parts the change from OLD to NEW
+    changed, less those with a pass that counts on NEW's files."""
+    change = ties.change(old, new) or Change([], set(), [], [], [], [], [], [])
     got = newest_results(ties, runs_here(), new, change.tests)
     kept = {t: got[t][1] for t in change.tests if t in got and got[t][0]}
     return Owed(change, [t for t in change.tests if t not in kept], [t for t in change.tests if t in got and not got[t][0]], kept)
@@ -15292,8 +15572,7 @@ def owed_lines(owed: Owed) -> list[str]:
     change, out = owed.change, []
     if change.systems or change.tests:
         out.append("tests: " + (", ".join(owed.run) or ("none left to run" if change.tests else "none listed"))
-                   + f" (changed: {', '.join(change.systems) or 'files in no system'}"
-                   + (f"; depend on it: {', '.join(change.users)}" if change.users else "") + ")")
+                   + f" (changed: {', '.join(change.systems) or 'files in no system'})")
     if owed.failed:
         out.append(f"failed when last run: {', '.join(owed.failed)}")
     if owed.kept:
@@ -15302,9 +15581,18 @@ def owed_lines(owed: Owed) -> list[str]:
             at.setdefault(passed_at(r, t)[:12], []).append(t)
         out.append("passed already, and nothing since touches them: "
                    + "; ".join(f"{', '.join(ts)} (at {c})" for c, ts in at.items()))
+    if change.helpers:
+        out.append(f"not run: {', '.join(change.helpers)}, which no runner in `test_files` takes, though one takes others of the "
+                   "same entry")
     if change.bare:
         out.append(f"no tests listed for {', '.join(change.bare)}: list them in {SYSTEMS}")
     return out
+
+
+def users_line(change: Change, trunk: str) -> str:
+    """The systems that depend on what CHANGE changed, whose tests no gate runs, or ""."""
+    return (f"left to the complete check on {trunk}, since they only depend on what changed: {', '.join(change.users)}"
+            if change.users else "")
 
 
 def left_line(change: Change) -> str:
@@ -15328,13 +15616,21 @@ def gate_owed(board: Board, where: Path) -> Owed:
     return owed_tests(Ties(board.data), tree_of(git("merge-base", board.trunk, head)), tree_of(head))
 
 
-def gate_commands(scratch: str, quick: bool, tests: list[str]) -> list[str]:
-    """What is still to run in the gate checkout SCRATCH, as commands. A subshell each: a shell left
+def gate_commands(data: dict, scratch: str, quick: bool, tests: list[str]) -> list[str]:
+    """What is still to run in the gate checkout SCRATCH, as commands: TESTS through `jig check` where the
+    map DATA says what runs them, the others by hand. A subshell each: a shell left
     inside the checkout would sit in a deleted folder once it's removed."""
     inside = lambda cmd: f"(cd {shell_word(scratch)} && {cmd})"
-    return ([inside(QUICK)] if quick else []) + ([inside(
-        f"{python()} {DIR}/jig.py queue --part {' '.join(map(shell_word, tests))} -- <this repo's command for these tests, in AGENTS.md>")]
-        if tests else [])
+    plan = handed(data, tests)
+    return ([inside(QUICK)] if quick else []) + (
+        [inside(f"{python()} {DIR}/jig.py check --changed")] if plan.files or plan.checks else []) + (
+        [inside(by_hand(plan.rest))] if plan.rest else [])
+
+
+def by_hand(tests: list[str]) -> str:
+    """The command for TESTS that no runner in the map takes."""
+    return (f"{python()} {DIR}/jig.py queue --part {' '.join(map(shell_word, tests))} -- "
+            "<this repo's command for these tests, in AGENTS.md>")
 
 
 def gate_waits(board: Board, name: str, where: Path) -> tuple[str, list[str]]:
@@ -15358,7 +15654,7 @@ def gate_waits(board: Board, name: str, where: Path) -> tuple[str, list[str]]:
     if not why:
         return "", said
     return (f"{' and '.join(why)} in {gate_scratch(name)}: "
-            + " and ".join(f"`{c}`" for c in gate_commands(gate_scratch(name), not (quick and quick[0]), tests)), said)
+            + " and ".join(f"`{c}`" for c in gate_commands(board.data, gate_scratch(name), not (quick and quick[0]), tests)), said)
 
 
 def last_checked_on(ties: Ties, rev: str) -> str | None:
@@ -15515,7 +15811,7 @@ def cmd_checked(root: Path, args) -> int:
     log_event({"run": r["run"], "checked": head})
     where = shown_output(r)
     if not run_passed(r):
-        why = f"failed (exit {r['exit']})" if r["exit"] else "no pass, since a file changed while it ran"
+        why = f"timed out after {r['timeout']}s" if r.get("timeout") else f"failed (exit {r['exit']})" if r["exit"] else "no pass, since a file changed while it ran"
         print(f"checked {head[:12]}: {why}, {cost(r)}. Its output: {where}")
         return 1
     if whole and (bad := failed_since(Ties(Board.load(root).data), r, runs)):
@@ -15566,6 +15862,142 @@ def one_core() -> bool:
     """Whether the newest two complete checks each held three cores or more and used about one."""
     last = [r for r in runs_here() if r["kind"] == "complete" and r.get("checked") and run_passed(r)][-2:]
     return len(last) == 2 and all(r["held"] >= 3 and r["used"] is not None and r["used"] < 1.2 for r in last)
+
+
+# ---------------------------------------------------------------- reviews/runners
+# `jig check`: hands the tests that are due to the commands the systems map names for them.
+
+class Due(NamedTuple):
+    """What a `jig check` has to run, and what it leaves out."""
+    run: Handed
+    kept: dict[str, list[str]]    # the commit a kept pass was made at -> its tests
+    helpers: list[str]
+
+
+class Start(NamedTuple):
+    """One command to start."""
+    what: str           # as the messages name it
+    line: str
+    tests: list[str]    # what it is handed, by the names a record holds
+    limit: int
+    longer: str         # where the map takes a longer limit
+
+
+def due(root: Path, ties: Ties, trunk: str, systems: list[str], again: bool, held: list[str] | None) -> Due:
+    """What is due on the files here: the tests of SYSTEMS, or with none those of the parts the change
+    here touches, less those whose pass counts. AGAIN: none left out. HELD is what a queued run's
+    passed file says, which then answers alone: a complete check goes by what it started with."""
+    tree = worktree_tree(root)
+    if not tree:
+        die("nothing started: git can't read the files here")
+    if systems:
+        if unknown := [n for n in systems if n not in ties.index]:
+            die(f"{', '.join(unknown)}: no such system in {SYSTEMS}", 2)
+        tests, helpers = list(dict.fromkeys(t for n in systems for t in ties.tests_in(n, tree))), []
+    else:
+        change = owed_tests(ties, tree_of(git("merge-base", trunk, "HEAD")), tree).change
+        tests, helpers = change.tests, change.helpers
+    if held is not None:
+        return Due(handed(ties.data, [t for t in tests if t not in held]), {}, helpers)
+    got = {} if again else newest_results(ties, runs_here(), tree, tests)
+    kept: dict[str, list[str]] = {}
+    for t in tests:
+        if t in got and got[t][0]:
+            kept.setdefault(passed_at(got[t][1], t)[:12], []).append(t)
+    out = {t for ts in kept.values() for t in ts}
+    return Due(handed(ties.data, [t for t in tests if t not in out]), kept, helpers)
+
+
+def starts(plan: Handed) -> list[Start]:
+    """The commands PLAN takes: each runner once, with all its files, then each system's own check."""
+    out = [Start(f"`{r.run}`", r.run.replace("{files}", " ".join(map(shlex.quote, files))), files, r.timeout or TIME_LIMIT,
+                 f"`timeout` in its `test_files` entry in {SYSTEMS}") for r, files in plan.files]
+    return out + [Start(name, c.cmd, [name], c.timeout or TIME_LIMIT,
+                        f"`timeout` in system `{c.system}`'s `check` in {SYSTEMS}: {{\"cmd\": …, \"timeout\": <seconds>}}")
+                  for name, c in plan.checks]
+
+
+def bounded(s: Start, _cmd: list[str], full: bool, begin, keep: Path) -> dict:
+    """run_in_slot for S: in the slot this process holds already, and for no longer than its limit."""
+    held = int(os.environ.get("JIG_QUEUE_WIDTH") or 1)
+    env, ended = {**os.environ, **begin(held)}, []
+
+    def run() -> int:
+        ended.append(run_bounded(s.line, keep, s.limit, env))
+        return ended[0].exit
+    return {**measured(held, run), "stopped": ended[0].stopped, **({"timeout": s.limit} if ended[0].late else {})}
+
+
+def run_one(root: Path, ties: Ties, s: Start, held: Path | None) -> tuple[dict, dict[str, bool]]:
+    """Run S, and return how it ended and what it says of each test: passed, failed, or, left out,
+    nothing. HELD: the passed file of the queued run this is part of, which takes its passes in place of
+    a record of its own, since that run's record answers for them."""
+    if not held:
+        run = recorded_run(root, "part", ["bash", "-c", s.line], s.tests, lambda _tree: {},
+                           lambda cmd, full, begin, keep: bounded(s, cmd, full, begin, keep))
+        return run, results(ties, run)
+    with tempfile.TemporaryDirectory() as tmp:
+        passed = Path(tmp) / "passed"
+        passed.touch()
+        run = bounded(s, [], False, lambda _held: {"JIG_PASSED": str(passed)}, Path(tmp) / "out")
+        named = lines_of(passed)
+    said = dict.fromkeys(named or (s.tests if run["exit"] == 0 else []), True)
+    for t in said:
+        append_line(held, t)
+    return run, said if run["exit"] == 0 else {**dict.fromkeys(s.tests, False), **said}
+
+
+def run_due(root: Path, args) -> int:
+    """`jig check --changed` and `--system`: run everything due, and fail when any of it did."""
+    board = Board.load(root)
+    ties, held = Ties(board.data), Path(os.environ["JIG_PASSED"]) if os.environ.get("JIG_PASSED") else None
+    what = due(root, ties, board.trunk, args.system or [], args.again, lines_of(held) if held else None)
+    todo = starts(what.run)
+    if todo and not in_a_run():
+        # Itself again, inside a slot: what is due is read once the run holds it, since the files may
+        # change while it waits.
+        again = [*(["--system", *args.system] if args.system else ["--changed"]), *(["--again"] if args.again else [])]
+        return run_in_slot([sys.executable, str(Path(__file__).resolve()), "check", *again])["exit"]
+    for commit, tests in what.kept.items():
+        print(f"passed at {commit}, not run: {', '.join(tests)}")
+    if what.helpers:
+        print(f"not run: {', '.join(what.helpers)}, which no runner in `test_files` takes, though one takes others of the same entry")
+    if what.run.rest:
+        print(f"can't run {', '.join(what.run.rest)}: no runner in `test_files` takes "
+              f"{'them' if len(what.run.rest) > 1 else 'it'} ({SYSTEMS}). By hand: {by_hand(what.run.rest)}")
+    if not todo:
+        print("nothing to run")
+        return 0
+    os.chdir(root)
+    bad = 0
+    for s in todo:
+        print(f"running {s.what}" + (f" on {', '.join(s.tests)}" if s.tests != [s.what] else f": {s.line}"), flush=True)
+        run, said = run_one(root, ties, s, held)
+        failed = [t for t in s.tests if said.get(t) is False]
+        if run.get("timeout"):
+            print(f"{s.what} ran past its {s.limit}s and was ended, which counts as failed. If it needs longer, set {s.longer}")
+        elif run["exit"]:
+            print(f"{s.what} failed (exit {run['exit']})")
+        if run["exit"]:
+            bad += 1
+            print(f"  no pass: {', '.join(failed)}")
+        if unsaid := [t for t in s.tests if t not in said]:
+            print(f"  not recorded as passed: {', '.join(unsaid)}: a change touched them while they ran, or the runner named "
+                  "others in $JIG_PASSED and not them")
+        if run["stopped"]:
+            return run["exit"]
+    print(f"{len(todo) - bad} of {len(todo)} passed" if bad else "passed")
+    return 1 if bad else 0
+
+
+def cmd_check(root: Path, args) -> int:
+    """`jig check`: the tests a change touches, or some systems', by the commands the systems map names;
+    alone, or with --full, the repo's check.sh at its two levels."""
+    if args.changed or args.system:
+        return run_due(root, args)
+    if args.again and not args.full:
+        die("--again goes with --changed, --system or --full: it leaves nothing out", 2)
+    return check_script(root, args.full, args.again)
 
 
 # ---------------------------------------------------------------- reviews/steps
@@ -16251,14 +16683,14 @@ def say_check(board: Board, where: Path, scratch: str, holds: str) -> None:
     """Print what the gate's checkout at WHERE owes: the quick check, and the tests the job touches
     that no kept pass answers for. `jig queue` records both, and `jig mark gated` reads the records."""
     owed, quick = gate_owed(board, where), quick_result(tree_of(git("rev-parse", "HEAD", cwd=str(where))))
-    todo = gate_commands(scratch, not (quick and quick[0]), owed.run)
+    todo = gate_commands(board.data, scratch, not (quick and quick[0]), owed.run)
     print(f"{holds} " + ("Run these there; jig never runs them:\n" if todo else "Nothing is left to run there.\n"))
     for cmd in todo:
         print(f"  {cmd}")
     if todo:
         step = role_settings(board.data)[0]["checker"]
         print(f"\nA checker runs them, in the gate step: tier {step['tier']}, effort {step['effort']}.")
-    for line in filter(None, [*owed_lines(owed), left_line(owed.change)]):
+    for line in filter(None, [*owed_lines(owed), users_line(owed.change, board.trunk), left_line(owed.change)]):
         print(line)
     print("The list holds only what the systems map and the tests' own imports show.\n")
 
@@ -19724,6 +20156,10 @@ def check_rules(root: Path, board: Board, *, staged: bool) -> list[str]:
         out += classify_rules(staged, in_index(EXPORT, staged), links_of(cfg).visibility)
     if SYSTEMS in paths and (raw := in_index(SYSTEMS, staged)):
         out += systems_problems(raw)
+    if {SYSTEMS, CHECK} & set(guarded) and not in_index(CHECK, staged):
+        if keys := checks_need_script(config_of(in_index(SYSTEMS, staged))):
+            out.append(f"{SYSTEMS}: {', '.join(keys)}: this repo has no {CHECK}, so nothing would run it: copy "
+                       f"{CHECK_TEMPLATE} there and put a command in its quick part")
     # Genre folders are a metarepo's docs tree alone: judged by the config as this commit leaves it.
     if (SYSTEMS in paths or CONFIG in paths) and "genres" in config_of(in_index(SYSTEMS, staged)):
         conf = config_of(in_index(CONFIG, staged)) or board.data
@@ -20543,6 +20979,7 @@ def cmd_survey(root: Path, args) -> int:
     report["boards_missing"] = [f for f in boards if page_in(f, set(files)) not in files]
     report["boards_unpaged"] = [{"path": f, "page": p} for f, p in unpaged_build(board, files)]
     report.update(systems_findings(board, files, src))
+    report.update(runner_gaps(board, files))
     report["frozen"] = list(frozen_systems(board))
     have = set(files)
 
@@ -20793,9 +21230,29 @@ def cmd_survey(root: Path, args) -> int:
         for f in report["code_unclaimed"]:
             print(f"  {f}: {origin_line(origin[f])}")
     if report["systems_untested"]:
-        print(f"\nSystems with no tests: list each one's test files or smoke sections under `tests` in {SYSTEMS}:")
+        print(f"\nSystems with no tests and no check: list each one's test files or smoke sections under `tests` in {SYSTEMS}, "
+              "or the command that guards it as its `check`:")
         for n in report["systems_untested"]:
             print(f"  {n}")
+    if report["tests_unnamed"]:
+        print(f"\nTest files `test_files` matches that no system names, so a gate runs one only when a job changes it or a file it "
+              f"imports: add each to the `tests` of the system it guards in {SYSTEMS}:")
+        for f in report["tests_unnamed"]:
+            print(f"  {f}")
+    if report["test_globs_empty"]:
+        print(f"\n`test_files` globs in {SYSTEMS} that match no file:")
+        for g in report["test_globs_empty"]:
+            print(f"  {g}")
+    if report["tests_unmatched"]:
+        print("\n`tests` entries `test_files` matches nowhere. A helper goes under a glob in the system's `tests`, where it owes "
+              "nothing; a test run by hand stays listed:")
+        for e in report["tests_unmatched"]:
+            print(f"  {e['system']}: {e['entry']}")
+    if report["tests_partly"]:
+        print("\n`tests` entries `test_files` matches in part. The files left over owe nothing; if one is a test, give "
+              "`test_files` a glob that matches it:")
+        for e in report["tests_partly"]:
+            print(f"  {e['system']}: {e['entry']}: {', '.join(e['left'])}")
     if report["pages_no_code"]:
         print(f"\nSystem pages covering no code: each one's `code` globs in {SYSTEMS} match no tracked file:")
         for e in report["pages_no_code"]:
@@ -22388,6 +22845,12 @@ def main(argv: list[str] | None = None) -> int:
     ck = sub.add_parser("checked", help="record the newest run on HEAD's files, a complete check first, and say how it went")
     ck.add_argument("--owner", metavar="WORDS", help="record the owner accepting a partial check at HEAD, in their own words")
     ck.add_argument("--trace", nargs="?", const="", metavar="COMMAND", help="on trunk: the merges since the last complete check, and the bisect that finds the one breaking COMMAND")
+    ch = sub.add_parser("check", help="run the tests a change touches, by the commands the systems map names; alone, the repo's check.sh")
+    which = ch.add_mutually_exclusive_group()
+    which.add_argument("--changed", action="store_true", help="the tests `jig next` and `jig gate` name that have no pass, and each changed system's own check")
+    which.add_argument("--system", nargs="+", metavar="NAME", help="these systems' test files and checks, less those that passed and nothing touches")
+    which.add_argument("--full", action="store_true", help="the complete check, as `jig queue --full`")
+    ch.add_argument("--again", action="store_true", help="leave nothing out for having passed")
     qu = sub.add_parser("queue", help="run a command holding one of the machine's slots and its tokens; with none, the settings and every run")
     qu.add_argument("--full", action="store_true", help="run the complete check, `check.sh --full`, in the checkout `jig checkout check` makes, and record it; takes no command")
     qu.add_argument("--again", action="store_true", help="with --full: carry no test over from the last check")
@@ -22585,7 +23048,7 @@ def main(argv: list[str] | None = None) -> int:
     load_genres(root)
     fn = {
         "init": cmd_init, "install-hooks": cmd_install_hooks, "status": cmd_status,
-        "open": cmd_open, "checkout": cmd_checkout, "reserve": cmd_reserve, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "checked": cmd_checked, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,
+        "open": cmd_open, "checkout": cmd_checkout, "reserve": cmd_reserve, "share": cmd_share, "mark": cmd_mark, "merge": cmd_merge, "rules": cmd_rules, "checked": cmd_checked, "check": cmd_check, "queue": cmd_queue, "decision": cmd_decision, "glossary": cmd_glossary_term, "ideas": cmd_ideas,
         "sync": cmd_sync, "cites": cmd_cites, "links": cmd_links, "reviewed": cmd_reviewed,
         "handoff": cmd_handoff, "gate": gate_with_exports, "hook": cmd_hook,
         "roles": cmd_roles, "flows": cmd_flows, "next": cmd_next,
