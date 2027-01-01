@@ -46,7 +46,7 @@ staging/items staging/staging
 privacy/search
 data/data
 designers/designers
-reviews/sync reviews/handoff reviews/checkouts reviews/touched reviews/runs reviews/checks reviews/steps reviews/gate
+reviews/sync reviews/handoff reviews/checkouts reviews/touched reviews/runs reviews/checks reviews/runners reviews/steps reviews/gate
 export/export
 rig/wave rig/rig
 grants/grants

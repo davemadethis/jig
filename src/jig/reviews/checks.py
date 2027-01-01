@@ -18,7 +18,7 @@ from jig.board.map import SYSTEMS
 from jig.queue.queue import run_id
 from jig.reviews.checkouts import end_scratch, gate_holds, gate_scratch, here_scratch
 from jig.reviews.sync import changed_since
-from jig.reviews.touched import Change, Ties, spends_no_check
+from jig.reviews.touched import Change, Ties, handed, spends_no_check
 from jig.reviews.runs import (
     check_counts, ended, failed_since, jig_vars, kept_dir, log_event, newest_complete, newest_results, passed_at,
     quick_result, run_passed, runs_here)
@@ -68,7 +68,7 @@ def unchecked_since(commit: str, branch: str, board: Board) -> list[str]:
 def owed_tests(ties: Ties, old: str, new: str) -> Owed:
     """The one list `jig next` and `jig gate` name: the tests of the parts the change from OLD to NEW
     changed, less those with a pass that counts on NEW's files."""
-    change = ties.change(old, new) or Change([], set(), [], [], [], [], [])
+    change = ties.change(old, new) or Change([], set(), [], [], [], [], [], [])
     got = newest_results(ties, runs_here(), new, change.tests)
     kept = {t: got[t][1] for t in change.tests if t in got and got[t][0]}
     return Owed(change, [t for t in change.tests if t not in kept], [t for t in change.tests if t in got and not got[t][0]], kept)
@@ -92,6 +92,9 @@ def owed_lines(owed: Owed) -> list[str]:
             at.setdefault(passed_at(r, t)[:12], []).append(t)
         out.append("passed already, and nothing since touches them: "
                    + "; ".join(f"{', '.join(ts)} (at {c})" for c, ts in at.items()))
+    if change.helpers:
+        out.append(f"not run: {', '.join(change.helpers)}, which no runner in `test_files` takes, though one takes others of the "
+                   "same entry")
     if change.bare:
         out.append(f"no tests listed for {', '.join(change.bare)}: list them in {SYSTEMS}")
     return out
@@ -124,13 +127,21 @@ def gate_owed(board: Board, where: Path) -> Owed:
     return owed_tests(Ties(board.data), tree_of(git("merge-base", board.trunk, head)), tree_of(head))
 
 
-def gate_commands(scratch: str, quick: bool, tests: list[str]) -> list[str]:
-    """What is still to run in the gate checkout SCRATCH, as commands. A subshell each: a shell left
+def gate_commands(data: dict, scratch: str, quick: bool, tests: list[str]) -> list[str]:
+    """What is still to run in the gate checkout SCRATCH, as commands: TESTS through `jig check` where the
+    map DATA says what runs them, the others by hand. A subshell each: a shell left
     inside the checkout would sit in a deleted folder once it's removed."""
     inside = lambda cmd: f"(cd {shell_word(scratch)} && {cmd})"
-    return ([inside(QUICK)] if quick else []) + ([inside(
-        f"{python()} {DIR}/jig.py queue --part {' '.join(map(shell_word, tests))} -- <this repo's command for these tests, in AGENTS.md>")]
-        if tests else [])
+    plan = handed(data, tests)
+    return ([inside(QUICK)] if quick else []) + (
+        [inside(f"{python()} {DIR}/jig.py check --changed")] if plan.files or plan.checks else []) + (
+        [inside(by_hand(plan.rest))] if plan.rest else [])
+
+
+def by_hand(tests: list[str]) -> str:
+    """The command for TESTS that no runner in the map takes."""
+    return (f"{python()} {DIR}/jig.py queue --part {' '.join(map(shell_word, tests))} -- "
+            "<this repo's command for these tests, in AGENTS.md>")
 
 
 def gate_waits(board: Board, name: str, where: Path) -> tuple[str, list[str]]:
@@ -154,7 +165,7 @@ def gate_waits(board: Board, name: str, where: Path) -> tuple[str, list[str]]:
     if not why:
         return "", said
     return (f"{' and '.join(why)} in {gate_scratch(name)}: "
-            + " and ".join(f"`{c}`" for c in gate_commands(gate_scratch(name), not (quick and quick[0]), tests)), said)
+            + " and ".join(f"`{c}`" for c in gate_commands(board.data, gate_scratch(name), not (quick and quick[0]), tests)), said)
 
 
 def last_checked_on(ties: Ties, rev: str) -> str | None:
@@ -311,7 +322,7 @@ def cmd_checked(root: Path, args) -> int:
     log_event({"run": r["run"], "checked": head})
     where = shown_output(r)
     if not run_passed(r):
-        why = f"failed (exit {r['exit']})" if r["exit"] else "no pass, since a file changed while it ran"
+        why = f"timed out after {r['timeout']}s" if r.get("timeout") else f"failed (exit {r['exit']})" if r["exit"] else "no pass, since a file changed while it ran"
         print(f"checked {head[:12]}: {why}, {cost(r)}. Its output: {where}")
         return 1
     if whole and (bad := failed_since(Ties(Board.load(root).data), r, runs)):

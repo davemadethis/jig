@@ -258,7 +258,7 @@ def say_check(board: Board, where: Path, scratch: str, holds: str) -> None:
     """Print what the gate's checkout at WHERE owes: the quick check, and the tests the job touches
     that no kept pass answers for. `jig queue` records both, and `jig mark gated` reads the records."""
     owed, quick = gate_owed(board, where), quick_result(tree_of(git("rev-parse", "HEAD", cwd=str(where))))
-    todo = gate_commands(scratch, not (quick and quick[0]), owed.run)
+    todo = gate_commands(board.data, scratch, not (quick and quick[0]), owed.run)
     print(f"{holds} " + ("Run these there; jig never runs them:\n" if todo else "Nothing is left to run there.\n"))
     for cmd in todo:
         print(f"  {cmd}")
