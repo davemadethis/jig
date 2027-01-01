@@ -20,11 +20,11 @@ def cmd_delegate(args) -> int:
     loc = repo_path(args.repo)
     if loc is None:
         die(f"refused: {unknown_repo(args.repo)}", 2)
-    text, why = launcher_of(loc)
+    launcher, why = launcher_of(loc)
     if why:
         die(f"refused: {args.repo}: {why}", 2)
     try:
-        return launch(loc, text, words, DELEGATE_SECONDS)
+        return launch(loc, launcher, words, DELEGATE_SECONDS)
     except subprocess.TimeoutExpired:
-        die(f"{args.repo}'s launcher was stopped after {DELEGATE_SECONDS} seconds: it may have done part of "
-            "what you asked, so look there before you run it again", 1)
+        die(f"{args.repo}'s launcher was stopped after {DELEGATE_SECONDS} seconds: it may have done part of what you "
+            "asked, and what it started may still be running, so look there before you run it again", 1)

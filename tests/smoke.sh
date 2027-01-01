@@ -10448,10 +10448,13 @@ msg="delegate: a command that writes runs in a repo on jig, from another repo, a
 printf '# W\n\nx\n' > .jig/project/specs/w.md; ( cd "$OF" && python3 "$P/jig/jig.py" delegate on -- item id .jig/project/specs/w.md >/dev/null ); a=$?
 out=$(cd "$OF" && python3 "$P/jig/jig.py" delegate on -- merge nosuch 2>&1); rc=$?
 expect_pass sh -c "test $a = 0 && grep -q '^id: 01' .jig/project/specs/w.md && test $rc != 0 && echo \"\$0\" | grep -q nosuch" "$out"; [ "$fail" = 0 ] || echo "$out"; rm .jig/project/specs/w.md
+msg="delegate: update run in a repo on jig keeps its templates, and changes nothing where trunk holds this jig"
+( cd "$OF" && python3 "$P/jig/jig.py" delegate on -- update --apply >/dev/null 2>&1 ); a=$?
+expect_pass sh -c "test $a = 0 && test -z \"\$(git status --porcelain)\" && test -d .jig/process/templates"; [ "$fail" = 0 ] || git status --short; git reset -q --hard
 msg="delegate: a name not listed, a repo with no dotfolder and no command are refused, and nothing runs"
 : > "$ASKLOG"; o1=$($J delegate OF -- status 2>&1); a=$?; o2=$($J delegate brindle -- status 2>&1); b=$?; $J delegate of >/dev/null 2>&1; c=$?
 expect_pass sh -c "test '$a $b $c' = '2 2 2' && echo \"\$0\" | grep -q \"'OF' isn't in\" && echo \"\$1\" | grep -q 'no .jig, .cjig or .fjig' && test ! -s '$ASKLOG'" "$o1" "$o2"; [ "$fail" = 0 ] || echo "$o1 / $o2"
-msg="delegate: a command that never ends is stopped at the limit, and fails saying it may have done part"
+msg="delegate: a command that never ends is stopped at the limit, and fails saying it may have done part, which may still be running"
 echo 'exec sleep 60' > "$OF/hook.sh"
 out=$(python3 - 2>&1 <<PY
 import importlib.util
@@ -10459,7 +10462,7 @@ s = importlib.util.spec_from_file_location("j", "$P/jig/jig.py"); j = importlib.
 assert j.DELEGATE_SECONDS == 600
 j.DELEGATE_SECONDS = 1; j.main(["delegate", "of", "--", "gate", "x"])
 PY
-); rc=$?; rm "$OF/hook.sh"; expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'stopped after 1 seconds: it may have done part'" "$out"; [ "$fail" = 0 ] || echo "$out"
+); rc=$?; rm "$OF/hook.sh"; expect_pass sh -c "test $rc = 1 && echo \"\$0\" | grep -q 'stopped after 1 seconds: it may have done part .* may still be running'" "$out"; [ "$fail" = 0 ] || echo "$out"
 $J repos remove brindle >/dev/null 2>&1
 
 # A family whose docs-only head runs jig and one of whose members doesn't.

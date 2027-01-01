@@ -12,8 +12,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from jig.base.paths import DIR
-from jig.base.git import cwd_env, show_at
-from jig.base.files import write_text
+from jig.base.git import cwd_env, git, show_at
 from jig.board.board import dotfolder
 from jig.registry.registry import repo_matches, repo_path, unknown_repo
 from jig.family.family import repo_trunk
@@ -46,32 +45,39 @@ def ask(loc: Path) -> Answer:
 
 
 def launcher_of(loc: Path) -> tuple[str, str]:
-    """The launcher of the repo at LOC, its text as trunk there holds it; "" and why when it has none."""
+    """The path of the launcher trunk holds in the repo at LOC; "" and why when it has none."""
     flavor, two = dotfolder(loc)
     if not flavor:
         return "", two or "no .jig, .cjig or .fjig there holds process/config.json"
     path, trunk = f"{flavor}/{flavor[1:]}.py", repo_trunk(loc)
-    text = show_at(trunk, path, loc)
-    return (text + "\n", "") if text else ("", f"{trunk} there has no {path}")
+    for p in (path, f"{flavor}/process/config.json"):
+        if not show_at(trunk, p, loc):
+            return "", f"{trunk} there has no {p}"
+    return path, ""
 
 
-def launch(loc: Path, text: str, words: list[str], seconds: int, env: dict | None = None, **streams) -> int:
-    """The exit code of the launcher TEXT run on WORDS in the repo at LOC. It runs from a temporary
-    folder: the checkout may hold a branch's copy."""
-    tmp = Path(tempfile.mkdtemp(prefix="jig-ask-"))
+def launch(loc: Path, launcher: str, words: list[str], seconds: int, env: dict | None = None, **streams) -> int:
+    """The exit code of LAUNCHER, a path `launcher_of` gave, run on WORDS in the repo at LOC. What runs is
+    trunk's copy, in a temporary folder: the checkout may hold a branch's. Its flavor's process folder is
+    beside it, as it is there: `jig update` takes a template missing there for one jig dropped."""
+    tmp, own = Path(tempfile.mkdtemp(prefix="jig-ask-")), dict(cwd_env(loc) or os.environ)
     try:
-        write_text(tmp / f"{dotfolder(loc)[0][1:]}.py", text)
-        return subprocess.run([sys.executable, str(next(tmp.iterdir())), *words], cwd=loc, timeout=seconds,
-                              env={**(cwd_env(loc) or os.environ), **(env or {})}, **streams).returncode
+        # An index of its own, so the repo's is neither read nor locked.
+        subprocess.run(["git", "--git-dir", git("rev-parse", "--absolute-git-dir", cwd=loc), "--work-tree", str(tmp),
+                        "restore", "--source", repo_trunk(loc), "--worktree", "--", launcher,
+                        f"{launcher.split('/')[0]}/process"],
+                       cwd=tmp, env={**own, "GIT_INDEX_FILE": str(tmp / "index")}, check=True)
+        return subprocess.run([sys.executable, str(tmp / launcher), *words], cwd=loc, timeout=seconds,
+                              env={**own, **(env or {})}, **streams).returncode
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def hear(loc: Path, text: str, words: list[str], env: dict | None = None) -> tuple[int, str, str]:
+def hear(loc: Path, launcher: str, words: list[str], env: dict | None = None) -> tuple[int, str, str]:
     """`launch` for ASK_SECONDS at most: the exit code, what it printed, and its last line on stderr."""
     # Into files: a process the launcher left behind would hold a pipe open past the time limit.
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        code = launch(loc, text, words, ASK_SECONDS, env, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
+        code = launch(loc, launcher, words, ASK_SECONDS, env, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
         said = []
         for f in (out, err):
             f.seek(0)
@@ -84,13 +90,12 @@ def _ask(loc: Path) -> Answer:
     none = lambda why: Answer({}, {}, why)
     if os.environ.get(ASKED):
         return none("another repo's launcher asked for this, and an asked launcher asks no other")
-    text, why = launcher_of(loc)
+    launcher, why = launcher_of(loc)
     if why:
         return none(why)
-    flavor = dotfolder(loc)[0]
-    said = f"its `{flavor}/{flavor[1:]}.py roadmap --json`"
+    said = f"its `{launcher} roadmap --json`"
     try:
-        code, out, last = hear(loc, text, ["roadmap", "--json"], {ASKED: "1"})
+        code, out, last = hear(loc, launcher, ["roadmap", "--json"], {ASKED: "1"})
         data = json.loads(out)
     except ValueError:
         return none(f"{said} printed no JSON (exit {code}: {last})")

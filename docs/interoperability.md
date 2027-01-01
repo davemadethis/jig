@@ -321,7 +321,7 @@ answer, or one without `items`, its items read `not reached` and the command say
 second way to its state.
 
 These four only read. With `--json` they print JSON whatever the repo lacks. A change to another repo goes through `delegate <reponame> -- <args…>`, which
-runs that repo's launcher, so its own hooks judge the change. Its output and exit code are passed on, and it is stopped after a time limit.
+runs that repo's launcher, so its own hooks judge the change. Its output and exit code are passed on, and it is stopped after a time limit; what it started may still be running, and the error says so.
 
 ## Command surface
 

@@ -63,11 +63,11 @@ The file goes into the target's `.jig/project/staging/`, found with `jig repos`,
 refuses a repo with none. Draft it first and write it there only after the Second reader (A batch): one
 file is a batch of one. Request access to each folder you need with the host's folder-access tool (in
 the Claude desktop app, `request_directory`): `~/.config/jig/` first if you can't read it, then
-exactly `<repo>/.jig/project/staging/`, and to read its `.jig/product/decisions/` and its metarepo's
+`<repo>/.jig/`, whose config, decisions and staging folder these commands read, or the whole repo where it
+runs another flavor, whose launcher is read from git; and to read its metarepo's `.jig/product/decisions/`
 (`jig repos` names the head). If the host has no such tool, ask the owner to add the folder to
 the session. Never stop at "no access": the folder is the owner's to grant. If the repo has no
-`.jig/project/staging/` yet, there is nothing to grant: say so and suggest `/jig:update` in that repo;
-don't create the folder. Say `new` or `update`, and make `destination` as precise as you can,
+staging folder yet, say so and suggest its flavor's update in that repo; don't create the folder. Say `new` or `update`, and make `destination` as precise as you can,
 never an absolute path.
 
 **Attachments.** A file the staged doc relies on (a screenshot, a report, a log) goes in a folder
