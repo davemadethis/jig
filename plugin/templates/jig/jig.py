@@ -19306,8 +19306,9 @@ def cmd_merge(root: Path, args) -> int:
     if not draft and (since := changed_since(gated, branch, board)) and exists_at(branch, CHECK):
         quick = quick_result(tree_of(branch))
         if not (quick and quick[0]):
+            how = "failed" if quick else "hasn't run"
             die(f"{branch} adds {', '.join(since[:5])} to the commit {notes[-1]} names, and the quick check "
-                f"{'failed' if quick else "hasn't run"} on its tip's files: "
+                f"{how} on its tip's files: "
                 f"`(cd {shell_word(board.worktree(name))} && {QUICK})`, then merge again")
         if quick[1]:
             print(f"the quick check skipped {quick[1]}")
