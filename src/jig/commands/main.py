@@ -23,6 +23,7 @@ from jig.registry.registry import (
 from jig.family.family import (
     family_heads, family_line, family_record, kind_of, links_of, listed_config)
 from jig.family.names import with_names
+from jig.family.delegate import cmd_delegate
 from jig.items.attachments import feedback_dir
 from jig.workflows.roles import cmd_flows, cmd_roles, setting_pair
 from jig.systems.owners import cmd_systems
@@ -37,8 +38,8 @@ from jig.cites.cites import cites_report, cmd_cites
 from jig.cites.links import cmd_links, links_line, links_report
 from jig.messages.inbox import NEEDS, cmd_inbox, cmd_inbox_check, cmd_send, cmd_watch
 from jig.staging.items import cmd_item
-from jig.staging.staging import cmd_staging, cmd_staging_check
-from jig.privacy.search import cmd_identity, cmd_privacy, no_key_hint
+from jig.staging.staging import cmd_stage, cmd_staging, cmd_staging_check
+from jig.privacy.search import cmd_identity, cmd_privacy, no_key_hint, staged_finds
 from jig.data.data import cmd_schema
 from jig.designers.designers import (
     cmd_designer, cmd_sketcher, designer_label, designer_pointers, designer_sharers,
@@ -439,6 +440,12 @@ def main(argv: list[str] | None = None) -> int:
     bump.add_argument("--patch", action="store_true", help="Z, the default: nothing the product offers changes")
     bump.add_argument("--version", help="X.Y.Z: the first release, or a jump")
     rl_.add_argument("--force", action="store_true", help="release though files are staged or a hazard's gate refuses; the release commit records it")
+    sg = sub.add_parser("stage", help="move a file written anywhere into the staging folder of the repo it is for")
+    sg.add_argument("file")
+    sg.add_argument("--to", required=True, metavar="REPO", help="the repo, as `jig repos` names it, on any flavor of jig")
+    dg = sub.add_parser("delegate", help="run a command in another repo, through its own launcher: jig delegate <repo> -- <command>…")
+    dg.add_argument("repo")
+    dg.add_argument("words", nargs=argparse.REMAINDER, metavar="-- command")
     st = sub.add_parser("staging", help="list staged files, resolve or drop one, or check headers")
     st.add_argument("action", nargs="?", choices=["resolve", "drop", "check"])
     st.add_argument("file", nargs="*")
@@ -518,6 +525,12 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if args.cmd == "repos":
         return cmd_repos(Path.cwd(), args)   # user config only: works outside any repo
+    if args.cmd == "delegate":
+        return cmd_delegate(args)            # the other repo's command: works outside any repo
+    # Handed over here: the search's system is above staging's.
+    args.finds = staged_finds
+    if args.cmd == "stage":
+        return cmd_stage(args)               # a chat's file: works outside any repo
     if args.cmd == "privacy" and args.action == "identity":
         return cmd_identity(args)            # user config and git's settings: works outside any repo
     if args.cmd == "designer":

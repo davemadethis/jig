@@ -7,9 +7,9 @@ import re
 from pathlib import Path
 
 from jig.base.paths import (
-    DECISIONS, DEFERRED_DIR, DIR, GLOSSARY, IDEAS, PROMISES, RETROS, RULES_DIR, TEMPLATES,
+    DECISIONS, DEFERRED_DIR, DIR, DOCUMENTS, GLOSSARY, IDEAS, NOTES, PROMISES, RETROS, RULES_DIR, TEMPLATES,
     WORKAROUNDS)
-from jig.base.git import at_rev, base, cat_files, git, in_index, matches, renames
+from jig.base.git import at_rev, base, cat_files, diff_names, git, in_index, matches, renames, tracked
 from jig.base.files import read_text
 from jig.base.markdown import clip, heading_lines, link_targets, page_sections, sentences
 from jig.board.board import Board
@@ -440,6 +440,25 @@ def heading_rules(trunk: str, staged: bool, paths: list[str], not_docs: list[str
                            f"is the address `{f} § {copies[0][1]}` cites, so a page "
                            f"holds each once. Rename one or join the sections ({RULES_DIR}/rules-docs.md, Documentation)")
     return out
+
+
+def stray_rules(root: Path, data: dict, trunk: str, staged: bool) -> list[str]:
+    """A new Markdown file under docs/ or at the root that has no home there, as survey judges one.
+    One the base has already, moved or not, is survey's to list. DATA is the config with the systems
+    map this change leaves."""
+    new = {f for f in diff_names("--diff-filter=A", "-M", base(trunk), *(["--cached"] if staged else []))
+           if f.endswith(".md") and (f.startswith("docs/") or "/" not in f and not f.startswith("LICENSE"))}
+    if not new:
+        return []
+    deep = data.get("deep_subsystems")
+    pages = named_pages(data)
+    homeless = doc_homes(root, tracked(root), data.get("not_docs") or [], lambda f: in_index(f, staged and f in new),
+                         deep, pages, new, names=False)
+    # A page in the wrong place is a page still: page_form_rules and survey say where it goes.
+    return [f"{e['path']} has no home: a note for the owner goes in {NOTES}/, a report in {DOCUMENTS}/, and a page "
+            f"has an Invariants section or its system names it in {SYSTEMS} ({RULES_DIR}/rules-docs.md, Homes)"
+            for e in homeless if e["kind"] in ("stray", "genre", "rules", "copy")
+            or "/" not in e["path"] and e["path"] not in pages]
 
 
 def form_entries(root: Path, files: list[str], board: dict, read, only: set[str]) -> list[dict]:

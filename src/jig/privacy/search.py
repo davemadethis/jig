@@ -24,7 +24,7 @@ from jig.base.git import (
 from jig.base.files import python, read_json, read_text, write_text
 from jig.board.board import Board, config_here, config_of, trunk_show
 from jig.registry.names import TOOL_NAME, name_in, repo_token, token_key, token_key_file
-from jig.registry.registry import checkout_of, load_repos, repo_names, repos_file
+from jig.registry.registry import checkout_of, declared, load_repos, repo_names, repos_file
 from jig.family.family import (
     every_config, export_targets, family_heads, family_names_here, head_key, links_of, listed_config)
 from jig.family.names import entry_labels, entry_of, https_form, my_entry
@@ -345,6 +345,21 @@ def privacy_scan(root: Path, refs: list, remote: str, files: list | tuple = (), 
         for n, s in enumerate(read_raw(f).split("\n"), 1):
             look(f"{f.relative_to(root).as_posix()}:{n}", ("doc", str(f)), s)
     return finds
+
+
+def staged_finds(there: Path, folder: Path) -> list[str]:
+    """Each place in the files of FOLDER, bound for the repo at THERE, that names what anyone who can
+    read that repo may not: the file, the line and the kind, never the text. None for a private one."""
+    conf = declared(there)[0]
+    if links_of(conf).visibility != "public":
+        return []
+    terms, out = privacy_terms(there, conf), []
+    for f in sorted(p for p in folder.rglob("*") if p.is_file()):
+        name = f.relative_to(folder).as_posix()
+        for n, s in enumerate([name, *(blob_text(f.read_bytes())[0] or "").split("\n")]):
+            out += [(f"{name}:{n}" if n else f"the name of {name}") + f" ({kind})" for kind in
+                    dict.fromkeys(k for _, _, k, _ in privacy_spans(s, terms))]
+    return out
 
 
 def remote_is_public(url: str) -> bool:

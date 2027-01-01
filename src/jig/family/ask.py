@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 from jig.base.paths import DIR
 from jig.base.git import cwd_env, show_at
-from jig.base.files import read_text, write_text
+from jig.base.files import write_text
 from jig.board.board import dotfolder
 from jig.registry.registry import repo_matches, repo_path, unknown_repo
 from jig.family.family import repo_trunk
@@ -45,38 +45,59 @@ def ask(loc: Path) -> Answer:
     return _ask(loc.resolve())
 
 
+def launcher_of(loc: Path) -> tuple[str, str]:
+    """The launcher of the repo at LOC, its text as trunk there holds it; "" and why when it has none."""
+    flavor, two = dotfolder(loc)
+    if not flavor:
+        return "", two or "no .jig, .cjig or .fjig there holds process/config.json"
+    path, trunk = f"{flavor}/{flavor[1:]}.py", repo_trunk(loc)
+    text = show_at(trunk, path, loc)
+    return (text + "\n", "") if text else ("", f"{trunk} there has no {path}")
+
+
+def launch(loc: Path, text: str, words: list[str], seconds: int, env: dict | None = None, **streams) -> int:
+    """The exit code of the launcher TEXT run on WORDS in the repo at LOC. It runs from a temporary
+    folder: the checkout may hold a branch's copy."""
+    tmp = Path(tempfile.mkdtemp(prefix="jig-ask-"))
+    try:
+        write_text(tmp / f"{dotfolder(loc)[0][1:]}.py", text)
+        return subprocess.run([sys.executable, str(next(tmp.iterdir())), *words], cwd=loc, timeout=seconds,
+                              env={**(cwd_env(loc) or os.environ), **(env or {})}, **streams).returncode
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def hear(loc: Path, text: str, words: list[str], env: dict | None = None) -> tuple[int, str, str]:
+    """`launch` for ASK_SECONDS at most: the exit code, what it printed, and its last line on stderr."""
+    # Into files: a process the launcher left behind would hold a pipe open past the time limit.
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        code = launch(loc, text, words, ASK_SECONDS, env, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
+        said = []
+        for f in (out, err):
+            f.seek(0)
+            said.append(f.read().decode("utf-8", errors="replace"))
+    return code, said[0], (said[1].strip().splitlines() or ["nothing on stderr"])[-1]
+
+
 @functools.cache
 def _ask(loc: Path) -> Answer:
     none = lambda why: Answer({}, {}, why)
     if os.environ.get(ASKED):
         return none("another repo's launcher asked for this, and an asked launcher asks no other")
-    flavor, two = dotfolder(loc)
-    if two:
-        return none(two)
-    path, trunk = f"{flavor}/{flavor[1:]}.py", repo_trunk(loc)
-    launcher = show_at(trunk, path, loc)
-    if not launcher:
-        return none(f"{trunk} there has no {path}")
-    said = f"its `{path} roadmap --json`"
-    tmp = Path(tempfile.mkdtemp(prefix="jig-ask-"))
+    text, why = launcher_of(loc)
+    if why:
+        return none(why)
+    flavor = dotfolder(loc)[0]
+    said = f"its `{flavor}/{flavor[1:]}.py roadmap --json`"
     try:
-        write_text(tmp / f"{flavor[1:]}.py", launcher + "\n")
-        # Into files: a process the launcher left behind would hold a pipe open past the time limit.
-        with open(tmp / "out", "wb") as out, open(tmp / "err", "wb") as err:
-            code = subprocess.run([sys.executable, str(tmp / f"{flavor[1:]}.py"), "roadmap", "--json"], cwd=loc,
-                                  env={**(cwd_env(loc) or os.environ), ASKED: "1"}, stdin=subprocess.DEVNULL,
-                                  stdout=out, stderr=err, timeout=ASK_SECONDS).returncode
-        last = (read_text(tmp / "err", errors="replace").strip().splitlines() or ["nothing on stderr"])[-1]
-        try:
-            data = json.loads(read_text(tmp / "out", errors="replace"))
-        except ValueError:
-            return none(f"{said} printed no JSON (exit {code}: {last})")
+        code, out, last = hear(loc, text, ["roadmap", "--json"], {ASKED: "1"})
+        data = json.loads(out)
+    except ValueError:
+        return none(f"{said} printed no JSON (exit {code}: {last})")
     except subprocess.TimeoutExpired:
         return none(f"{said} gave no answer in {ASK_SECONDS} seconds")
     except OSError as e:
         return none(f"{said} didn't run: {e}")
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
     items = data.get("items") if isinstance(data, dict) and data.get("interop_version") == 1 else None
     if not isinstance(items, dict):
         return none(f"{said} has no `interop_version` 1 with `items`")

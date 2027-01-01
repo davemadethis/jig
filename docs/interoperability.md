@@ -109,7 +109,8 @@ same name, `<slug>/`.
 - The commit hook refuses a `<slug>/` with no `<slug>.md` beside it.
 
 `stage --to <reponame>` stages across flavors, through the target's launcher. It writes into the
-target's staging folder directly only when no launcher can be reached. Every staged item passes a
+target's staging folder directly only when no launcher can be reached. A launcher takes the file in by
+`staging intake <file>`, its attachments folder beside it. Every staged item passes a
 privacy scan, which says where it found something and never repeats what it found, and then the
 target's own check.
 
@@ -320,7 +321,7 @@ answer, or one without `items`, its items read `not reached` and the command say
 second way to its state.
 
 These four only read. With `--json` they print JSON whatever the repo lacks. A change to another repo goes through `delegate <reponame> -- <args…>`, which
-runs that repo's launcher, so its own hooks judge the change.
+runs that repo's launcher, so its own hooks judge the change. Its output and exit code are passed on, and it is stopped after a time limit.
 
 ## Command surface
 
@@ -378,8 +379,7 @@ jig meets the contract except for these points.
   into an entry, as `designer` and `product_designers`.
 - **Dotfolder.** jig looks for all three to read a repo's config: its name, its trunk, its `head`,
   its family's name and its `data.schema`. Of a repo on another flavor it also reads `cites.json` and the
-  staging folder, and asks the launcher for the rest. It refuses to
-  forward a staged file to a repo without one. So a member whose head runs another flavor plans from its
+  staging folder, and asks the launcher for the rest. So a member whose head runs another flavor plans from its
   own roadmap. `jig repos` lists a repo with no dotfolder as an ortho.
 - **Declaration.** `jig repos add` refuses a repo whose config lacks one of the four required keys, or can't be read. The
   list marks such a repo, and no other command stops for it: the commit hook doesn't ask for the
@@ -389,10 +389,9 @@ jig meets the contract except for these points.
   A repo whose head isn't on the machine is called a para, whatever its head is.
 - **Launcher.** The hooks run trunk's copy of `jig.py`. A command typed in a checkout runs the copy
   that checkout holds.
-- **Staging folder.** jig has no `stage` command. `jig staging resolve` forwards a file whose target
-  is another repo, by moving it there: it runs neither a privacy scan nor the target's check. Its
-  privacy scan runs at commit and at push. It refuses text only where anyone can read the repo's
-  remote, and it prints the text it found. The hook refuses an orphan folder on trunk, for the files
+- **Staging folder.** The privacy scan of a file sent to another repo runs only where that repo's config
+  says `public`. A repo on jig gets the file written into its staging folder, its launcher not run: jig
+  itself makes the check. The hook refuses an orphan folder on trunk, for the files
   git tracks. `hold` and `unhold` are action words of `jig roadmap`.
 - **Feedback.** jig has no `feedback` command. `/jig:feedback` writes into the target's staging folder
   itself, never through the target's staging command, so neither a privacy scan nor the target's
@@ -411,12 +410,13 @@ jig meets the contract except for these points.
   repo of another flavor only when something read here ties it to this one, and with the count say how
   many they didn't ask.
   `jig links` prints this repo's own ties. `jig links --all` prints those of every repo it reaches.
-- **Docs boundary.** The commit hook refuses neither kind of stray. `jig survey` lists them.
+- **Docs boundary.** A new flat page the map doesn't name passes when it has an Invariants section: a
+  job can't edit the map.
 - **Read-only JSON.** `waves` lists the roadmap scopes whose specs could start on one yes. `jig roadmap
   --json --id <id>` prints the records named and nothing else. A member that
   jig itself runs is read on its trunk, not asked.
-- **Command surface.** jig has no `delegate`. `jig staging` with no action word is the list, and
-  `forward` is part of `resolve`. The three skills don't dispatch to another flavor's launcher. One
+- **Command surface.** `jig staging` with no action word is the list, and
+  `forward` is part of `resolve`. One
   decision card is drawn without a command: a grant's run card, when the owner asks for a grant in plain words
   or jig refuses the line they typed for one. jig also has commands and skills the surface doesn't list.
 

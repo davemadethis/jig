@@ -5,6 +5,7 @@ import posixpath
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 from jig.base.paths import (
@@ -12,13 +13,13 @@ from jig.base.paths import (
     is_idea, is_record)
 from jig.base.git import die, git, is_main_worktree, main_root, on_trunk, read_raw
 from jig.base.files import read_text, shell_word, write_text
-from jig.board.board import Board
+from jig.board.board import Board, dotfolder
 from jig.registry.names import REPO_TOKEN, name_in
 from jig.registry.registry import (
     load_repos, near_duplicates, repo_entry, repo_matches, repo_path, repos_file, shown_path,
     unknown_repo, unreadable)
 from jig.family.family import family_loc, load_meta
-from jig.family.ask import ask, is_asked
+from jig.family.ask import ask, hear, is_asked, launcher_of
 from jig.family.names import addressed_here, repo_ref, with_names
 from jig.items.items import (
     REPO_ITEM, after_names, after_refs, after_repos, after_strays, bare_path, header_list,
@@ -196,6 +197,63 @@ def sender_half(head: dict, receiver: Path) -> tuple[str, str]:
             f"needs `after: {repo_ref(head['target'], loc)}:{iid}`"), ""
 
 
+def staging_of(target: str) -> tuple[Path | None, str]:
+    """The staging folder of the registered repo TARGET, in whichever flavor's folder it has, or None
+    and why a file can't go there. It is never made here: that repo's own init or update does."""
+    there, fix = repo_path(target), f"`jig repos add {shell_word(target)} <path>`"
+    if there is None:
+        return None, unknown_repo(target) + ("" if repo_matches(target) else f": {fix}")
+    listed = repo_entry(target)["path"]
+    if not there.is_dir():
+        return None, f"{target} is listed, but {unreadable(listed)}; if it moved, {fix}"
+    dot, two = dotfolder(there)
+    if not dot:
+        return None, f"{target} is listed at {shown_path(listed)}, but " + (
+            two or f"that isn't a jig repo (no .jig, .cjig or .fjig with process/config.json): fix it with {fix}")
+    d = there / dot / "project" / "staging"
+    return (d, "") if d.is_dir() else (
+        None, f"{target}, at {shown_path(listed)}, has no {dot}/project/staging/: run its flavor's update there")
+
+
+def item_problems(f: Path, batch: set[str]) -> tuple[list[str], list[str]]:
+    """What is wrong with the staged file F, and what is only worth a look; BATCH are the names staged with it."""
+    head, body, problems = read_staged(f)
+    notes = []
+    if head.get("kind") == "decisions":
+        # A warning only: resolve writes a record in force as decided, and a chat can write
+        # one for what was only discussed; the owner says which.
+        for _, r in staged_records(body):
+            if status_of(r).strip() == "in force":
+                notes.append(f"`{r['title']}` is in force ({r['fields'].get('Date', 'no date')}): "
+                             f"resolve writes it as decided; confirm it was, else stage it as an idea "
+                             f"(`- **Status:** proposed`)")
+    dest = head.get("destination", "")
+    if dest and escapes(dest):
+        problems.append(f"destination {dest!r} is outside the target: give a path relative "
+                        "to its root")
+    target = head.get("target", "")
+    there, inbox = (repo_path(target) if target and target != "this" else None), None
+    if target and target != "this":
+        inbox, why = staging_of(target)
+        problems += [f"target {why}"] if why else []
+    # A warning only: the owner may keep both names on purpose.
+    for a, b in near_duplicates(load_repos()):
+        if name_in(target, {a, b}):
+            notes.append(f"target {target!r}: {a} and {b} are both in the repos list; "
+                         "make sure it is the one you mean")
+    have = batch | ({p.name for p in inbox.glob("*.md")} if inbox else set())
+    home = there or (main_root() if git("rev-parse", "--git-dir") else None)
+    phases = plan_phases(Path(home)) if home and header_list(head.get("after")) else set()
+    problems += [f"after {n}: not in this batch or the target's staging"
+                 for n in after_names(head, phases) if n not in have]
+    problems += [f"after {n}, which {NO_REF}" for n in after_strays(head, phases)]
+    if head.get("moved-from") and head.get("id") and there:
+        refused, unread = sender_half(head, there)
+        problems += [refused] if refused else []
+        notes += [unread] if unread else []
+    return problems, notes
+
+
 def cmd_staging_check(args) -> int:
     """Headers only, from the plugin's copy outside any repo: a chat writes a batch from
     outside the target and can't run `jig staging` there."""
@@ -210,39 +268,7 @@ def cmd_staging_check(args) -> int:
             print(f"{f}: no such file")
             bad = True
             continue
-        head, body, problems = read_staged(f)
-        notes = []
-        if head.get("kind") == "decisions":
-            # A warning only: resolve writes a record in force as decided, and a chat can write
-            # one for what was only discussed; the owner says which.
-            for _, r in staged_records(body):
-                if status_of(r).strip() == "in force":
-                    notes.append(f"`{r['title']}` is in force ({r['fields'].get('Date', 'no date')}): "
-                                 f"resolve writes it as decided; confirm it was, else stage it as an idea "
-                                 f"(`- **Status:** proposed`)")
-        dest = head.get("destination", "")
-        if dest and escapes(dest):
-            problems.append(f"destination {dest!r} is outside the target: give a path relative "
-                            "to its root")
-        target = head.get("target", "")
-        there = repo_path(target) if target and target != "this" else None
-        if target and target != "this" and not there:
-            problems.append(f"target {unknown_repo(target)}")
-        # A warning only: the owner may keep both names on purpose.
-        for a, b in near_duplicates(load_repos()):
-            if name_in(target, {a, b}):
-                notes.append(f"target {target!r}: {a} and {b} are both in the repos list; "
-                             "make sure it is the one you mean")
-        have = batch | ({p.name for p in staged_files(there)} if there else set())
-        home = there or (main_root() if git("rev-parse", "--git-dir") else None)
-        phases = plan_phases(Path(home)) if home and header_list(head.get("after")) else set()
-        problems += [f"after {n}: not in this batch or the target's staging"
-                     for n in after_names(head, phases) if n not in have]
-        problems += [f"after {n}, which {NO_REF}" for n in after_strays(head, phases)]
-        if head.get("moved-from") and head.get("id") and there:
-            refused, unread = sender_half(head, there)
-            problems += [refused] if refused else []
-            notes += [unread] if unread else []
+        problems, notes = item_problems(f, batch)
         if stuck := stuck_note(f.name, cycles, blocked):
             problems.append(f"{stuck}: no order resolves it; fix one header's after:")
         print(f"{f.name}: {'ok' if not problems else ''}".rstrip())
@@ -360,7 +386,7 @@ def cmd_staging(root: Path, args) -> int:
     # The one lookup `staging check` and `jig inbox` use, so resolve never lands a file the
     # check read as another repo's.
     if not addressed_here(target, root):
-        return forward(root, path, head, held, iid)
+        return forward(root, path, head, args.finds, held, iid)
     att = attachments_of(path) if path.parent == main_root() / STAGING else None
     if att and (kind in ("decisions", "roadmap") or change == "update" or dest in RULES_NAMES):
         die(no_landing(path), 1)
@@ -658,41 +684,82 @@ def finish_held(root: Path, path: Path, holders: list[str], message: str, *, to:
     return 0
 
 
-def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, iid: str = "") -> int:
+def send(path: Path, target: str, finds, changes: dict | None = None) -> Path:
+    """PATH, its header changed by CHANGES, and its attachments copied into TARGET's staging folder;
+    the copy there. A repo on another flavor takes them in through its launcher, whose refusal
+    stands; a folder is written to only where no launcher can be reached. FINDS is the privacy
+    search, which main hands over: its system is above this one."""
+    inbox, why = staging_of(target)
+    if inbox is None:
+        die(f"refused: {why}", 2)
+    there, att = repo_path(target), attachments_of(path)
+    dot = inbox.relative_to(there).parts[0]
+    for p in [inbox / path.name] + ([inbox / att.name] if att else []):
+        if p.exists():
+            die(f"{target} already has {p.relative_to(there).as_posix()}", 2)
+    text, fresh, changes = read_text(path), changes is not None, dict(changes or {})
+    if dot != DIR and (to := item_header(text)[0].get("destination", "")).startswith(f"{DIR}/"):
+        changes["destination"] = dot + to[len(DIR):]
+    with tempfile.TemporaryDirectory() as tmp:
+        draft = Path(tmp) / path.name
+        write_text(draft, with_item_header(text, changes) if changes else text)
+        if att:
+            shutil.copytree(att, draft.parent / att.name)
+        # A forwarded file was checked by the resolve that forwards it, and what it waits for may have landed there.
+        if fresh and (wrong := item_problems(draft, {path.name})[0]):
+            die(f"refused: {path.name}: {'; '.join(wrong)}", 2)
+        if found := finds(there, draft.parent):
+            die(f"refused: anyone can read {target}, and this holds what may not be named there, at "
+                f"{'; '.join(found)}", 1)
+        launcher = launcher_of(there)[0] if dot != DIR else ""
+        if launcher:
+            try:
+                code, _, last = hear(there, launcher, ["staging", "intake", str(draft)])
+            except subprocess.TimeoutExpired:
+                die(f"{target}'s launcher gave no answer in time: see whether {path.name} is in its staging folder", 1)
+            if code or not (inbox / path.name).is_file():
+                die(f"refused by {target}'s launcher, `staging intake {path.name}` (exit {code}): {last}", 1)
+        else:
+            write_text(inbox / path.name, read_text(draft))
+            if att:
+                shutil.copytree(att, inbox / att.name)
+    return inbox / path.name
+
+
+def cmd_stage(args) -> int:
+    """A file written outside any staging folder, moved into the staging folder of the repo it is for."""
+    path = Path(args.file).expanduser().resolve()
+    if not path.is_file():
+        die(f"no file {args.file}", 2)
+    if path.parent.parts[-2:] == ("project", "staging"):
+        die(f"{path.name} is staged already: `jig staging resolve {shell_word(path.name)}` in that repo sends it to its target", 2)
+    name = repo_matches(args.to)[0] if repo_entry(args.to) else args.to
+    att, given = attachments_of(path), item_id_of(read_text(path, errors="replace"))
+    dest = send(path, name, args.finds, {"target": name, "id": given or new_item_id()})
+    path.unlink()
+    if att:
+        shutil.rmtree(att)
+    print(f"moved {path.name}" + (f" and {att.name}/" if att else "") + f" to {dest.parent.as_posix()}/; resolve it in a session there.")
+    return 0
+
+
+def forward(root: Path, path: Path, head: dict, finds, held: list[str] | None = None, iid: str = "") -> int:
     """A staged file is resolved in its target. From here it moves into the target's own
     staging, the one place jig writes in another repo, after checking both sides agree."""
-    target = head["target"]
-    there = repo_path(target)
-    if not there and len(repo_matches(target)) > 1:
-        die(f"refused: {unknown_repo(target)}", 2)
-    if not there:
-        die(f"{target} isn't this repo and isn't in {repos_file().as_posix()}: "
-            f"jig repos add {shell_word(target)} <path>", 2)
-    listed, fix = repo_entry(target)["path"], f"`jig repos add {shell_word(target)} <path>`"
-    if not there.is_dir():
-        die(f"{target} is listed, but {unreadable(listed)}; if it moved, {fix}", 2)
-    if not (there / DIR).is_dir():
-        die(f"{target} is listed at {shown_path(listed)}, but that isn't a jig repo (no {DIR}/): fix it with {fix}", 2)
-    dest = there / STAGING / path.name
-    if dest.exists():
-        die(f"{target} already has {STAGING}/{path.name}", 2)
-    att = attachments_of(path)
-    if att and (there / STAGING / att.name).exists():
-        die(f"{target} already has {STAGING}/{att.name}/", 2)
-    dest.parent.mkdir(parents=True, exist_ok=True)
+    target, att = head["target"], attachments_of(path)
+    dest = send(path, target, finds)
+    inbox = dest.parent.relative_to(repo_path(target)).as_posix()
     if held:
         # A held item leaves this trunk in one commit whose message is no end: it lives on in
         # TARGET, under its own id, and the roadmap here keeps holding it, read there.
-        # Written there first, so the text is always in one repo or the other.
-        write_text(dest, read_text(path))
+        # Sent there first, so the text is always in one repo or the other.
         f = f"{STAGING}/{path.name}"
         git("rm", "-q", "-f", "--", f, check=True)
         fs = [f]
         if att:
-            # Copied there first, removed here only once the commit holds the forward; the commit
-            # names the folder only where the last one has it.
+            # Removed here only once the commit holds the forward; the commit names the folder only
+            # where the last one has it.
             rel = f"{STAGING}/{att.name}"
-            shutil.copytree(att, there / STAGING / att.name)
             if git("ls-files", "--", rel):
                 git("rm", "-r", "-q", "--cached", "--", rel, check=True)
             if in_head(rel):
@@ -703,20 +770,20 @@ def forward(root: Path, path: Path, head: dict, held: list[str] | None = None, i
         if p.returncode:
             dest.unlink()
             if att:
-                shutil.rmtree(there / STAGING / att.name)
+                shutil.rmtree(dest.parent / att.name)
                 shutil.move(str(aside), att)
             die(f"the commit was refused, and is left staged for you to fix; {target}'s copy is taken back:\n"
                 f"{p.stderr.strip() or p.stdout.strip()}", 1)
         if aside:
             shutil.rmtree(aside.parent)
-        print(f"forwarded {path.name} ({iid}) to {target}'s {STAGING}/, committed as "
+        print(f"forwarded {path.name} ({iid}) to {target}'s {inbox}/, committed as "
               f"{git('rev-parse', '--short', 'HEAD')}; {', '.join(held)} hold{'s' if len(held) == 1 else ''} it "
               f"still, read in {target}. Resolve it in a session there.")
     else:
-        shutil.move(str(path), dest)
+        path.unlink()
         if att:
-            shutil.move(str(att), there / STAGING / att.name)
-        print(f"forwarded {path.name}" + (f" and {att.name}/" if att else "") + f" to {target}'s {STAGING}/; resolve it in a session there.")
+            shutil.rmtree(att)
+        print(f"forwarded {path.name}" + (f" and {att.name}/" if att else "") + f" to {target}'s {inbox}/; resolve it in a session there.")
     return 0
 
 

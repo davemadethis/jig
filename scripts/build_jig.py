@@ -32,7 +32,7 @@ ORDER = """
 base/paths base/git base/files base/locks base/markdown
 board/board board/map
 registry/names registry/registry
-family/family family/names family/ask
+family/family family/names family/ask family/delegate
 items/specs items/items items/attachments
 workflows/roles
 queue/queue
