@@ -9,7 +9,9 @@ what bringing a repo onto jig would take, and later how you catch what has drift
   that added it.
 - An always-loaded file that has grown too long, and pages off the
   [page contract](pages.md#the-page-contract) or on the wrong level.
-- Code in no [system](systems.md), systems with no tests, and pages that cover no code.
+- Code in no [system](systems.md), systems with no tests and no `check`, and pages that cover no code.
+- Where the map names the repo's [test runners](systems.md#what-runs-the-tests): test files no system names, globs
+  that match no file, and `tests` entries no runner takes, or takes only some files of.
 - Paths a page names that trunk no longer has.
 - A missing one of the [three folders](interoperability.md#three-folders), and a required key the config
   lacks.

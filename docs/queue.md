@@ -32,13 +32,13 @@ its parent didn't wait for. On Windows nothing is printed, since the system repo
 
 ## What a run records
 
-Two forms save what happened:
+[`jig check`](reviews.md#jig-check) saves a record of each command it starts. Two forms of `jig queue` do too:
 
 - `queue --full` runs the repo's `check.sh --full`, the complete check. It takes no command, and runs only
   in the checkout `jig checkout check` makes. After a check that failed it starts from what still counts;
   `--again` runs everything.
 - `queue --part <name>… -- <command>` runs the tests of the systems or test files you name, with your
-  command. A name that is both a test's and a system's means the test.
+  command. A name that is both a test's and a system's means the test. A system's own `check` is `"<system> check"`.
 
 Each adds a line to `.git/jig/checks.log` when it starts and one when it ends: the command, the exit code,
 the seconds, the tests, those that passed, the cores, and the exact files it ran on. A run with no second
@@ -57,7 +57,10 @@ and nothing else, so there is nothing to type in.
 A run names a file in `JIG_PASSED`, which starts with the tests whose [pass still counts](reviews.md#what-a-gate-asks-for).
 A test runner that uses it leaves out each test the file holds, and adds each test as it passes, by its path
 from the root or its entry in the system's `tests`. Without that, jig knows only that all of them passed or
-that some didn't, and one failure costs a rerun of everything.
+that some didn't, and one failure costs a rerun of everything. Under `jig check` the file starts empty, since the runner is given only what is due.
+
+A `check.sh --full` that calls `jig check --system <name>…` needs none of this: `jig check` leaves out what the file holds
+and adds what passes.
 
 In a shell loop:
 

@@ -12,9 +12,25 @@ page whose system's code its change touched: still true, or updated.
 
 A test file that imports a changed file runs whatever the map says. Write `depends` where one system can break another in a way no import shows, so that a change to the first ends the second's [kept passes](reviews.md#what-a-gate-asks-for): a program a test starts, a path a build tool shortens, a name loaded while running.
 
+## What runs the tests
+
+The map can also say how to run what it names, so [`jig check`](reviews.md#jig-check) can. Both keys are
+optional, and need a `check.sh` in the repo:
+
+- `test_files` lists the repo's test runners. Each entry has `files`, the globs of its test files, and `run`, its
+  command, with `{files}` where their paths go: `pytest -n "$JIG_QUEUE_WIDTH" {files}`. A file two entries match goes to the first.
+- `check` on a system is a command that guards it and isn't a test file, a firmware build say. It runs beside the
+  system's test files, never in their place.
+
+An entry, or a `check` written as `{"cmd": …, "timeout": …}`, can set a time limit in seconds. Without one it is two hours.
+
+jig trusts a runner to run each file it is given. One that reads its arguments as patterns needs its by-path option,
+such as `jest --runTestsByPath`. Your `check.sh --full` still has to run all of it by itself, because
+that is all a release counts.
+
 ## What the map must cover
 
-`jig survey` lists a code file in no system, a system with no tests and a page covering no code. The hook refuses a commit that adds either of the
+`jig survey` lists a code file in no system, a system with no tests and no `check`, and a page covering no code. The hook refuses a commit that adds either of the
 first two; a new system's page covers no code until its job writes it, so survey alone lists that.
 
 What a code file is comes from the map, never from a guess: a file a system's code claims is
@@ -31,4 +47,4 @@ A system marked `frozen` changes only in a job that has your waiver, as rule R9 
 
 ## Commands
 
-- `python3 .jig/jig.py systems [<system, page or path>]` queries `.jig/product/systems.json`: a system's page, code, tests, subsystems and neighbours, and whether its page is a board or a deep subsystem, or the systems claiming a file.
+- `python3 .jig/jig.py systems [<system, page or path>]` queries `.jig/product/systems.json`: a system's page, code, tests, `check`, subsystems and neighbours, and whether its page is a board or a deep subsystem, or the systems claiming a file.

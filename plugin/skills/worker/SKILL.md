@@ -52,7 +52,8 @@ While working, run `.jig/process/scripts/check.sh`, where the repo has one, and 
 (its systems' tests and the test files that import what changed; what only depends on them is
 trunk's), never `check.sh --full`: the complete check is the checker's, on trunk. Run each through the
 queue, which waits for one of the machine's slots, so parallel jobs don't fight for its cores: `jig
-queue -- .jig/process/scripts/check.sh`, and `jig queue --part <name>… -- <command>` for the tests. A pass
+queue -- .jig/process/scripts/check.sh`, then `jig check --changed`, which takes its own slot, and `jig queue
+--part <name>… -- <command>` for the tests it says it can't run. A pass
 recorded that way counts at the gate until something touches the test. `jig next` leaves it out and
 names the commit it passed at, which is its evidence for the note: after a fix or a sync, run what it
 names and nothing more.
